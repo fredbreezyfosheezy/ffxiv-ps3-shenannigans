@@ -1,0 +1,4 @@
+// A finished picture over another one: the creases, made larger again.
+void main(float4 at:TEXCOORD0,uniform sampler2D base,out half4 color:COLOR){
+ color=tex2D(base,at.xy);
+}

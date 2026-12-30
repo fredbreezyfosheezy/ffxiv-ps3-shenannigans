@@ -1,0 +1,71 @@
+// Goes before the others for the programs with shadows. How much of the sun or the moon comes through to a point: its picture
+// of the world holds what is within 20 m in the left half and what is within 160 m in the right one, both around the same
+// middle. The chip compares by itself, four points at a time. Four of these make the edge soft. What lies outside is lit.
+// With THIN there are only two looks, and only at the right half: for what is so far away that the left one does not reach it.
+// With RICH there is a third part between the two, for what is within 60 m, and the far one goes on to 180. Then there is another
+// picture with nothing but people, beasts and what they carry, within 10 m, made anew every time. They have two looks there.
+#ifdef SHADE
+#ifdef RICH
+#ifdef THIN
+#define CASTS uniform sampler2D cast,
+#define SEEN shade(cast,where.xyz)
+half shade(sampler2D cast,float3 at){
+#else
+#define CASTS uniform sampler2D cast,uniform sampler2D folk,
+#define SEEN shade(cast,folk,where.xyz)
+half shade(sampler2D cast,sampler2D folk,float3 at){
+#endif
+ float2 p=at.xy-float2(0.25,0.5);
+ float2 d=abs(p)*float2(4.0,2.0);
+ float far=max(d.x,d.y);
+ float3 c=float3(p*float2(0.222222,0.333333)+float2(0.5,0.5),at.z);
+ float2 wide=p*float2(0.074074,0.111111)+float2(0.833333,0.5);
+ wide.x=max(wide.x,0.667);
+ if(far>2.9)c.xy=wide;
+#ifdef THIN
+ half2 t;
+ t.x=tex2D(cast,float3(c.xy+float2(-0.00013,-0.00040),c.z)).x;
+ t.y=tex2D(cast,float3(c.xy+float2(0.00013,0.00040),c.z)).x;
+ return dot(t,half2(0.5,0.5));
+#else
+ float2 near=p*float2(0.666667,1.0)+float2(0.166667,0.5);
+ if(far<0.97)c.xy=near;
+ half4 s;
+ s.x=tex2D(cast,float3(c.xy+float2(-0.00024,-0.00024),c.z)).x;
+ s.y=tex2D(cast,float3(c.xy+float2(0.00008,-0.00072),c.z)).x;
+ s.z=tex2D(cast,float3(c.xy+float2(0.00024,0.00024),c.z)).x;
+ s.w=tex2D(cast,float3(c.xy+float2(-0.00008,0.00072),c.z)).x;
+ float2 f=p*float2(4.0,2.0)+float2(0.5,0.5);
+ half2 t;
+ t.x=tex2D(folk,float3(f+float2(-0.0006,-0.0003),at.z)).x;
+ t.y=tex2D(folk,float3(f+float2(0.0006,0.0003),at.z)).x;
+ return dot(s,half4(0.25,0.25,0.25,0.25))*dot(t,half2(0.5,0.5));
+#endif
+}
+#else
+#define CASTS uniform sampler2D cast,
+#define SEEN shade(cast,where.xyz)
+half shade(sampler2D cast,float3 at){
+#ifdef THIN
+ float2 far=at.xy*0.125+float2(0.71875,0.4375);
+ far.x=max(far.x,0.5005);
+ half2 t;
+ t.x=tex2D(cast,float3(far+float2(-0.00020,-0.00040),at.z)).x;
+ t.y=tex2D(cast,float3(far+float2(0.00020,0.00040),at.z)).x;
+ return dot(t,half2(0.5,0.5));
+#else
+ float2 d=abs(at.xy-float2(0.25,0.5))*float2(4.0,2.0);
+ float3 c=at;
+ float2 wide=at.xy*0.125+float2(0.71875,0.4375);
+ wide.x=max(wide.x,0.5005);
+ if(max(d.x,d.y)>0.97)c.xy=wide;
+ half4 s;
+ s.x=tex2D(cast,float3(c.xy+float2(-0.00036,-0.00024),c.z)).x;
+ s.y=tex2D(cast,float3(c.xy+float2(0.00012,-0.00072),c.z)).x;
+ s.z=tex2D(cast,float3(c.xy+float2(0.00036,0.00024),c.z)).x;
+ s.w=tex2D(cast,float3(c.xy+float2(-0.00012,0.00072),c.z)).x;
+ return dot(s,half4(0.25,0.25,0.25,0.25));
+#endif
+}
+#endif
+#endif

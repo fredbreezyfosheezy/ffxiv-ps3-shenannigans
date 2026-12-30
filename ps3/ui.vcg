@@ -1,0 +1,6 @@
+// What lies over the picture. Its corners are where they belong on the screen already.
+void main(float4 p:POSITION,float4 c:COLOR,float4 a:TEXCOORD0,out float4 pos:POSITION,out float4 at:TEXCOORD0,out float4 lit:TEXCOORD1){
+ pos=float4(p.xyz,1.0);
+ at=a;
+ lit=c;
+}

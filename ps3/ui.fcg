@@ -1,0 +1,4 @@
+// What lies over the picture: a window, a letter or a map, in the colour of its corners.
+void main(float4 at:TEXCOORD0,half4 lit:TEXCOORD1,uniform sampler2D base,out half4 color:COLOR){
+ color=tex2D(base,at.xy)*lit;
+}

@@ -1,0 +1,8 @@
+// Clouds: how thick they are stands in the alpha of the first picture. Bumps turned to the sun are bright.
+void main(float4 at:TEXCOORD0,half4 lit:TEXCOORD1,half4 shade:TEXCOORD2,half4 toSun:TEXCOORD3,uniform sampler2D base,uniform sampler2D bump,out half4 color:COLOR){
+ half4 t=tex2D(base,at.xy);
+ half4 m=tex2D(bump,at.zw);
+ half2 n=(m.xy-half2(0.5,0.5))+(t.xy-half2(0.5,0.5))*shade.w;
+ half s=saturate(dot(n,toSun.xy)*1.6h+0.55h);
+ color=half4(shade.xyz+lit.xyz*s,t.w*lit.w);
+}

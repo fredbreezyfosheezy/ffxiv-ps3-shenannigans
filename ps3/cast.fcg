@@ -1,0 +1,4 @@
+// Only how deep it is counts, and where leaves have holes.
+void main(float4 at:TEXCOORD0,uniform sampler2D base,out half4 color:COLOR){
+ color=tex2D(base,at.xy);
+}

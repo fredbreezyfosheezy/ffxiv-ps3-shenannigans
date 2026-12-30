@@ -1,0 +1,48 @@
+// The corners of what is near enough for bumps. It hands on the way to the sun, to the sky and to where the sun would
+// shine back into the eye, all as the picture on the surface sees them: x along it, y up it, z out of it.
+// b is the way up the picture, b.w says on which side its width lies.
+void main(float4 p:POSITION,float4 n:NORMAL,float4 c:COLOR,float4 a:TEXCOORD0,float4 b:TEXCOORD1,
+ uniform float4 r0,uniform float4 r1,uniform float4 r2,uniform float4 r3,uniform float4 sun,uniform float4 up,
+ uniform float4 eye,    // As the model sees it, from the middle of its box.
+ uniform float4 size,   // Half the size of the box.
+ uniform float4 kind,uniform float4 tint,uniform float4 sky,
+ uniform float4 haze,   // Where it begins, 1 over how far it reaches, how it grows, and how much of it there is at most. Its colour is sky.
+ uniform float4 cut,    // As in map.vcg.
+#ifdef SHADE
+ uniform float4 l0,uniform float4 l1,uniform float4 l2,
+ out float4 where:TEXCOORD7,
+#endif
+#ifdef LAMP
+ uniform float4 g0,uniform float4 g1,uniform float4 g2, // As in map.vcg
+#endif
+ out float4 pos:POSITION,out float4 at:TEXCOORD0,out float4 lit:TEXCOORD1,out float4 how:TEXCOORD2,out float4 mist:TEXCOORD3,
+ out float4 toSun:TEXCOORD4,out float4 toSky:TEXCOORD5,out float4 middle:TEXCOORD6){
+ float4 o=float4(p.xyz,1.0);
+ float4 s;
+ s.x=dot(r0,o);
+ s.y=dot(r1,o);
+ s.z=dot(r2,o);
+ s.w=dot(r3,o);
+ pos=s;
+ at=a;
+ float3 m=n.xyz*2.0-1.0;
+ float4 v=b*2.0-1.0;
+ float3 u=cross(v.xyz,m)*v.w;
+ float3 e=eye.xyz-p.xyz*size.xyz;
+ float3 h=normalize(e)+sun.xyz;
+ float3 lamps=float3(0.0,0.0,0.0);
+#ifdef LAMP
+ float4 q=float4(s.xyw*(1.0-0.7/max(s.w,1.4)),1.0);
+ lamps=float3(dot(g0,q),dot(g1,q),dot(g2,q));
+#endif
+ toSun=float4(dot(u,sun.xyz),dot(v.xyz,sun.xyz),dot(m,sun.xyz),lamps.x);
+ toSky=float4(dot(u,up.xyz),dot(v.xyz,up.xyz),dot(m,up.xyz),lamps.y);
+ middle=float4(dot(u,h),dot(v.xyz,h),dot(m,h),lamps.z);
+ float share=haze.w*pow(max(saturate((s.w-haze.x)*haze.y),0.00001),haze.z);
+ lit=float4(c.xyz*tint.xyz*(1.0-share),c.w*tint.w*cut.x);
+ how=float4(n.w*kind.x,kind.y,2.0*saturate((30.0-s.w)*0.08),cut.y); // Bumps fade out before they end. Twice, as they come from 0 to 1.
+ mist=float4(sky.xyz*share,s.w*cut.z+cut.w);
+#ifdef SHADE
+ where=float4(dot(l0,o),dot(l1,o),dot(l2,o),0.0);
+#endif
+}

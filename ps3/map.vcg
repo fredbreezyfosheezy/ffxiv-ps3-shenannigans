@@ -1,0 +1,57 @@
+// The corners of a map, for what is too far away for bumps. r0 to r3 carry a model's box straight to the screen, sun and
+// up are the light and the sky's direction as the model sees them. n.w is the weight of the second layer.
+void main(float4 p:POSITION,float4 n:NORMAL,float4 c:COLOR,float4 a:TEXCOORD0,
+ uniform float4 r0,uniform float4 r1,uniform float4 r2,uniform float4 r3,uniform float4 sun,uniform float4 up,
+ uniform float4 kind,   // 1 with a second layer, 1 with a mask, 1 over the reach of the eye, spare
+ uniform float4 tint,uniform float4 sky,
+ uniform float4 haze,   // Where it begins, 1 over how far it reaches, how it grows, and how much of it there is at most. Its colour is sky.
+ uniform float4 west,uniform float4 east, // The sky at the horizon, at the left and the right of the picture. What is at the end of the reach fades into it.
+ uniform float4 glow,
+ uniform float4 sunlight,uniform float4 below,uniform float4 rise, // The light: of the sun, from below, and how much more comes from above.
+ uniform float4 cut,    // For what the points write into alpha: how solid they are, times x and y on top, held within 0 and 1. That times how far out of focus, which is z times the distance and w on top.
+#ifdef SHADE
+ uniform float4 l0,uniform float4 l1,uniform float4 l2, // Where it lies in the sun's picture
+ out float4 sunny:TEXCOORD4,out float4 where:TEXCOORD5,
+#endif
+#ifdef LAMP
+ uniform float4 g0,uniform float4 g1,uniform float4 g2, // From what the screen has, but for its depth, to a place in the picture of the lamps
+ uniform float4 lamp,   // Their colour, and how far they are seen
+ out float4 lamps:TEXCOORD6,out float4 glowing:TEXCOORD7,
+#endif
+ out float4 pos:POSITION,out float4 at:TEXCOORD0,out float4 lit:TEXCOORD1,out float4 how:TEXCOORD2,out float4 mist:TEXCOORD3){
+ float4 o=float4(p.xyz,1.0);
+ float4 s;
+ s.x=dot(r0,o);
+ s.y=dot(r1,o);
+ s.z=dot(r2,o);
+ s.w=dot(r3,o);
+ pos=s;
+ at=a;
+ float3 m=n.xyz*2.0-1.0;
+ float3 light=below.xyz+rise.xyz*(0.5+0.5*dot(m,up.xyz));
+ float3 direct=sunlight.xyz*max(dot(m,sun.xyz),0.0);
+#ifndef SHADE
+ light=light+direct;
+#endif
+ float share=haze.w*pow(max(saturate((s.w-haze.x)*haze.y),0.00001),haze.z);
+ float end=saturate(s.w*kind.z);
+ end=end*end;end=end*end;end=end*end;
+ float left=(1.0-share)*(1.0-end);
+#ifdef LAMP
+ float seen=saturate(lamp.w-s.w*0.05)*(0.78+0.22*dot(m,up.xyz));
+ glowing=float4(c.xyz*tint.xyz*lamp.xyz*(left*seen),0.0);
+#endif
+ float3 edge=lerp(west.xyz,east.xyz,saturate(s.x/max(s.w,1.0)*0.5+0.5));
+ lit=float4((c.xyz*tint.xyz*light+glow.xyz)*left,c.w*tint.w*cut.x);
+ how=float4(n.w*kind.x,kind.y,0.0,cut.y);
+ mist=float4(sky.xyz*(share*(1.0-end))+edge*end,s.w*cut.z+cut.w);
+#ifdef SHADE
+ sunny=float4(c.xyz*tint.xyz*direct*left,0.0);
+ where=float4(dot(l0,o),dot(l1,o),dot(l2,o),0.0);
+#endif
+#ifdef LAMP
+ // A little nearer to the eye than it is, so that a wall gets the light that falls before it and not what is behind.
+ float4 q=float4(s.xyw*(1.0-0.7/max(s.w,1.4)),1.0);
+ lamps=float4(dot(g0,q),dot(g1,q),dot(g2,q),0.0);
+#endif
+}

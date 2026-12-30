@@ -1,0 +1,113 @@
+# FFXIV 1.23b on PS3: how to work on this
+
+For Codex, for Claude, and for anybody else who changes something here. Fred owns the project and decides. Read this, then `docs/worklog.md` (where things stand and who has which files), and then the page in `docs/` about the part you touch. `README.md` says what the viewer can do and how to steer it.
+
+## What it is
+
+A new client for the original FINAL FANTASY XIV (1.23b), written from nothing for a real PlayStation 3. It reads the files of Fred's own install. It is for one player, him, with AI companions. No server and no sign-in so far. The aim: the adventurer arrives in the city, does the first steps, and then does guildleves with companions, with Fred's own leves at the heart of it.
+
+The programs: Python and C++ tools on the Mac turn the game's files into packs (`tools/`, output in `work/`). A C++17 program for the PS3 draws them and holds the rules (`ps3/`). A page in the browser shows maps on the Mac (`mac/index.html`).
+
+## Rules that hold always
+
+1. **Nothing is translated from Square Enix's program or its shaders.** Do not disassemble or decompile them, and do not bring in code that was. Reading data files is what we do. The window lay-outs in `client/sqwt` (`.form`, `.tpl`, `.skin`, `.style`) are encrypted and stay locked.
+2. **Licences.** The Bahamut server and the XIVLegacy decomp are AGPL: facts from them (numbers, ids, places, the meaning of a field) are fine, code and texts are not. Whatever is new gets its line in `docs/sources.md`.
+3. **Game data stays on this Mac and on Fred's PS3.** That is `work/`, `mac/maps/`, the recording (`*.mov`), every picture of the viewer, and the game's folder. Never commit it, upload it, paste it into a web page or send it anywhere. `.gitignore` leaves it out: keep it so.
+4. **Secrets.** Do not open, search or print `work/private.password` or `work/bahamut/.env` in the Bahamut project, `work/ps3/helper.txt` in the Vana port, or any other password or key. If something needs one, Fred types it in himself.
+5. **Only read what is outside this folder**: the game (`~/Games/FINAL FANTASY XIV`), the toolchain (`~/Documents/Codex/2026-12-26/wou/work`), the Bahamut project (`~/Documents/Codex/2026-12-20/the-bahamut-server-code-has-been`). Other projects of Fred's live there. Do not start, stop or change his server.
+6. **Fred starts what goes to the PS3.** Do not send files to it, delete any there, or scan his network. Say what to open and what to look for. RPCS3 opens on his screen, so ask before the first run.
+7. **Do not overwrite what somebody else changed.** Three work on this by turns. See "Working together" below.
+8. **Say only what was seen.** "Drawn at the desk", "runs in RPCS3" and "on the console" are three different things. Never write that something runs on the console before a log from there says so (`work/results/console/view.log`).
+
+## Where things are
+
+| Path | What |
+| --- | --- |
+| `ps3/main.cpp` | Start, maps, shaders and their variants (`Programs`), drawing the world, shadows (`Shadows`), blur (`Focus`), creases (`Creases`), the self test, the main loop |
+| `ps3/hero.h` | Bodies, motions, bending, swinging, walking (`Ground`, `Person`, `Poses`, `Crowd`) |
+| `ps3/play.h` | Settings, menus, buttons, what the interface shows. Included in the middle of `main.cpp` |
+| `ps3/battle.h` | Rules of a fight. Draws nothing and says nothing. Included in `main.cpp` as well |
+| `ps3/ui.h` | Puts squares, letters and frames together for the interface |
+| `ps3/sky.h` `lamps.h` `walls.h` `hidden.h` `folk.h` | Sky and light, lamps, collision, what can be seen from where, who the people are and what they say |
+| `ps3/pack.h` `local.h` `rsxutil.*` | Format of a map, writing to video memory, the screen |
+| `ps3/*.vcg` `*.fcg` | Shaders. `build.sh` makes every variant, `split.py` makes them fit for a console, `data.S` puts them into the program |
+| `ps3/desk/` | Checks without a PS3, see below |
+| `tools/xiv1.py` `xivchar.py` | Read the game's files |
+| `tools/maps.py` | Makes everything in `work/`. `MAPS` lists the maps. The other tools are run by it |
+| `docs/` | One page for every subject: what the files look like, how it is done here, what was tried and did not work |
+| `work/` | Packs, results, scratch. Not in git. `work/scratch/` is for whatever you need for a while |
+
+`main.cpp`, `hero.h` and `play.h` are where people collide. Prefer a file of its own for something new, as `lamps.h` and `battle.h` are.
+
+## Build and check
+
+Smallest first. Run what fits the change, and say which ones you ran.
+
+| Check | Command | Shows |
+| --- | --- | --- |
+| Compiles, no warnings | `bash ps3/desk/docker.sh syntax` | Seconds. All three ways the commands build it |
+| Runs, everything fits | `bash ps3/desk/docker.sh quick` | About a minute. Self test and a play-through of every map: memory, bad reads, a fight, menus. No pictures |
+| Looks right | `bash ps3/desk/docker.sh look limsa 0.6 -0.12 "..." 0` | Minutes. One whole picture in `work/desk/look/look.png`. **Open it and look** |
+| Shaders do their maths | `python3 ps3/desk/shaders.py ps3` after a build on the Mac | Runs the finished chip code step by step and compares. `furthest off` has to stay near 0 |
+| In the emulator | `Test PS3 Viewer.command` | Builds with the real compiler, draws in RPCS3. `work/results/summary.txt` has to end with PASS. **Every line counts, also one like "does not fit"** |
+| By hand | `Fly in PS3 Viewer.command` | Fred plays. Log in `work/results/walk.log` |
+| On the console | `Send Viewer to PS3.command`, then `Get PS3 Results.command` | Fred only. Log and pictures in `work/results/console` |
+
+- `ps3/desk/check.sh` holds the details of the first three, with all the letters for buttons. `docker.sh` runs it in a container that sees this project only. The first time it builds an image, which needs the network and Docker, so ask Fred. On Linux `check.sh` runs without Docker, with `KIT` set to PSL1GHT's source.
+- Changed a tool or a format? Make one map anew: `python3 tools/maps.py "$HOME/Games/FINAL FANTASY XIV" mine` (needs numpy and Pillow). The mine is the fastest. All of them take long, `seen.cpp` most of all.
+- The desk draws with a stand-in for the graphics chip (`desk.cpp`), not with the real shaders. It finds wrong memory, wrong order and wrong pictures, but says nothing about speed. Speed comes from the console's log only: RPCS3 is no measure for it.
+- Look at the time in the console's log before making something faster, and compare the same lines afterwards.
+
+## What the PS3 does not forgive
+
+RPCS3 lets all of these pass. The console does not.
+
+- **Writing to video memory**: whole aligned words only. Make it in main memory and copy it with `toLocal()` (`local.h`). No `memcpy`, no struct written straight into it.
+- **234 MB of video memory, not 249.** PSL1GHT says the program is made for system 1.92, and that is what such a program gets. The log's line `video memory` says what is left for a map. Limsa needs 102.3 MB and leaves 3.8. Whatever is new in video memory has to be counted against that.
+- **Main memory** is 256 MB for everything, with packs, bodies and system in it.
+- **What the chip still reads must not change.** It is up to two pictures behind. Room is used again three pictures later (`Poses` in `hero.h`, `Turns` in `ui.h` and `main.cpp`, `Slots` in `sky.h`). `waitRsx()` before something is freed or replaced as a whole.
+- **`settle()`** after drawing into a picture and before looking it up.
+- **Vertex programs** go through `split.py`: a console drew nothing with steps that use both units at once.
+- **Numbers patched into fragment programs** have their two halves swapped, and the chip needs a copy for every picture in flight. See `Programs`.
+- **The compiler for shaders** (`rsx-cgc`, December 17 to 22, 2026) is stricter than later ones. Compile with the one in the toolchain.
+- **Three pictures in turn**, 16.7 ms each at 60 a second. The chip and the main processor work side by side, so each has its own 16.7 ms.
+- **Big-endian**: the tools write the packs that way.
+
+## Numbers that stand in two places
+
+Change both, or it breaks in quiet ways.
+
+| Here | And there |
+| --- | --- |
+| `CAST` in `tools/chara.py` (order) | `Folk::people` in `folk.h`, and `me` in the settings |
+| `ROLES` in `tools/chara.py` | `enum Role` in `hero.h` |
+| `MOTIONS` in `tools/chara.py` | `Body::motionName` in `hero.h` |
+| `ACTS`, `BITES` in `tools/fight.py` | `Body::actName` in `hero.h` |
+| `THINGS` in `tools/fight.py` (order) | `gear.bodies[...]` in `main.cpp`, kinds in `battle.h` |
+| Structs in `pack.h`, `hero.h`, `sky.h`, `ui.h`, `walls.h`, `lamps.h`, `hidden.h` | The writer in `tools/`. `static_assert` says which one |
+| `SPRITES` in `tools/ui.py` (order) | `enum` of sprites in `ui.h` |
+| `MAPS` in `tools/maps.py` | `work/maps.txt` (written by it), names of places in `play.h` |
+| Distances in `Shadows` (`main.cpp`) | `shade.fcg` |
+| Rows of Configuration in `play.h` | `Settings::entries`: the same order. Keys in `settings.txt` keep their names, or Fred loses what he chose |
+| A new shader or variant | `build.sh`, `data.S`, `Programs` in `main.cpp`, the list in `desk/desk.cpp`, `desk/shaders.py` |
+| Homes of the dodos in `battle.h` | The ground of `lower-la-noscea`: they have to be reachable from where he begins |
+
+## How the code is written
+
+- Names are plain English words that say what a thing is for a reader of the game: `crowd.leave`, `hero.firm`, `battle.fallen`. No prefixes, no abbreviations but the usual ones.
+- A comment says why, or what was tried and failed. It does not repeat the line.
+- Wide lines are fine, small helpers too. No new library without asking Fred.
+- Nothing is allocated while a picture is made, but vectors that keep their size.
+- Texts for the player are short and in the game's tone. They are made up. Do not copy sentences out of the game.
+- `docs/` and commit messages in the same plain way: short sentences, what and why, numbers with where they were measured.
+- Change what the task needs and leave the rest. No reformatting of files.
+
+## Working together
+
+1. **Before**: read `docs/worklog.md`. If somebody has claimed a file you need, ask Fred. Otherwise write your line under "Who has what" with the files you will change.
+2. **Start from what is on this Mac**, not from an older copy. With git: look at `git status` first. What is changed there and not yours belongs to somebody, so ask. Commit only what your task changed, with Fred's yes, and never push anywhere.
+3. **One subject at a time**, small enough that Fred can try it in ten minutes.
+4. **After**: run the checks, look at the pictures, bring the page in `docs/` and the table in `README.md` up to date, take your line out of "Who has what", and write an entry at the top of the log: what changed, how it was checked, what was not, what the next one should know.
+5. **For Fred**, at the end: what to open, what he should see, what to look out for. Plain words.
+
+Claude works from a copy in the cloud and puts files back into this folder. So Claude compares every file with the one here before writing, and does not write over one that has changed since. Claude cannot commit from there, so Fred or Codex does it. Codex works in the folder itself.

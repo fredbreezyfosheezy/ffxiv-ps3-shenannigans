@@ -1,0 +1,7 @@
+// Blurs one way, 9 points with 5 looks. Once across and once down.
+void main(float4 at:TEXCOORD0,uniform sampler2D base,out half4 color:COLOR){
+ half4 s=tex2D(base,at.xy)*0.2270h;
+ s=s+(tex2D(base,at.xy+at.zw*1.3846)+tex2D(base,at.xy-at.zw*1.3846))*0.3162h;
+ s=s+(tex2D(base,at.xy+at.zw*3.2308)+tex2D(base,at.xy-at.zw*3.2308))*0.0703h;
+ color=s;
+}

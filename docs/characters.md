@@ -1,0 +1,86 @@
+# Characters in 1.23b
+
+Used by `tools/xivchar.py`, `tools/chara.py` and `ps3/hero.h`. The layouts of skeletons and motions are facts from [XIVLegacy's notes](https://github.com/XIVLegacy/xivl-decomp), checked here on the files of body `c001`. All code is our own.
+
+## Peoples
+
+`client/chara/pc/` has a folder for every body. `mon`, `wep` and `bgobj` are built the same way.
+
+| Body | Who | Tall |
+| --- | --- | --- |
+| c001, c002 | Hyur of the Midlands, man and woman | 1.76, 1.66 m |
+| c003, c004 | Elezen, man and woman | 2.01, 1.90 m |
+| c005, c006 | Lalafell, man and woman | 0.93, 1.01 m with the hair |
+| c007 | Roegadyn, man | 2.26 m |
+| c008 | Miqo'te, woman | 1.60 m |
+| c009 | Hyur of the Highlands, man | 1.77 m |
+
+The names come from looking at them. c010 and c021 to c025 are not looked at yet. All have a skeleton and motions of their own, up to 130 joints, and in all of them the feet go about 2 m a second walking and 4.5 to 5 running.
+
+**Clothes borrow.** Every body has its own models of every outfit, but often not the pictures. The name of a picture in the material says where it lies: `c001e002t_d` is with body c001, clothes e002. The tail of a Miqo'te is in the mesh of her brows, in the face. Some outfits come without shoes or trousers (e007, e011, e012, e014, e016): their files are empty.
+
+## Files
+
+| Path | What it is |
+| --- | --- |
+| `skl/0001` | The skeleton, 95 joints |
+| `kao/f001/fac_mdl/0001`, `fac_tex2/0000` | A face and its pictures. `h001/hir_*` is hair |
+| `equ/e002/top_mdl/0001`, `top_tex2/0000` | Clothes: `met` head, `top`, `dwn` legs, `glv` hands, `sho` feet. `tex1` are smaller pictures |
+| `act/emp_emp/bid/base/0000` | 46 motions with empty hands |
+
+They are PWIB files: at 8 where the directory begins, at 12 where the pixels begin, both big-endian.
+
+## Models
+
+- As in the maps, but every MDL carries its own box: chunk AABB, in it COMP with the lowest and highest corner.
+- Usage 15 are four joints per corner, -1 for none. Usage 14 are their weights, 255 is one. A joint number counts the ENVD chunks of the mesh, whose first number leads to the joint's name.
+- PGRP chunks name parts that can be left out (`atr_...`). Everything is drawn for now.
+- Face and hair bring joints of their own. Their parent has the top bit set, the low 16 bits are a joint of the body (47, the head).
+
+## Skeleton
+
+176 bytes a joint: name (0), moved (0x10), turn as x, y, z, w (0x1c), scale (0x2c), parent (0x38). Points are rows: p' = p × joint × parent. A joint's scale is handed on to its children, but does not lengthen the way to them.
+
+## Motions
+
+`SEDBmtb`. Tables little-endian, `SpuBinary` big-endian. 30 frames a second. 17 groups of joints, each with channels; a channel names its joint by number.
+
+| Kind | What |
+| --- | --- |
+| 0 | Turns, 48 bits each: frame within its 32 (bits 43 to 47), negate all (42), negate x, y, z (41, 40, 39), 22 bits for the direction, 17 for the angle |
+| 4 to 9 | Moved x, y, z and scale x, y, z: base + reach × share, a share of 7 or 15 bits and its sign |
+| 11 to 16 | The same six, one number for the whole motion |
+
+| Name | What | Frames |
+| --- | --- | --- |
+| `cbnm_id0` | standing | 203 |
+| `cbnm_01f_lp0` | walking, 2 m a second by its feet | 32 |
+| `cbnm_02f_lp0` | running, 5 m a second by its feet | 20 |
+
+## Pictures
+
+- Clothes: `_d` colour, `_s` shine with what one can see through in its alpha, `_n` normals, red to the side and green up as in the maps. **The blue of `_n` marks the part of the cloth that takes the second dye.**
+- The second letter of the family in a mesh's name says what it is: `tc` cloth, `ts` skin, `hh` hair, `fi` eyes. Skin is nearly white, its colour comes from outside and is ours (`SKINS`).
+- Hair and eyes are grey in the red of `_s`, hair can be seen through by its green. Their colour comes from outside.
+- For the console every picture of his is three: colour, bumps (the game's own blocks), and shine in grey. How strongly hair, skin and eyes shine is set by eye in `tools/chara.py`.
+
+## Simpler bodies
+
+`tools/chara.py` writes the full body and three simpler ones. What was learned:
+
+- Thin cloth and strands of hair have a front and a back in the same place. The simplifier folds them into each other, and skirt and hair are gone. Held 4 mm apart meanwhile, they keep 90 to 100% of their surface.
+- Fingers, face and the small joints of the clothes go first: 38, 22 and 19 joints are left of 82. What hung on them hangs on the next joint up.
+- The two farthest have one small picture for everything and no bumps, so six draws and no change of pictures.
+
+| Body | Corners | Joints | Off by | Time for a pose, against the full one |
+| --- | --- | --- | --- | --- |
+| Full | 4561 | 82 | | 1 |
+| 1 | 2351 | 38 | 8 mm | 0.5 |
+| 2 | 1310 | 22 | 16 mm | 0.24 |
+| 3 | 551 | 19 | 36 mm | 0.11 |
+
+That is the first of the cast. On average the 21 have 6296, 2996, 1633 and 604 corners.
+
+## Not yet
+
+The game's table of dyes (the colours are ours, in `tools/chara.py`), the parts to leave out, blinking and faces that move, weapons.

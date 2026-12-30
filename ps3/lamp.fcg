@@ -1,0 +1,9 @@
+// Goes before the others for the programs with lamps. How much of their light there is at a place: x and z are where in a square, and
+// y which of four squares, each of which holds four heights in its colours. lamps.h makes the picture.
+#ifdef LAMP
+half lamp(sampler2D bright,float3 at){
+ float up=frac(at.y);
+ half4 share=saturate(1.0-abs(up*3.0-float4(0.0,1.0,2.0,3.0)));
+ return dot(tex2D(bright,float2((saturate(at.x)+at.y-up)*0.25,at.z)),share);
+}
+#endif

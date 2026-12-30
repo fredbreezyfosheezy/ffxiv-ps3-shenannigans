@@ -1,0 +1,10 @@
+// A quarter of the size each way, from 16 points. What is out of focus counts for more, so that somebody who stands before it
+// does not leave a rim around himself. Its weight goes into alpha.
+void main(float4 at:TEXCOORD0,uniform sampler2D base,out half4 color:COLOR){
+ half4 a=tex2D(base,at.xy+at.zw*float2(-1.0,-1.0));
+ half4 b=tex2D(base,at.xy+at.zw*float2(1.0,-1.0));
+ half4 c=tex2D(base,at.xy+at.zw*float2(-1.0,1.0));
+ half4 d=tex2D(base,at.xy+at.zw);
+ half3 s=a.xyz*a.w+b.xyz*b.w+c.xyz*c.w+d.xyz*d.w;
+ color=half4(s*0.25h,(a.w+b.w+c.w+d.w)*0.25h);
+}

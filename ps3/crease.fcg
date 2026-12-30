@@ -1,0 +1,28 @@
+// Where it is hollow: how dark the creases are. It looks at the depth of the screen, whose three upper bytes stand in alpha, red and
+// green. One over the distance grows evenly along everything that is flat, so of two points on both sides, equally far, the middle
+// of both is what a flat place would have. How much more there is says how deep the hollow is. far: how large a metre is on the
+// screen at one metre, both ways, how much of it all there is, and how far away it ends.
+float near(sampler2D base,float2 at){
+ return 10.0000-dot(tex2D(base,at).wxy,float3(9.960772,0.03890925,0.000151989));
+}
+float2 hollow(sampler2D base,float2 at,float2 by,float here,float square){
+ float2 q=float2(near(base,at+by),near(base,at-by));
+ q=(q-here)*square;
+ q=q*step(q,0.9);
+ return max(q,-0.6);
+}
+void main(float4 at:TEXCOORD0,float4 far:TEXCOORD1,uniform sampler2D base,out half4 color:COLOR){
+ float here=max(near(base,at.xy),0.0001);
+ float square=1.0/(here*here);
+ float2 r=min(far.xy*here*0.55,float2(0.05,0.0889));
+ float4 a;
+ a.xy=hollow(base,at.xy,r*float2(1.0,0.12),here,square);
+ a.zw=hollow(base,at.xy,r*float2(0.38,0.62),here,square);
+ float4 b;
+ b.xy=hollow(base,at.xy,r*float2(-0.28,0.96),here,square);
+ b.zw=hollow(base,at.xy,r*float2(-0.52,0.3),here,square);
+ float4 sum=float4(a.x+a.y,a.z+a.w,b.x+b.y,b.z+b.w);
+ half dark=dot(saturate(sum*2.2-0.07),float4(0.25,0.25,0.25,0.25));
+ half left=saturate((here-far.w)*30.0);
+ color=half4(1.0,1.0,1.0,1.0)-half4(0.78,0.72,0.62,0.0)*(dark*left*far.z);
+}

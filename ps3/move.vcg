@@ -1,0 +1,8 @@
+// The whole picture again, in squares, for when the view turns: each corner knows how far what it shows has gone on the screen
+// while the picture was taken.
+void main(float4 p:POSITION,float4 v:TEXCOORD0,uniform float4 step,out float4 pos:POSITION,out float4 at:TEXCOORD0,out float4 far:TEXCOORD1,out float4 way:TEXCOORD2){
+ pos=float4(p.xy,0.0,1.0);
+ at=float4(p.x*0.5+0.5,0.5-p.y*0.5,step.xy);
+ far=step;
+ way=v;
+}

@@ -1,0 +1,40 @@
+# How people move, lean, look and swing
+
+All of it is in `ps3/hero.h`. `tools/chara.py` packs the game's motions and marks what each joint is for (`ROLES`).
+
+## What the game's files say
+
+`client/chara/pc/c*/skl/0001` and every hair and hat (`hir_mdl`, `met_mdl`) hold `SEDBPHB` sections: physics. They can be read as plain tables with names. Only the names and a few limits were looked at, none of it is used as it is.
+
+| Name in there | What it is | Here |
+| --- | --- | --- |
+| `chain_j_ex_h002_ke_l_001` and the like | A strand of hair or the feather of a hat | `Body::swing` |
+| `spring_j_skirt_f_l_j_skirt_f_r_001` ... | Springs between the six joints of a skirt | Each joint swings for itself |
+| `sebonemage` | "Bending the spine": -8 to 8 and -10 to 10 degrees | `Person::lean`: the whole body, up to 10 degrees, by speed and turn |
+| `look_ik_001` | Head, neck and chest turn to something: limits from 6 to 80 degrees | `Person::look`: half of it the head, a third the neck, the rest the chest |
+| `asi_fix_ik_l`, `ude_fix_ik_l`, `hara_fix_ik` | Feet, hands and hips held in place | Not yet |
+
+A tail has every joint twice: `n_sippo_a` is turned by the motions, `n_sippo_phx_a` hangs on it, never moves by itself and carries the corners. So the last one waits for the physics.
+
+## Swinging
+
+- One point for every joint that swings, where its end is: the next joint, or about as far as its corners reach. It keeps going (what is left of its speed after a sixtieth of a second: 0.82 to 0.93), is drawn back to where the motion has it, feels a part of its weight, stays as far from the joint as it is long, and gets only so far from its place (15 to 40 degrees). The joint is turned the shortest way to it, and what hangs on the joint follows.
+- It lives in the world, not in the body. So running, stopping and turning move it by themselves.
+- Hair, tail, ornament, ear, pouch, cloth: six sets of numbers, `Body::spring`. They are ours, tuned by eye.
+- Only for him and people within 12 m, who get a new pose with every picture anyway. 11 to 18 points for each.
+
+## Weight
+
+- Standing, walking and running go on and on. Ten more motions are played once: starting to walk (1.4 s) and to run (1.2 s), stopping on the left or the right foot (1.6 s from a walk, 2.3 s from a run), turning by a quarter or a half to either side.
+- `Body::feet` watches the toes when a body is loaded, as they go last from the ground: how high they and the ankle are and how far ahead of him, for every frame of walking, running, starting and stopping. A foot stands if its toes are low, more so if the ankle is low too, and not if it swings forward.
+- While he starts or stops, the foot that stands stays where it is and he goes on over it (`Person::step`). In the air his speed goes from what it was to what the landing foot will have.
+- A stop begins with the foot and at the frame that fits best how his feet are and go (`Person::alike`). If nothing fits, he takes up to 0.07 s more of a run, or 0.2 s of a walk. A run ends after 1.2 to 1.6 m.
+- The smallest cannot walk as fast as the others: their feet go 1.2 m a second, the others' 2. So they walk 1.4 m a second, with their steps a little quicker. Everybody runs 5.
+- A stick that is let go comes by walking on its way back to the middle, for one or two pictures. Taken at its word, he stopped from a walk at the speed of a run, and slid (Fred saw it). `Meant` waits 0.12 s before it believes in walking after running. And a stick on its way out to running begins the run, not the walk.
+- How far a standing foot slides after the stick is let go from a run, mean of 24 moments: 60 to 100 cm before, 2 to 4 cm now, for four bodies of different height.
+- A button is felt at once: the first moments of starting to walk, which only shift the weight, are left out, and a stop can be broken off at any time.
+- People of the crowd do all this too. They turn round with steps when they are spoken to.
+
+## Heads
+
+He looks at the one he aims at. People look at him when he comes within 4.5 m, some of them and for a few seconds, those who stand together look at each other, and whoever talks to him looks at him, down or up as need be.

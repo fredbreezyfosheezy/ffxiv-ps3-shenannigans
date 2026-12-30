@@ -1,0 +1,5 @@
+// The shine of the one he aims at. The picture on the body shows through it and says where there are holes.
+void main(float4 at:TEXCOORD0,half4 lit:TEXCOORD1,uniform sampler2D base,out half4 color:COLOR){
+ half4 t=tex2D(base,at.xy);
+ color=half4(lit.xyz*(t.xyz+half3(0.35,0.35,0.35)),t.w);
+}
