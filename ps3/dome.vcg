@@ -1,0 +1,16 @@
+// The colour of the sky, as the main processor worked it out for each corner, and what the points need for the glow round
+// the sun: their way, the sun's way, and the glow's colour and how narrow it is.
+void main(float4 p:POSITION,float4 c:COLOR,uniform float4 r0,uniform float4 r1,uniform float4 r2,uniform float4 r3,uniform float4 sun,uniform float4 glow,
+ out float4 pos:POSITION,out float4 lit:TEXCOORD0,out float4 way:TEXCOORD1,out float4 light:TEXCOORD2,out float4 halo:TEXCOORD3){
+ float4 o=float4(p.xyz,1.0);
+ float4 s;
+ s.x=dot(r0,o);
+ s.y=dot(r1,o);
+ s.z=dot(r2,o);
+ s.w=dot(r3,o);
+ pos=s;
+ lit=c;
+ way=o;
+ light=sun;
+ halo=glow;
+}

@@ -1,0 +1,116 @@
+# Fighting
+
+What a monster can do, how much a blow hurts and who wins was never in the game's files. The server knew it. In the files are the bodies, the pictures, the motions and the weapons. So the rules here are our own, in one file, `ps3/battle.h`, which draws nothing. The rules stay local. See the [retail audit](retail.md) for the lancer actions to check.
+
+## What is known, and from where
+
+| What | From |
+| --- | --- |
+| Skills of a lancer up to level 11, what they cost and how soon they can be used again: True Thrust (level 1, 1,000 TP, 10 s), Vorpal Thrust (2, 1,500, 20), Feint (4, 250, 10), Blood for Blood (6, none, 60), Heavy Thrust (10, 1,500, 20) | The tables of the Bahamut server. Only the numbers: its code is under the AGPL, and none of it was taken |
+| A third of 1,000 TP for every hit (330, 665, 995 in a row), 20 to 24 points a hit at level 11, HP 342, MP 157, 4,859 of 5,900 experience | Fred's recording |
+| Feint only right after a miss, True Thrust surer from the front | The texts of the game in that recording |
+| A spear strikes every 3.5 s, a dodo bites every 4.2 s, dodos do nothing until somebody hits them | The server's tables |
+| Where they live, by Cedarwood | The server's tables. There they are of level 26 to 33. Here they are of 9 to 14, so that a lancer of level 11 can fight them |
+| Damage, misses, critical hits, daze, experience for a dodo, and Old Stumpfoot | Ours |
+
+## Room to fight
+
+At 5:58.85 in Fred’s recording the lancer and marmot are about one standing lancer height apart across the picture, centre to centre. By 6:00.8 the gap looks closer to half a height. The camera turns and the marmot moves. This gives no exact scale for a dodo.
+
+The lancer stops approaching within spear reach. A living dodo and a person leave 0.8 m between their circles even when the stick stays forward. Both use Person::apart. The dodo stops chasing at a gap of 1 m and follows again past 1.25 m. Spear and bite ranges still count from the circles. Fallen birds let him through.
+
+## Files of the game
+
+- A dodo is `client/chara/mon/m032`: 58 joints, one model, and three sets of pictures (`top_tex2/0000` lesser, `0001`, `0002` fat). What one can see through of its feathers stands in the red of the `_s` picture, and how much it shines in the green.
+- Its motions lie in `act/emp_emp`: `bid/base/0000` for standing, walking and running in peace (`cbnm`) and in anger (`cbbm`), getting angry (`activ`), being hit and falling; `btl/base/0001` for its two bites, each in two halves; `wss/base/0001` to `0008` for what it does now and then.
+- The spear is the Bone Harpoon of Fred's recording: `client/chara/wep/w161`, clothes `e001`. Its parts `atr_tv_a`, `b` and `c` (another blade and feathers) are left out: the recording shows three pieces of bone and no feathers. It hangs on the joint `n_buki_l`. That joint is in the front hand and moves with the motion, also while the spear is drawn. The shaft lies along its second axis, and the hand behind is on it by itself: at most 3.3 cm off in the stance of all nine bodies (`tools/contacts.py`). Until December 31 we hung it on `n_buki_r`, the hand behind, and turned it towards the other one. So he held it near the tip.
+- How large it is: made for c001, for the others by how far apart the hands are in the stance (0.65 m for c001). That gives 0.55 for a Lalafell. Three pictures of the recording say 0.51 to 0.59. For the other peoples it is the same rule, not checked.
+- How somebody moves with a spear lies in `client/chara/pc/cNNN/act/2sp_emp` for every people: `bid` stance, battle run with its own start and stop, turning, drawing and putting away; `atk` three plain blows; `wsc/0001` and `0002` the slash and the thrust of the skills; `em1/2001` a cheer, which only some have.
+- The joints for a weapon on the back (`j_buki_sebo_l` and `_r`) hold it in a way that was not understood. So the way it hangs there follows Fred's recording: slantwise, the blade over the right shoulder, a sixth longer than he is tall.
+
+`tools/fight.py` puts all of it into `work/fight.chr` (7.7 MB).
+
+## How it is done here
+
+- **Two manners.** Every body can stand, start, run, stop and turn. Who carries a weapon has a second set of these. The feet are watched in both, so nobody slides (see `motion.md`).
+- **Acts.** A blow, a bite, a hit taken lie over whatever the legs do. While he runs only the upper body does them, and with a skill he stands still until it has landed. From one thing to the next the last pose fades out within an eighth of a second.
+- **When a blow lands.** Plain attacks land at frames 13, 13 and 11, where tools/contacts.py measures the furthest reach. A skill lands when its schedule calls the target: 38, 30, 32 and 30. Dodos use 19 for the first bite and 27 for the others. These are visual cues used for the rules here. They do not tell us the original server timing.
+- **Beasts stand among the people** of the crowd, so aiming, names, drawing and bumping into them needed nothing new. A dodo walks about within 8 m of its home, follows whoever hit it for 45 m, and then goes home and is well again. One that has fallen lies there, fades, and is back after 45 s if nobody stands there.
+- **His level is his own.** Level and experience are kept in `settings.txt` and grow with every dodo. Nothing leaves the console.
+
+## The first guildleve
+
+`ps3/leve.h` has the rules of the plate and knows nothing of beasts. `battle.h` puts six Eggbreaker Dodos around (575, -40) in Lower La Noscea and counts them. `play.h` has the windows. How it goes follows Fred's recording: levemete, plate, difficulty, 30 minutes, a count, the reward. What it is about, whom it is for and what it pays is ours.
+
+- It can be begun within 58 m of that place. The stand in Cedarwood is within it. Levels 10, 12 and 14 pay 240, 360 and 480 gil and 900, 1,350 and 1,800 experience, and 100 gil more if done within five minutes.
+- When time is up, or he leaves the map, it has failed, and he may begin again with the same plate. If he falls, he keeps what he has done.
+- A plate that is taken is kept in `settings.txt` (`leve`), one that runs is kept as taken. `gil` and `leves` (how many are done) are there too.
+
+**K'rhesa Volh** is one of the crowd with a mind of her own (`Battle::Ally`). She follows, draws when he does, hits what he hits, and uses a stronger thrust now and then. A beast goes for whoever hurt it more, and her thrusts count double for that. If she falls she gets up when the fight is over. She is always drawn at full detail, because only that body has learnt to hold a spear.
+
+**Defense.** Every piece of gear has some (8, 18, 7, 12, 9, 3, together 57). Damage is multiplied by 157 / (100 + defense), so fully dressed all is as it was. Ours.
+
+Played on the Mac with the real maps and bodies, by a program that walks up and uses every skill: with her 127 to 225 seconds, alone 136 to 263, won all six times. Alone at level 14 he came down to 97 HP. Whether it is too easy is for Fred to say.
+
+Check: `c++ -std=gnu++17 -O2 ps3/desk/leve.cpp -o work/scratch/leve-check && work/scratch/leve-check`. The self test in the viewer plays one in Lower La Noscea; look for `a guildleve:` in the log.
+
+## Moving around a target
+
+Engage a dodo, then move the stick left, right or back. The stick still follows the camera. The lancer turns towards the opponent and picks a loop relative to it. Near diagonals the last direction wins until the new direction scores 0.1 higher. The nearest foot pose starts the new loop. Toe movement along its axis sets the stride rate. Side and back steps brake directly because the forward stop travels the wrong way. He never runs up to an enemy by himself. Walk into reach with the stick. Too far away, a skill says so and costs nothing. Older fight.chr packs fall back to forward travel.
+
+Thrust and slash allow movement in the second clip. After 15 frames of recovery, movement fades out the remaining pose or a ready skill can replace it. Standing still lets it finish. Contact, TP and cooldown checks still apply. See [the client observations](retail.md).
+
+## Impacts and reactions
+
+The light of a hit is the game's own. One hit plays three scenes out of data/15/D9/00/00.DAT at once: how strong, what kind of attack, and with what result. See [the selector](retail.md).
+
+| When | Scenes |
+| --- | --- |
+| Spear hits | dkpv_l, dkpa_totu, dkdt_norm |
+| Critical | dkpv_crit in place of dkpv_l |
+| The last one | dkdt_kill in place of dkdt_norm |
+| A dodo's bite | dkpv_l, dkpa_da, dkdt_norm |
+| Miss and evade | dmt_sway |
+
+- The game's server said which. That ordinary hits are the large ones comes from the recording: also 4 points of damage on Johnny have the rays (375.75 s). Blunt for bites, and thrust for the blow with the butt, are our choice.
+- Skills play them too, over their own schedule: 1, 2, 0 and 6 frames after the target is called (True, Vorpal, Feint, Heavy).
+- The number comes 0.1 s after the light, as at 348.13 and 348.23 s.
+- `ps3/hits.h` works out the corners. Pictures: colour, size and angle from the file. Some face the eye and some stand in the world, as the file says. The rings are bent flat once by `tools/effects.py`, with the part of the picture they show at frame 3. In the game it goes on moving.
+- Lines: number, colours, life, speed, drag, fall, length and widths from the file. **By eye:** how fast they run out, how wide a width of 1 is, how rays fade, and that some rays are fainter.
+- There is no trail behind the spear any more. The recording shows none.
+- Check: `c++ -std=gnu++17 -O2 ps3/desk/hits.cpp -o work/scratch/hits-check && work/scratch/hits-check work/ui.ui`. It can also draw a hit over a picture. `work/scratch/hit-effects/compare.png` has the recording in rows 1 and 3 and ours below each.
+
+When free to react, both sides use front, back, left or right damage motions. Normal hits preserve a bite already in progress. Strong or critical spear hits can interrupt it. A fatal blow goes directly to the fall. See [the selector and cue measurements](retail.md).
+
+## Two hands and the light of a hit
+
+The word at byte 28 in each 128-byte people record in `fight.chr` names `n_buki_l`, which carries the spear. Zero means the hand itself. Nothing is corrected by hand any more. All three plain blows lead with the blade. The sling on the back is where it was. With the new sizes the butt stays 8 cm over the ground on a Lalafell and more than 40 on all others.
+
+| Skill | Motion under 2sp_emp | Pictures under client/vfx |
+| --- | --- | --- |
+| True Thrust | wsc/base/0002 | wsc/1030 hit and spiral |
+| Vorpal Thrust | wsc/base/0002 | wsc/1032 hit and fire |
+| Feint | wsc/base/0002 | wsc/0039 flash |
+| Heavy Thrust | wsc/base/0001 | wsc/1031 flash |
+| Blood for Blood | bid/base/0001 ability | abl/0689 aura |
+
+## Schedules in the install
+
+Run `python3 tools/particles.py "$HOME/Games/FINAL FANTASY XIV"` to list the five packs, the actions, the unit numbers and the keys. Keep that output in work/. Rebuild `work/ui.ui` with tools/ui.py and use the matching viewer. The console and emulator read the same file.
+
+| Skill | Caster starts | Target starts | Layers drawn |
+| --- | ---: | ---: | ---: |
+| True Thrust | 28 | 38 | 6 |
+| Vorpal Thrust | 0 | 30 | 7 |
+| Feint | 29 | 32 | 5 |
+| Heavy Thrust | 27 | 30 | 3 |
+| Blood for Blood | 0 on self | none | 2 |
+
+Frames at 30 per second. The SCB motion clip for the first half of a thrust ends at 650000, the second at 1100000. The two clips have 65 and 45 frames. So 10000 ticks are one frame. ActionClip gives the local start. RaptureCasterSchClip calls the target schedule. The leaf and the resource paths tie the action to the scene. Heavy Thrust has its target first in the file.
+
+- A veff uses offsets from 48 bytes after SEDBveff. The word at 24 points to the header. From header + 48 come the control, label, unit and order tables. The root's time list indexes the order table after the root. The first word in each 72-byte order entry picks a 56-byte unit. Its time at +4 agrees with the root. Units can point at a DrawResource through their controls. Follow that name to a vmdl and its texture.
+- Group 52 lane 0 gives red, green, blue and opacity. Group 51 lane 1 gives scale. Each key stores the channel count and degree, then the coefficients per channel. For an interval of t frames the quadratic is x + 2t(y + tz). On the Mac 414 of 418 channel intervals in the selected layers reached the next key within 0.002. The remaining four use straight lines. Keep values above one until drawing.
+- The reader lists 81 units in nine scenes. It follows eight GenerateMaster links to their child units. Group 54 holds a rising counter. Emission direction, attachment and mesh deformation still need work. The viewer plays 23 layers on flat pictures, with our depth and placement. It skips subtractive effects and does not distort the scene. The caster geometry for Feint and Heavy Thrust has no matching flat layer yet.
+- `tools/effects.py` reads twelve GTEX pictures into the same 1024 by 512 sheet. After its pixels, VFX2 holds three counts and five target times. Each layer has four words and five floats, the last three an angle. The hits of the section above follow in the same lists, and four sprays of lines behind them. Each of the 1213 samples has six floats for RGBA and two scales. All of it stays in main memory. Layers start separately, including the second True Thrust flash at 41.5. Blood for Blood can keep playing during the next attack.
+
+Fred's recording around 5:47 to 5:49 shows the diagonal guard and a brief gold burst for a plain attack. The viewer borrows the True Thrust hit for that burst. The tooltips change but the log does not confirm a cast of either thrust there. The self test saves the last contact of each kind as `test-lower-la-noscea-skill-N.ppm`. 0 to 3 follow the table. 5 is a plain blow. Blood for Blood has no target hit. The test also saves surviving skill hits three frames later as `test-lower-la-noscea-light-N.ppm`.

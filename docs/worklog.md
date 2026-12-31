@@ -1,0 +1,242 @@
+# Log of the work
+
+Shared by Fred, Claude and Codex. The newest entry is on top. How to work here stands in `AGENTS.md`, what the viewer can do in `README.md`.
+
+## Who has what
+
+Write a line here before you change something, and take it out when you are done.
+
+| Who | Since | What | Files |
+| --- | --- | --- | --- |
+| Nobody | | | |
+
+## Where it stands
+
+December 30, 2026, evening. Five maps, 41 people, a day with weather, lamps, collision, menus, talk, dodos to fight, shadows in three steps.
+
+**On Fred's PS3 today, 17:06 build, log of 17:20** (`work/results/console/view.log`):
+
+| | Shadows off | Light | Deep | Deep and creases |
+| --- | --- | --- | --- | --- |
+| Ul'dah, first view: until the chip is done | 8.7 ms | 12.3 | 13.1 | 16.6 |
+| Ul'dah, over the whole square | 18.8 | 23.1 | 24.0 | 27.2 |
+| Central Thanalan, first view | 12.1 | 18.2 | 19.8 | 22.7 |
+| Lower La Noscea, first view | 9.8 | 13.7 | 14.7 | 18.1 |
+| Lower La Noscea, second view | 12.9 | 16.4 | 17.6 | 20.3 |
+
+- A turn of the screen is 16.7 ms. While he played with deep shadows: 52 to 60 pictures a second in La Noscea, most of the time 59.9, and 53 to 60 in Central Thanalan.
+- A step of all fights with ten dodos: 0.7 ms. Bending the bodies: 2 to 3 ms, 5.2 in the middle of Ul'dah's crowd.
+- Fred: "it ran great".
+
+**Wrong in that build:** Limsa Lominsa does not open, `limsa.zone does not fit into video memory`. See “Limsa fits” below. The revised map now takes 102.5 of 105.6 MB in RPCS3. It opened on the console on December 30 (log of 18:33): 26.3 and 23.7 ms a picture.
+
+**Known gaps**
+
+- Limsa's airship deck needs its lift. Aetherytes are not drawn. Limsa and La Noscea are not in the browser page (`mac/maps` has three maps).
+- Johnny's collar and skirt are not quite as in the recording. See [characters](characters.md).
+- Dodos: whether they are too easy or too hard is for Fred to say.
+- Creases: whether they look right on the console is for Fred to say.
+
+## What could be next
+
+Fred decides. The size says how much of the program one has to know for it.
+
+| Task | Size | Fits |
+| --- | --- | --- |
+| Check the skill bar on PS3. The log of 18:33 has at most 1.32 ms for the interface. The combined bar draws the empty places again | small, `ui.h` | Fred and Codex |
+| Limsa and La Noscea in the browser page. `maps.py` makes a `.js` for a map that has none | small, `tools/maps.py`, `mac/` | Codex |
+| Sound: drawing the spear and surface choices, then town and sea ambience | middle, tools/sound.py and ps3/sound.h | either |
+| More guildleves, chosen from a list, and the game's own light and jingles for beginning and end | middle, `leve.h`, `battle.h` | either |
+| Feet that stand on steps and slopes (`asi_fix_ik` in the skeletons) | middle, `hero.h` | either |
+| Bending bodies on the SPUs: 3 to 5 ms of the main processor back | large, `hero.h` | later |
+| Rain and sandstorm, dyes, lifts and doors | middle each | either |
+| Inventory, items as reward, and a second set of gear | large | after the first leve has been played |
+
+A good way to share: one makes the pack and its page in `docs/`, the other makes the PS3 use it. The page is the contract between both.
+
+## Entries
+
+### December 31, 2026, the first guildleve, gear, motion of bodies (Claude)
+
+After Fred's console run ("everything worked great").
+
+- **Guildleve** "Eggs for Cedarwood" with a companion, K'rhesa Volh. New: `ps3/leve.h`, `ps3/desk/leve.cpp`, pages Journal, Party, Difficulty and Reward in `play.h`. See [battle](battle.md) and [interface](interface.md).
+- **Gear** in the main menu. Johnny's clothes and everybody's spear come off. Kept in `settings.txt`, as are gil, the plate and the party.
+- **Johnny's hair** through his face: the cap was the cause. See [characters](characters.md).
+- **Motion blur** follows bodies and spears as well, not only the camera. New: `ps3/smear.h`. See [shadows](shadows.md).
+
+Rebuilt `work/hero.chr` and `work/ui.ui`; an older program refuses the new `ui.ui`, so both have to go over together. The sheet takes 0.5 MB more video memory and `hero.chr` 1.2, the blur 0.13. The desk says 104.6 MB are left for a map, and Limsa needs 102.5.
+
+Checked on the Mac: three PS3 builds, signing, all shaders against their maths (at most 0.0027 off), hits, acts, travel, cues, contacts, leve, both desk patches. The rules and every page ran natively with the real packs turned to little-endian, also with the checks for memory errors: leves won and lost, both falling, settings kept and read, 19 pictures of the interface looked at.
+
+At the desk, in Docker: the self test and a play-through of all five maps, 0 things wrong, the guildleve won after 110 s with 6 of 6. Drawn and looked at: the beginning of the leve, a run, a fight, Johnny dressed, without cap and with nothing on, Limsa. **Not run in RPCS3 or on the console.** The desk found two things: the self test put beasts back without filling the crowd anew, so there was no room for a second leve, and the buttons of the play-through got stuck in Idrielle's question. Both mended, and the desk now stops when its buttons are used up. A body's own blur is held at 23 points, so that six looks do not show as six spears.
+
+Docker for the desk runs in a Colima machine of its own, so that the Bahamut server's stays off: `colima start -p ffxivdesk --activate=false --mount "$PWD:w"`, then `DOCKER_HOST=unix://$HOME/.colima/ffxivdesk/docker.sock bash ps3/desk/docker.sh quick`.
+
+Look first at: the blur around arms and legs (rims, tears), whether Limsa opens, and the time of a fight step with ten beasts and K'rhesa.
+
+### December 31, 2026, Johnny, the spear, hair, 30 or 60 (Claude)
+
+After Fred's console run ("it ran great"). Its numbers are in [retail](retail.md).
+
+- **Spear.** It hangs on `n_buki_l`, as the game's motions have it. Both hands are on the shaft without any correction. `steady()` is gone. New size and the Bone Harpoon. See [battle](battle.md).
+- **Johnny Carbuncle** takes the place of the Lalafell at 3. `tools/chara.py` can now give one person belts, colourings, dyes, hair, eyes, and leave parts out. See [characters](characters.md).
+- **Hair through skin.** Two causes: all beards, painted noses and scars were drawn at once, and from 6 m on the scalp came through the simpler hair. Both put right in `tools/chara.py`. Hair under hats is left out.
+- **Max frame rate**, 60 or 30, in Configuration. **Blur in the distance** is off unless chosen, and switched off once in older settings.
+
+Rebuilt `work/hero.chr` and `work/fight.chr`. The ones before are in `work/scratch/before-johnny`. Pictures take 0.5 MB more video memory; Limsa had 3.1 to spare.
+
+Checked on the Mac: three PS3 builds, console signing, all shaders against their maths, hits, acts, cues, travel, contacts and both desk patches. Hands, spear, Johnny and all 21 heads at three distances were drawn by a small program of our own, not by the viewer. **Not run in RPCS3 or on the console**, and the desk's drawing was not run (Docker is off). Look first at the 30 setting: its gate in front of the flip has never run on a chip.
+
+### December 31, 2026, blur in the distance (Claude)
+
+Compared with the recording, ours was too sharp far away. `lens.fcg` and `move.fcg` now mix as the client's shader does, at most 0.45 instead of 0.18, from 25 to 195 m. The sky counts as 0.5 instead of 0.15. The numbers and how they were measured are in [shadows](shadows.md).
+
+Checked on the Mac: three PS3 builds, all shaders against their maths (lens 0.0013 off, move 0.0027), both desk patches. Not drawn by the viewer yet, neither in RPCS3 nor on the console. The desk's drawing was changed to match but not run. `lens.fcg` has no more looks than before. See whether stars are still there at night.
+
+Ready for the console, but not sent. This folder lacked `work/ps3-address.txt` and `work/console/sent.txt`, so both were copied from `~/Games/ffxiv-ps3`. The console build and its signing were tried here. About 71 MB of packs differ from what was last sent. Send from this folder only: the other one would put the older version back. The packs sent last had no `effects.pcm` and no music, so this is the first time sound runs on the console. A run in RPCS3 at 08:26 loaded all 35 effect layers and ended cleanly at 60 pictures a second. How it looked is for Fred to say. The PS3 changes between two addresses, so `work/ps3-address.txt` may hold several, one to a line. `ps3/setup.sh` tries each and puts the one that answers first. Tried with stand-ins, not with the console.
+
+### December 31, 2026, the game's own hits (Claude)
+
+Our sparks, the trail behind the spear and the flash borrowed from True Thrust are gone. Hits, critical hits, killing blows and evading now play the scenes of data/15/D9/00/00.DAT, and which ones go together was read in the client. New: `ps3/hits.h` and `ps3/desk/hits.cpp`. `ui.ui` is VFX2 now with 66 sprites and was made anew: viewer and pack go together. The sheet had room, so no video memory was added. See [battle](battle.md) and [retail](retail.md).
+
+Checked on the Mac: the three PS3 builds (known warnings only), the hits check, acts, travel, the 49 sounds, both desk patches. Drew a plain hit over a frame of the recording and compared eight moments with it. Critical hits were drawn too, but there is nothing to compare them with. Not checked: not in RPCS3, not on the console, not in Docker. A hit is at most 103 squares, but the large glow covers much of the screen up close. Look at the pictures a second while several are hit.
+
+
+### December 30, 2026, two versions into one, and an audit (Claude)
+
+Branch `combined` joins the Codex worktree ea42 and `12-30Clean`. Where both had their own answer, the one closer to the recording or the game's files stayed: icons and their order, the grip through every spear motion, skill schedules, directional hurt motions, footwork and camera limits. Feint uses the thrust motion its schedule names. Fred walks up to enemies himself: the automatic approach and its detours are gone, and a skill from too far away only says so.
+
+There is one sound system. `cues.h` names and mixes 49 effects, `sound.h` has the thread and the music. The four synthesized tones are gone. effects.pcm is now SFX3 and ui.ui no longer carries sounds. `ui.ui`, `fight.chr` and `effects.pcm` were made anew, the ones before lie in `work/scratch/before-combined`. Viewer and packs go together.
+
+Checked on the Mac: the PS3 compiler builds the player's, test and both console versions, with only the known unused warnings. Shader maths at most 0.0032 off. Motion contacts, acts, travel and the 49 sounds pass. Both desk patches apply. Not checked: nothing was drawn or heard. Docker was off and RPCS3 was not opened. Memory with the music thread and the longer portrait shaders on a console are open.
+
+Next: see the audit at the end of [retail](retail.md).
+
+
+### Visual changes from the main workspace
+
+Merged the terrain coordinates, parchment, scenery filtering, camera framing, combat interface, feather detail, lighting and softened creases. Kept the local orbit controls, damage feedback, icon order and audio. NPCs and enemies share the turning crescents from the recording. The existing zones and maps matched. The installed fight pack already has 680 feather triangles in all four levels. Kept its local motion revisions. Rebuilt ui.ui with the existing sound bank.
+
+Both viewer programs built with existing unused code warnings. Three PPU syntax checks, shader maths and all 13 configuration rows passed in a temporary copy. No emulator or hardware check of this merge. Compare NPC selection with a dodo, check the parchment and listen for cues when changing scenery quality.
+
+### December 31, 2026 — Codex, target swirl and sound choices
+
+Three tapered trails close into the targeting darts. Support Desk previews and saves voice and close choices. Footsteps follow foot contact and speed. Close and skill effects are synthesized pending isolated references. Both PS3 builds compiled with unused code warnings. Desk audio, cadence at 30/60/120 fps, settings round trip, play/look patch generation and an isolated three-frame arc preview checked. No RPCS3 or console run. Check close sound and target tracking in motion next.
+
+### December 31, 2026 — Codex, local effects
+
+Rebuilt ui.ui and both PS3 programs with SFX2. Main menu closing uses 04 pending a recording of Start alone. Added steps, spear swings and impacts, dodo and character sounds. See docs/retail.md for guesses. Desk playback of 24 clips, step checks and play/look patch generation passed. Existing unused code warnings remain. No emulator or console run. Listen for overlap, voice choice and foot timing next.
+
+### Dec 31, 2026 — Local interface effects, lancer icons and menu motion
+
+Traced file lookup with XIV on Anything and compared with the recording. Packed five system effects and five lancer icons into ui.ui. Keep the 44-sprite pack with these executables. Blood for Blood is fourth and Heavy Thrust fifth. Adjusted the main menu fade, slide, interaction row, target HP and selection ring. Verified all five packed icon images, playback across the ring at four strides, mute and HP tests, both desk patches, diff whitespace and both PS3 builds. Existing unused-code warnings remain. No RPCS3, console or desk render. Check menu volume and skill order. Three skill cues are still synthesized.
+
+### Dec 31, 2026 — Battle bar, damage gauges and UI sounds
+
+Added action feedback, cooldown rings, a moving gold cursor and HP loss animation. Seven original synthesized cues use CellAudio. The sound setting defaults on. Existing settings keys remain intact. Both PS3 builds passed with existing unused-code warnings. Verified the interactive ELF imports cellAudio. Desk cues.cpp, patch generation and diff check passed. No desk render, emulator or hardware playback test. Check the first menu sound, mute persistence and battle timing. Retail sound bank identification is open.
+
+### Dec 31, 2026 — Spear trails and impacts
+
+Traced the directional reaction selector and swing scheduler. Added two side reactions to each of 12 motion sets (+336,240 bytes). Existing clips and texture bytes matched. Added a bright edge, short contact flash and spark streaks. Effects no longer draw combat rolls. Checked contacts.py, desk acts.cpp, play and look patch generation, diff whitespace and both PS3 builds (existing unused-code warnings). A local C++ check with stub projection exercised 32 overlapping bursts, the particle cap and expiry. No desk render, RPCS3 or console test. Check the second swing, a flank hit and a thrust in bright daylight.
+
+### Dec 31, 2026 — Target-relative battle movement and recovery
+
+Traced one battle direction callback. Added 27 loops to fight.chr (+298,656 bytes), checked existing motions byte for byte and kept the original models and pictures when the full repack produced different meshes and NumPy warnings. Both PS3 builds passed with existing unused-code warnings. Passed desk acts.cpp, play and look patch generation and diff check. Docker unavailable. No render, emulator or console test. Check diagonal changes, feet on release and the trial recovery cutoff after a thrust.
+
+### Dec 31, 2026 — Two-handed spear stance
+
+Kept both weapon joints in the full pose. The left grip guides the spear while standing ready. Attack timing is unchanged. Ran contacts.py and a local C++ check of steadySpear on all 1,447 stance frames, covering nine bodies. The shaft passed through both grips and kept its orthonormal axes. Both PS3 builds passed with existing warnings. No render, emulator or console check. Look at Johnny’s left palm and the transition into the first swing.
+
+### Dec 31, 2026 — Lancer and dodo motions
+
+Used local motion commands for weapon handling and head tracking. Fixed the recovery clock, changed the second trail to follow the spear butt and aligned hits with estimated contact. Check the longer skill recovery and dodo bites in Lower La Noscea. All nine bodies and the dodo passed contacts.py (49 reach samples across attacks). The standalone clock test, desk patch generation, diff check and both PS3 builds passed with existing compiler warnings. No desk render, RPCS3 or console test.
+
+### December 31, 2026, camera, travel and faces (Codex)
+
+Traced the right stick, movement direction and fallback speed curves. See [retail](retail.md). Reduced face highlights in tools/chara.py. Both PS3 builds compiled with unused symbol warnings. Checked the executable constants and both desk patches. Travel test passed at 30, 60 and 120 Hz. Rebuilt the mine in scratch. NumPy warned during matrix products. Two new hero packs matched. A baseline comparison found one changed shine texture per character. Installed the new pack and builds in work/. No new RPCS3 or console run. Check full stick, stop slides, close zoom and face highlights.
+
+### December 31, 2026, Limsa and the missing menu (Codex)
+
+Interactive builds try Limsa first. Start opens the existing menu. Teleport goes down one row to Lower La Noscea. The walk log showed the copied UI pack was rejected. Rebuilt work/ui.ui locally with 39 sprites instead of 62. Checked the interface layout and both chart headers and sizes. Built Viewer.elf with unused symbol warnings. No new emulator or console run. Check the HUD on launch and make the trip both ways.
+
+### December 31, 2026, offline camera and movement (Codex)
+
+Matched Fred's executable to XIV on Anything's 1.23b index. [Measurements and assumptions](retail.md). Changed walking lens, zoom and ordinary player pace. Checked constants with desk/retail.py, generated both desk patches and verified 35 pack files against the local originals. Built Viewer.elf and ViewerTest.elf with unused symbol warnings. No RPCS3, console or retail run. Try the short adventurer's walk and both zoom limits first.
+
+### December 31, 2026, first retail comparison and highlights (Codex)
+
+AGENTS.md now allows local reverse engineering and keeps play offline. Compared movement conventions and sampler settings with XIV on Anything. Generated both movement scripts, see [retail](retail.md). Adjusted nearby shine, see [shadows](shadows.md). PS3 build completed with unused symbol warnings. Checked compiled shaders. No Docker daemon, no desk pictures, no RPCS3, reference client or console run. Check the shine in motion and compare console timings before keeping it permanently.
+
+### December 31, 2026, offline retail audit (Codex)
+
+[Retail comparison](retail.md) against the source, XIV on Anything documentation and earlier Square Enix notes. Removed server sign-in from the roadmap. Check final patch lancer rules before tuning the first leve. Documentation only. Checked links to local files and git whitespace. No emulator, console or client run.
+### December 31, 2026, audio in the main viewer (Codex)
+
+See [sound.md](sound.md). Six music files, menus, contacts for the player's feet and the caster and target cues from the five skill schedules. The main viewer has the audio build. Previous executable in work/scratch/audio-install.eCviV0. The mine stays quiet. To hear music go to Ul'dah or Lower La Noscea.
+
+Fred heard the earlier music build in RPCS3. Built the current main sources with the PS3 compiler and syntax checked all three configurations. The scripted RPCS3 run in a copy of this revision loaded 32 sounds, played menu cues, selected walking and running variants, switched from 53 to 21 and triggered cues 3 through 11. It ended with VIEW end 0. See work/results/audio-view.log. The test gave the dodo extra HP and supplied TP and a miss for Feint. No test overrides in Viewer.elf. Check levels, back cue, step cadence and battle return by ear. No hardware check or transfer.
+
+### December 31, 2026, retail fight comparison (Codex)
+
+Checked Fred’s recording locally. The 24 at 5:48 and 20 at 5:58 appear together and hop in sequence. Adjusted the hop, size, rest and fade. The marmot closes in. Tried 0.8 m clear for dodos and 1 m to stop chasing. Auto approach now aims inside spear reach. Three PS3 compiler syntax checks and extracted Mac maths checks passed. No viewer pictures, emulator or console test. Compare a side view of the dodo with the marmot before tuning further.
+
+### December 31, 2026, damage digits and room to fight (Codex)
+
+Digits bounce in turn. Holding forward used to wear away the collision circle. Living dodos now keep 1 m clear of people on either side of the move. Three ppu-g++ syntax checks passed. A Mac check of the extracted maths passed for sustained pressure, both directions, coincident centres, fallen birds, different heights and both jumps. Docker unavailable. No pictures, RPCS3 or console run. Check the gap against the beak and spear in Lower La Noscea.
+
+### December 30, 2026, softer Dark creases (Codex)
+
+Blur only the occlusion while enlarging it. Four reads instead of one, no extra buffer. All three PPU syntax checks passed. The isolated test built and the shader check passed (lay, 15 steps, error 0.00044). Estimated the effect from earlier captures of all five maps. RPCS3 was busy with another project. No new emulator or console pictures. Check the edges of the ramp in Limsa and the cost of dark creases on the console.
+
+### December 30, 2026, crease outlines, dodo feathers and shaded surfaces (Codex)
+
+Dark creases now shade scenery before bodies. Shorter paired samples fade together at depth edges. Deep tilts the sky fill and gives normals more contrast. A fixed camera test ruled out shadows and alpha cutoff as the cause of the dodo's chest band. Forcing the full mesh restored it. Keep all 680 feather triangles instead of 268, 176 and 76 in the three simpler bodies. Use the near feather cutoff from the material. Body and feathers share the lower gain. See `work/scratch/hollows/comparison.png`.
+
+Rebuilt the mine separately. NumPy reported matrix warnings in the existing tools. Its fight pack matched the direct rebuild byte for byte. Installed only `work/fight.chr` locally, 223104 bytes larger. Texture bytes, spear and motion data matched the previous pack. Three PPU syntax checks passed. The console build linked before the last dodo gain adjustment. Crease shader error 0.00032, 80 steps and nine reads. Isolated RPCS3 test with shorter loops passed 102 pictures on all five maps, then 26 in Lower La Noscea after matching the dodo gain. Limsa had about 3.1 MB free. No console run. Check moving silhouettes by a wall and walk towards dodos with Deep and Dark creases on.
+
+**Dec 30, Codex. Lancer effect schedules.** tools/particles.py reads nine scenes for five skills. The new ui.ui carries 23 layers with colour, opacity and scale samples. Target calls at frames 38, 30, 32 and 30 now set when the four attacks land. The blade still follows the spear. Plain blows and bites keep sparks. See docs/battle.md for the parts still missing, including emitter movement and 3D shapes. The local file work/scratch/particles/layer-list.csv lists all 81 units.
+
+Three PPU syntax checks passed. Mine rebuilt in scratch with existing NumPy matrix warnings and the same UI pack. Verified all 812 samples in the packed file. RPCS3 full test loaded 23 layers, won the fight in 17.9 seconds and ended 0. Summary ended PASS. Checked True Thrust at contact and three frames later. Separate RPCS3 test showed all five skills (work/scratch/particles/skills.jpg). No console run. The recording does not establish skill timing. Keep ui.ui and the program together.
+
+### December 30, 2026, character light and eyes (Codex)
+
+Less direct light on skin and hair. The eyes pick up a small reflection even at night. The PS3 compiler built the portrait test. RPCS3 ended with VIEW end 0 in Ul’dah. Compared cast 1 in clear weather at 10 and 22 from the same zoomed camera. See work/scratch/portrait/light/day-pair.png and night-pair.png. The day shot still has a bright nose and white headband.
+
+All six compiled portrait checks passed, furthest off 0.00164. Same texture reads, 7,936 more bytes of video memory and 12 to 14 extra steps per fragment on nearby bodies. Check a crowd on the console for cost. No full map run or console test this round.
+
+**Dec 30, Codex. Spear grip and skill pictures.** The shaft turns towards the other hand, including the reversed second blow. Feint uses the thrust. Contact follows measurements of the clips. Seven pictures from five local effect files fit the same UI sheet. Rebuilt fight.chr and ui.ui. Both matched the separate mine build byte for byte. Existing NumPy matrix warnings during packing. Three PPU syntax checks, seven trail checks and 4,523 frames on nine skeletons checked on the Mac. RPCS3 showed all five skills in a controlled test. The shared runner picked up a concurrent test, so the final ViewerTest ran separately through all five maps to VIEW end 0 (work/scratch/lance/view.log). Won in 19 seconds. Inspected plain hit, True and Feint in that run. See work/scratch/comparison.jpg for the recording and viewer. The recording confirms a normal attack only. Timing and layers are estimates. No console run.
+
+### December 30, 2026, scenery texture quality (Codex)
+
+Configuration saves Normal, High or Very High under `scenery`. Only the two scenery colours change. Normal stays at 4×. High uses 8× and −0.5 mip bias, Very High 16× and −1. No new texture storage or frame cap. The console test times both against the usual view. Fred is happy with about 30 frames a second, so check against 33.3 ms and watch for shimmer in motion.
+
+Three PPU syntax checks passed. A Mac check of the settings and menu branches passed all 12 rows, save, load and reset. Two isolated RPCS3 runs passed with 85 pictures each. Bias alone gave identical pictures at 4×, hence the higher filtering. Checked the menu and ten views. See `work/scratch/scenery/final/scenery-1.png` and `scenery-2.png`. Used Normal from the first run with full warmup and the two higher settings from the second with four warmup frames. The shared 8× views matched pixel for pixel. The improvement above High is small. No PS3 run. The separate portrait and spear work continued during these checks.
+
+### December 30, 2026, evening, skin, hair and eyes (Codex)
+
+Nearby people get softer skin highlights, sheen across the hair and a smaller iris reflection. See characters.md. The map shaders and packs stay as they were. Built an ELF in work/scratch/portrait with the PS3 compiler. Both self-test configurations passed syntax checks. All six portrait programs passed the shader check, furthest off 0.00123. Compared local software portraits in pair.png with the same pose and light. These use the character meshes and textures without the viewer's full scene or postprocessing.
+
+Docker was offline. No desk play-through, RPCS3 or console run. Check the eyes as the camera turns, the change to distant bodies, Limsa memory and a crowded view of Ul'dah on the PS3.
+
+### December 30, 2026, evening, terrain, camera and targeting (Codex)
+
+- Rebuilt Central Thanalan, Limsa and Lower La Noscea with the third pair of coordinates for masks that follow two colours. Checked all five maps. The mine uses the second pair and Ul'dah needs no such fix. Two masked colours still share a scale. Reduced maximum distance blur from 0.72 to 0.18 everywhere.
+- Pulled the walking view back and raised its aim. Cooler daylight shade in Lower La Noscea on Deep. Parchment for all five maps, lancer and action pictures, turning crescents and attack markers from Fred's files. Movement judged from the recording. One floor per city. Cached circle points.
+- PPU syntax passed three ways. Shader check returned 0, largest difference 0.00280. Checked the interface and five parchment packs against fresh output. Docker unavailable. RPCS3 test started at 18:07 passed with 62 pictures and all maps loaded. Compared two views per map with earlier pictures and blur off. The cliffs in Central Thanalan stand out most. Checked target selection, fight and Ul'dah map pictures. Local comparisons in `work/scratch/compare/views-1.png` and `views-2.png`.
+- No console check. Check Limsa's fit, distant shimmer while walking and the skill bar timings there. The separate spear work continued after this build.
+
+
+**Dec 30, Codex. Spear and bite timing.** Removed the 10% speed increase. The trail follows contact and keeps its colour through the hit. Sparks have short tails. The PPU compiler accepted normal, SELF_TEST and REAL_PS3 syntax with a signedness warning in Play::show. A Mac check with a stand-in spear passed for three plain blows and four skills before and after contact. Docker was unavailable. No picture, RPCS3, console or retail comparison. Check the thrust recovery and spark brightness at Cedarwood.
+
+### December 30, 2026, evening: Limsa fits, checks for everybody (Claude)
+
+- **What was wrong.** A program made with PSL1GHT gets 234 MB of video memory and not 249, because it says it is made for system 1.92. Limsa needed 239.5. Claude's check had the wrong limit, and its last line said `end 0` although a map was missing. Fred's run in RPCS3 found it, and his PS3 said the same.
+- **What changed.** `Poses` has room for 7 of the finest bodies and 18 of the second (it was 11 and 22), and whoever stands nearest gets them. 3.8 MB stay free with Limsa. The log says how much video memory there is and what is left for a map. The self test on the console ends with what it found. `Test PS3 Viewer.command` says which part is missing.
+- **New.** `AGENTS.md`, this log, `docs/working-together.md`, `ps3/desk/check.sh` with `docker.sh`, `.gitignore`, `Start Version History.command`.
+- **Checked.** At the desk with 234 MB: the old numbers fail at Limsa, the new ones run all five maps and a fight. The order in which rooms are taken went through the kit's own code for it (`heap.c`), in both versions: it fits. Compiles with both versions of the kit. A picture of Limsa looks right.
+- **Not checked.** On the PS3 and in RPCS3: not since the change. `check.sh` ran on an Apple chip with the packages the `Dockerfile` names, and `docker.sh` on a PC with an image made another way. The two together, as on the Mac with Docker, are new. If it stops there, the reason is likely in `ps3/desk/Dockerfile` or `docker.sh`.
+
+### December 30, 2026, afternoon: Limsa Lominsa, La Noscea, dodos, deep shadows (Claude)
+
+Two maps, a sky for La Noscea, fights by rules of our own, shadows in three steps, dark creases, glow and pointer off while somebody talks. See `docs/battle.md` and `docs/shadows.md`. What came before stands in the table of `README.md`.

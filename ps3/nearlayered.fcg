@@ -1,0 +1,38 @@
+// Two layers of ground, each with its own bumps.
+#ifdef LAMP
+#define WAY float4 // The fourth ones of the three ways are the place among the lamps.
+#else
+#define WAY half3
+#endif
+void main(float4 at:TEXCOORD0,half4 lit:TEXCOORD1,half4 how:TEXCOORD2,half4 mist:TEXCOORD3,WAY toSun:TEXCOORD4,WAY toSky:TEXCOORD5,
+#ifdef SHADE
+ float4 where:TEXCOORD7,CASTS
+#endif
+#ifdef LAMP
+ WAY h:TEXCOORD6,uniform sampler2D bright,uniform half3 glowing,
+#endif
+ uniform sampler2D base,uniform sampler2D second,uniform sampler2D mask,uniform sampler2D bump,uniform sampler2D bump2,uniform half3 sunlight,uniform half3 below,uniform half3 rise,out half4 color:COLOR){
+ // Without a mask the second pair belongs to the second colour and its bumps.
+ float2 other=lerp(at.zw,at.xy,how.y);
+ half4 e=tex2D(mask,at.zw);
+ half edge=lerp(1.0h,e.x,how.y);
+ half part=how.x*edge;
+ half4 m=tex2D(bump,at.xy);
+ half4 m2=tex2D(bump2,other);
+ half3 n;
+ n.xy=(lerp(m.xy,m2.xy,part)-half2(0.5,0.5))*how.z;
+ n.z=1.0h-dot(n.xy,n.xy);
+ half open=dot(n,toSky.xyz)*0.5h+0.5h;
+ half3 light=below+rise*open;
+#ifdef LAMP
+ light=light+glowing*(lamp(bright,float3(toSun.w,toSky.w,h.w))*(0.56h+0.44h*open));
+#endif
+#ifdef SHADE
+ light=light+sunlight*(saturate(dot(n,toSun.xyz))*SEEN);
+#else
+ light=light+sunlight*saturate(dot(n,toSun.xyz));
+#endif
+ half4 t=tex2D(base,at.xy);
+ half4 u=tex2D(second,other);
+ color=half4(lerp(t.xyz,u.xyz,part)*light*lit.xyz+mist.xyz,saturate(t.w*lit.w*edge+how.w)*max(mist.w,0.02h));
+}

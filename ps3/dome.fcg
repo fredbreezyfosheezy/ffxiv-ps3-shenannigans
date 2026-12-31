@@ -1,0 +1,6 @@
+// The sky. The glow needs exact numbers, or one would see rings in it.
+void main(float4 lit:TEXCOORD0,float4 way:TEXCOORD1,float4 light:TEXCOORD2,float4 halo:TEXCOORD3,out half4 color:COLOR){
+ float s=saturate(dot(way.xyz,light.xyz)/sqrt(dot(way.xyz,way.xyz)));
+ float g=pow(s,halo.w);
+ color=half4(lit.xyz+halo.xyz*g,0.5); // The game has its sky as far out of focus as anything can be. Half of that keeps the stars, and the ridges soft against it.
+}

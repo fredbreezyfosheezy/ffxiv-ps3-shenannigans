@@ -1,0 +1,14 @@
+// The shine of the one he aims at, laid over a body that is there already.
+void main(float4 p:POSITION,float4 n:NORMAL,float4 a:TEXCOORD0,
+ uniform float4 r0,uniform float4 r1,uniform float4 r2,uniform float4 r3,
+ uniform float4 eye,    // As the body sees it
+ uniform float4 glow,   // Its colour, and by how many metres it stands out
+ uniform float4 kind,   // How much of it there is all over, and how much more at the edges
+ out float4 pos:POSITION,out float4 at:TEXCOORD0,out float4 lit:TEXCOORD1){
+ float3 m=n.xyz*2.0-1.0;
+ float4 o=float4(p.xyz+m*glow.w,1.0);
+ pos=float4(dot(r0,o),dot(r1,o),dot(r2,o),dot(r3,o));
+ at=a;
+ float edge=1.0-abs(dot(m,normalize(eye.xyz-p.xyz)));
+ lit=float4(glow.xyz*(kind.x+kind.y*edge*edge),1.0);
+}

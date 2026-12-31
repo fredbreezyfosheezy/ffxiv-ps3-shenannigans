@@ -1,0 +1,93 @@
+# The interface
+
+What lies over the picture: `tools/ui.py` makes its pictures, `ps3/ui.h` puts them together, `ps3/play.h` says what is shown and what the buttons do, and `drawOver` in `ps3/main.cpp` draws it.
+
+## Scenery texture quality
+
+The second row of Configuration changes the colour textures of scenery immediately. Left and right cycle both ways. ✕ steps forward. Closing the menu saves `scenery` in `settings.txt`. Old settings and a reset give Normal.
+
+| Choice | Saved | Mip bias | Maximum anisotropy |
+| --- | --- | --- | --- |
+| Normal | 0 | 0 | 4× |
+| High | 1 | −0.5 | 8× |
+| Very High | 2 | −1 | 16× |
+
+The two colour layers use the mip levels already packed. A negative bias favours a finer level at the same distance. Textures with only one level stay as they were. Masks, bumps, shine, shadows, bodies, sky, interface and geometry keep their settings. Distance blur is a separate switch.
+
+Compare `as it is`, `scenery High` and `scenery Very High` under the same spot in the console log. Look at the time until the RSX is done. A frame at 30 per second has 33.3 ms, at 60 it has 16.7 ms. Also walk through grass to check shimmer. RPCS3 saves matching views with `-high-` and `-very-high-` in their names.
+
+## What comes from the game, and what does not
+
+| What | From where |
+| --- | --- |
+| Windows, frames, buttons, gauges, the golden cursor | `client/sqwt/common/default.win32.gtex`, one sheet of 1024 x 1024 points for everything. Which part is what was found by looking at it, see `SPRITES` in `ui.py` |
+| Letters | `data/27/95/00/01.DAT`, the serif of the game at 36 points. `02.DAT` is one without serifs |
+| Where things are, colours, how wide letters stand | Measured in Fred's recording of 1.23b on his own server, December 30, 2026 |
+| Lay-outs of the windows (`.form`, `.tpl`, `.skin`, `.style` in `client/sqwt`) | **Not read.** They are encrypted, and stay so. Many have an `.sd` version, made for a television of the old kind: a trace of the PS3 version |
+| Maps | The game's parchment tiles in `data/75` for all five places. New places without a match still use the walkable ground |
+| Lancer and five skills | Six DXT5 pictures from `data/1C`. `ICONS` in `tools/interface.py` has them in the order of the bar, `Play::action` turns a place on the bar into a skill of `battle.h` |
+| Discs of the sun and the moon, signs of the buttons, the arrow on the map | Drawn in `ui.py` |
+| Names and words | Made up, in `ps3/folk.h` |
+
+## Finding a place on the parchment
+
+Each file is a 256 by 256 DXT1 tile. Read across, then down. Tile 256 is `01/00.DAT`. The joins show the width of each sheet. Matching roads and walls to the walkable ground gives the scale and the place of world (0, 0) in the sheet. See `CHARTS` in `tools/ui.py`. The fields have one point per metre and the towns and mine have two. Both maps on the screen use the same 1024 square crop and the old bounds. A town shows one floor, even on the upper deck.
+
+To make one again, run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/lower-la-noscea.map work/lower-la-noscea.ground`. For the bar and markers run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/ui.ui`. The viewer and its 66 sprites go together. Sixteen are effects of skills and hits. Their samples follow the sheet in ui.ui and stay in main memory. See battle.md.
+
+## The font
+
+Chunks of a name, a size (little-endian) and their bytes. `GTEX` holds a picture of 16 bits a point, which is four pictures of 4 bits each. `HTBL` gives a page for the high byte of a letter's code (255 is none), `LTBL` 256 numbers a page (little-endian, 0xffff is none), `GLYP` 14 bytes for each number: picture, layer, right (signed), down, width, height, step, line, 1 and the place in the picture (x and y). `BSLN` is the line the letters stand on, 38.
+
+## How it is drawn
+
+- Everything is a square with a place in one picture of 1024 x 640, so all of it goes to the graphics chip in a handful of pieces. Some 700 squares while walking, 1,000 with a menu open, 4,096 at most.
+- The squares are put together anew for every picture in main memory and then sent over, into one of four buffers in turn, so that none is changed while it is read.
+- Places are points of 1280 x 720. Letters are drawn on whole points, which keeps them sharp. Only names further away are drawn smaller.
+- It is drawn after the blur, straight on the screen. The depth of the world is still there then, so a name disappears behind a house.
+- Three sizes of letters: 36, 18 and 15 points. The game's own on a PC are some 13 to 16. On a television they have to be read from a sofa.
+
+## What moves
+
+- `Ui::Way` moves, grows and fades everything that is put down while it is set. Windows open in 0.16 s and close in 0.14, the menu slides, the highlight follows the row at 26 times the way left a second, a chosen row flashes for 0.22 s.
+- At 5:30.5 in Fred's recording three gold crescents turn around the chosen beast. At about 5:32.2 three points face inwards and stay through the fight. Both shapes are on the common sheet. `Play::aimedAt` spaces them 120 degrees apart. The spin of 4.2 radians a second and the time to close are estimates. Here the change follows engagement. Talking fades the ring.
+- The target panel uses the sheet's gauge, pink band and two small lights. Here green means within spear reach and red means further away. The level and short hints stay for the pad.
+- The one aimed at is drawn a second time by `glow.vcg` and `glow.fcg`, adding light: some all over, more at the edges, and once more 16 mm larger with only its back faces, which leaves a rim around him. It beats once in 0.9 s, about as in the recording.
+- As soon as a dialog opens, the glow fades within 0.22 s, and when it closes he is let go of. Nobody is aimed at by himself. ✕ aims at whoever is within 4 m and in front, the nearest one, counted further the more he would have to turn. Once more ✕ talks. Whoever is 7 m away is let go of. Fred's idea, and what one expects with a pad in the hand.
+
+## Fighting
+
+After the fight in Fred's recording (5:40 to 6:30), with letters a little larger:
+
+- With the spear in the hand there is a bar of ten places over the gauges. The first five hold the skills, each with its TP to the left below and its number to the right. The five pictures come from the installed action textures. The order follows the recording. See [the resource IDs](retail.md). What cannot be used now is dim, and one that has to rest counts down.
+- For three seconds after another one was chosen a window above the bar says what it does.
+- At 5:48.2 and 5:58.7 the whole hit appears large, shrinks and hops left digit first. The viewer delays each hop by 85 ms. At 720p the first hop is 17 pixels over 0.28 s, the rebound 3 over 0.15 s. The digits rest together until 0.78 s and lift away by 1 s. Colours: white for a plain blow, gold for a skill or a critical one, red for him, grey for a miss. Experience floats up beside him as in the game.
+- Names of beasts are yellow, and orange when they are angry, with what is left of their HP below. The window of the one aimed at has a gauge.
+- Where a blow lands the game's own light bursts. See [battle](battle.md).
+- What happens is written into the log, his blows in pale yellow, what he suffers in red.
+
+## Guildleve, gear and party
+
+- Plate, frame and signs come from the game's icons (`SIGNS` in `tools/ui.py`, in the order of the last sprites in `ui.h`). The yellow area on the large map is `mapMarker`.
+- While it runs: plate, title, clock and count on the left above, as in the recording. A sign before the names of those who take part. On the round map the whole circle is tinted inside the area, and outside a sign on the rim points there.
+- The column of light where it began and ended is squares of our own, not the game's effect. That one has not been looked for yet.
+- Gear is a list. The game shows him in the middle with the places around him, and a list of what he owns. That waits for an inventory. The names of the pieces are descriptions of ours, as their item numbers are not known.
+- Names, HP and MP of the party stand on the right below, away while a menu is open.
+
+## Buttons
+
+`play.h` gets the buttons as bits and gives back a wish, `Play::Wish`, for what only the program can do between two pictures: another map, another spot, landing, another body, the end. The self test and `ps3/desk/` press buttons the same way.
+
+The interactive viewer tries Limsa first. Start opens the menu. Teleport highlights the current map, so Lower La Noscea is one row down from Limsa in the five-map list. Go up one to come back.
+
+If the log says ui.ui is not for this viewer, rebuild that pack with this checkout's tools/ui.py and the local install. The XUI1 header alone is insufficient. This viewer expects 77 sprites, the effect samples, three font sizes and 224 character slots starting at 32. An incompatible pack also prevents the chart buffer from being allocated.
+
+## Battle feedback and interface audio
+
+The ten-place layout still follows Fred's recording. The gold cursor moves with the selection. The bar slides in over 0.22 seconds and eases away on sheathing. A gold rim fills clockwise around a cooling skill. Gold flashes when its timer expires, even if another condition still prevents use. An attempted skill flashes pale for acceptance or red for refusal. Lost HP stays gold for 0.12 seconds before draining. These timings and colours are local choices.
+
+Start → Configuration → Max frame rate is 60 or 30 (`half` in `settings.txt`). At 30 the chip waits before every flip until the screen has turned twice (`ps3/rsxutil.cpp`, `eachFor`), so pictures come evenly. The game's clock is the real time and runs the same. A picture that takes longer than two turns still comes late. A settings file from before this row has the blur in the distance switched off once.
+
+Start → Configuration → Sound effects switches the effects on or off, not the music. Skill readiness and refusal have no sound, because none has been found in the game's files. See [sound](sound.md).
+
+Start → Support Desk has two preview rows. Left, right or ✕ changes the choice and plays it. Battle voice selects one of the two existing sets for all bodies. Menu close compares Back, Confirm and Open. Leaving Support Desk saves both settings.

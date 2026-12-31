@@ -1,0 +1,78 @@
+#pragma once
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <atomic>
+#include <vector>
+
+// Every sound effect by name, and what mixes them. The game asks with play() from its own thread, sound.h feeds the speaker.
+// All of them come out of the game's files. What has not been found there stays silent.
+struct Cues {
+    // In the order of tools/sound.py.
+    enum Sound { Move, Accept, Back, Target, Menu,
+                 Cast, Hit = Cast + 5, Walk = Hit + 4, Run = Walk + 10, // Cast and Hit: in the order of the skills in battle.h
+                 Swing = Run + 10, Reverse, Impact, Cry, Call, Bite, Peck, Pain, Fall,
+                 Attack, AttackOther, Hurt, Attack2, AttackOther2, Hurt2, Total };
+    static_assert(Total == 49, "sound.py says otherwise");
+    enum { Voices = 12, Rate = 48000 };
+    bool enabled = true, second = false;
+    std::atomic<uint64_t> pending{0}; // Movement, a menu press and a hit can arrive in the same block.
+    void play(int sound) { if (enabled) pending.fetch_or(uint64_t(1) << sound); }
+    void character(int offset) { play((second ? Attack2 : Attack) + offset); }
+    static Sound closing(unsigned choice) { return choice == 2 ? Accept : choice == 3 ? Menu : Back; }
+    static float gain(int sound) { return sound >= Walk && sound < Swing ? .34f : sound >= Cast ? .5f : .65f; }
+
+    struct Clip { std::vector<int16_t> samples; uint32_t rate = 0, channels = 0; } clips[Total];
+    static bool word(FILE *f, uint32_t &to) {
+        unsigned char b[4];
+        if (fread(b, 1, 4, f) != 4) return false;
+        to = uint32_t(b[0]) << 24 | b[1] << 16 | b[2] << 8 | b[3];
+        return true;
+    }
+    bool load(FILE *f) { // effects.pcm. All of it or nothing.
+        char magic[4];
+        bool good = fread(magic, 1, 4, f) == 4 && !memcmp(magic, "SFX3", 4);
+        for (Clip &c : clips) {
+            uint32_t count;
+            good = good && word(f, c.rate) && word(f, c.channels) && word(f, count) && c.rate >= 8000 && c.rate <= 96000 && (c.channels == 1 || c.channels == 2) && count && count <= 262144 && count % c.channels == 0;
+            if (!good) break;
+            c.samples.resize(count);
+            good = fread(c.samples.data(), 2, count, f) == count;
+#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+            for (int16_t &s : c.samples) s = int16_t(__builtin_bswap16(uint16_t(s)));
+#endif
+        }
+        if (!good) for (Clip &c : clips) c.samples.clear();
+        return good;
+    }
+    // The rest belongs to the thread that mixes.
+    struct Voice { const Clip *clip = nullptr; uint32_t position = 0; float gain = 0; } voices[Voices];
+    unsigned next = 0;
+    void take() { // Starts what was asked for since the last block
+        for (uint64_t bits = pending.exchange(0); bits; bits &= bits - 1) {
+            const int i = __builtin_ctzll(bits);
+            if (i < Total && !clips[i].samples.empty()) voices[next++ % Voices] = {&clips[i], 0, gain(i) / 32768};
+        }
+    }
+    void add(float &l, float &r) { // One moment at 48 kHz
+        for (Voice &v : voices) if (v.clip) {
+            const Clip &c = *v.clip;
+            const size_t i = size_t(v.position >> 12) * c.channels;
+            if (i >= c.samples.size()) { v.clip = nullptr; continue; }
+            l += c.samples[i] * v.gain, r += c.samples[i + c.channels - 1] * v.gain;
+            v.position += c.rate * 4096 / Rate;
+        }
+    }
+};
+
+struct DamageGauge {
+    float high = 0, hold = 0, last = -1;
+    void update(float value, float dt, bool reset = false) {
+        if (reset || last < 0 || value > last) high = value, hold = 0;
+        else if (value < last) hold = .12f;
+        else if (hold > 0) hold -= dt;
+        else high = value + (high - value) * expf(-10 * dt);
+        last = value;
+    }
+};

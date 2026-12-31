@@ -1,0 +1,59 @@
+// Bumps and shine. The bump's x and y stand in red and green, and z is what is left of a length of one. How much a
+// point shines stands in the red of its picture.
+#ifdef LAMP
+#define WAY float4 // The fourth ones of the three ways are the place among the lamps.
+#else
+#define WAY half3
+#endif
+void main(float4 at:TEXCOORD0,half4 lit:TEXCOORD1,half4 how:TEXCOORD2,half4 mist:TEXCOORD3,WAY toSun:TEXCOORD4,WAY toSky:TEXCOORD5,WAY h:TEXCOORD6,
+#ifdef SHADE
+ float4 where:TEXCOORD7,CASTS
+#endif
+#ifdef LAMP
+ uniform sampler2D bright,uniform half3 glowing,
+#endif
+ uniform sampler2D base,uniform sampler2D bump,uniform sampler2D shine,uniform half3 sunlight,uniform half3 below,uniform half3 rise,out half4 color:COLOR){
+ half4 m=tex2D(bump,at.xy);
+ half3 n;
+ n.xy=(m.xy-half2(0.5,0.5))*how.z;
+ n.z=1.0h-dot(n.xy,n.xy);
+ // Negative mask values mark skin (-1) and hair (-2). Leave the map's lighting alone.
+ half face=saturate(-how.y);
+ half hair=saturate(-how.y-1.0h);
+ n.z=lerp(n.z,sqrt(max(n.z,0.0001h)),face);
+ half3 halfway=normalize(h.xyz);
+ // As in near.fcg: a short bump normal must not dim the highlight.
+ half g=saturate(dot(normalize(n),halfway));
+ half fourth=g*g;
+ fourth=fourth*fourth;
+ half eighth=fourth*fourth;
+ // The texture runs down the locks. Spread the reflection across them.
+ half strand=saturate(1.0h-halfway.y*halfway.y);
+ strand=strand*strand;
+ strand=strand*strand;
+ half open=dot(n,toSky.xyz)*0.5h+0.5h;
+ half3 light=below+rise*open;
+#ifdef LAMP
+ light=light+glowing*(lamp(bright,float3(toSun.w,toSky.w,h.w))*(0.56h+0.44h*open));
+#endif
+ half3 direct=sunlight;
+#ifdef SHADE
+ direct=direct*SEEN;
+#endif
+ // Keep detail on the sunlit cheek. The hair takes a little more sun.
+ half skin=face-hair;
+ half sun=saturate(dot(n,toSun.xyz)+0.06h*skin);
+ light=light+direct*(sun*(1.0h-0.54h*skin-0.26h*hair));
+ half4 s=tex2D(shine,at.xy);
+ half4 t=tex2D(base,at.xy);
+ // Skin shares its part with the eyes. Their shine is packed at 0.8.
+ half soft=lerp(0.20h*eighth,0.48h*fourth*strand*strand,hair);
+ half hard=eighth*eighth;
+ half glint=hard*hard;
+ // The iris fills its own picture. Move the small reflection with the light and eye.
+ half2 spot=at.xy-half2(0.44h,0.30h)-0.18h*halfway.xy;
+ half spark=saturate(1.0h-130.0h*dot(spot,spot))*skin*saturate(8.0h*s.x-5.0h);
+ g=lerp(hard,lerp(soft,0.38h*glint*glint,saturate(4.0h*s.x-2.0h)),face);
+ half3 c=(t.xyz+spark*0.68h)*light+direct*(s.x*g);
+ color=half4(c*lit.xyz+mist.xyz,saturate(t.w*lit.w+how.w)*max(mist.w,0.02h));
+}

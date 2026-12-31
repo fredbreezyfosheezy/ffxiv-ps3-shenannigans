@@ -1,0 +1,11 @@
+// Puts the picture together, as the game's own shader for it does: from sharp to a little soft over the first 0.3, and from 0.3 to 1
+// on to the blurred one. far.z says how much of it at most.
+void main(float4 at:TEXCOORD0,float4 far:TEXCOORD1,uniform sampler2D base,uniform sampler2D second,uniform sampler2D mask,out half4 color:COLOR){
+ half4 t=tex2D(base,at.xy);
+ half4 b=tex2D(mask,at.xy);
+ half4 m=tex2D(second,at.xy+at.zw*float2(-0.5,-1.5))+tex2D(second,at.xy+at.zw*float2(1.5,-0.5))+tex2D(second,at.xy+at.zw*float2(0.5,1.5))+tex2D(second,at.xy+at.zw*float2(-1.5,0.5));
+ half f=saturate(t.w*1.02h-0.02h)*far.z;
+ half3 wide=b.xyz/max(b.w,0.02h);
+ half3 c=lerp(t.xyz,(m.xyz+t.xyz)*0.2h,saturate(f*3.3333h));
+ color=half4(lerp(c,wide,saturate(f*1.4286h-0.4286h)),1.0);
+}

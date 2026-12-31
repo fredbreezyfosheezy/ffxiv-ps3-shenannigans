@@ -1,0 +1,119 @@
+# Characters in 1.23b
+
+Used by `tools/xivchar.py`, `tools/chara.py` and `ps3/hero.h`. The layouts of skeletons and motions are facts from [XIVLegacy's notes](https://github.com/XIVLegacy/xivl-decomp), checked here on the files of body `c001`. All code is our own.
+
+## Peoples
+
+`client/chara/pc/` has a folder for every body. `mon`, `wep` and `bgobj` are built the same way.
+
+| Body | Who | Tall |
+| --- | --- | --- |
+| c001, c002 | Hyur of the Midlands, man and woman | 1.76, 1.66 m |
+| c003, c004 | Elezen, man and woman | 2.01, 1.90 m |
+| c005, c006 | Lalafell, man and woman | 0.93, 1.01 m with the hair |
+| c007 | Roegadyn, man | 2.26 m |
+| c008 | Miqo'te, woman | 1.60 m |
+| c009 | Hyur of the Highlands, man | 1.77 m |
+
+The names come from looking at them. c010 and c021 to c025 are not looked at yet. All have a skeleton and motions of their own, up to 130 joints, and in all of them the feet go about 2 m a second walking and 4.5 to 5 running.
+
+**Clothes borrow.** Every body has its own models of every outfit, but often not the pictures. The name of a picture in the material says where it lies: `c001e002t_d` is with body c001, clothes e002. The tail of a Miqo'te is in the mesh of her brows, in the face. Some outfits come without shoes or trousers (e007, e011, e012, e014, e016): their files are empty.
+
+## Files
+
+| Path | What it is |
+| --- | --- |
+| `skl/0001` | The skeleton, 95 joints |
+| `kao/f001/fac_mdl/0001`, `fac_tex2/0000` | A face and its pictures. `h001/hir_*` is hair |
+| `equ/e002/top_mdl/0001`, `top_tex2/0000` | Clothes: `met` head, `top`, `dwn` legs, `glv` hands, `sho` feet. `tex1` are smaller pictures |
+| `act/emp_emp/bid/base/0000` | 46 motions with empty hands |
+
+They are PWIB files: at 8 where the directory begins, at 12 where the pixels begin, both big-endian.
+
+## Models
+
+- As in the maps, but every MDL carries its own box: chunk AABB, in it COMP with the lowest and highest corner.
+- Usage 15 are four joints per corner, -1 for none. Usage 14 are their weights, 255 is one. A joint number counts the ENVD chunks of the mesh, whose first number leads to the joint's name.
+- PGRP chunks name parts that can be left out (`atr_...`): how many triangles, where their numbers begin (u16), where the name is, each u32. `without` in `tools/chara.py` leaves them out. `atr_fv_a` to `e` in a face are what a player can choose: beards, painted cheeks and noses, scars, earrings. Until December 31 all of them were drawn at once, which looked like hair coming through the skin. `has` in `one()` says which somebody has. `atr_kam` is the hair under a hat. `atr_mv_`, `atr_tv_`, `atr_sv_` are extra pieces of hats, coats and shoes, `atr_sne` and `atr_hiz` shins and knees of trousers.
+- **Simpler bodies** (from 6 m): skin and hair are made simpler one by one, so the scalp came through the hair. Now the scalp lies up to 3 cm deeper wherever hair or a hat covers it (`covered`), but not the ears.
+- Face and hair bring joints of their own. Their parent has the top bit set, the low 16 bits are a joint of the body (47, the head).
+
+## Skeleton
+
+176 bytes a joint: name (0), moved (0x10), turn as x, y, z, w (0x1c), scale (0x2c), parent (0x38). Points are rows: p' = p × joint × parent. A joint's scale is handed on to its children, but does not lengthen the way to them.
+
+## Motions
+
+`SEDBmtb`. Tables little-endian, `SpuBinary` big-endian. 30 frames a second. 17 groups of joints, each with channels; a channel names its joint by number.
+
+| Kind | What |
+| --- | --- |
+| 0 | Turns, 48 bits each: frame within its 32 (bits 43 to 47), negate all (42), negate x, y, z (41, 40, 39), 22 bits for the direction, 17 for the angle |
+| 4 to 9 | Moved x, y, z and scale x, y, z: base + reach × share, a share of 7 or 15 bits and its sign |
+| 11 to 16 | The same six, one number for the whole motion |
+
+| Name | What | Frames |
+| --- | --- | --- |
+| `cbnm_id0` | standing | 203 |
+| `cbnm_01f_lp0` | walking, 2 m a second by its feet | 32 |
+| `cbnm_02f_lp0` | running, 5 m a second by its feet | 20 |
+
+## Dodo feathers
+
+The breast depends on the feather mesh. Simplifying it dropped whole groups and exposed a dark band about seven metres from the camera. Keep all 680 feather triangles at each distance. The rest of the body still gets simpler. In the near models the alpha cutoff is 19/255 from the material. The distant models use the atlas cutout. The body and feathers share 62% of the usual character gain so the two meet without a bright line and show more detail in sun. Rebuild `fight.chr` with `tools/fight.py` or `tools/maps.py`.
+
+## Pictures
+
+- Clothes: `_d` colour, `_s` shine with what one can see through in its alpha, `_n` normals, red to the side and green up as in the maps. **The blue of `_n` marks the part of the cloth that takes the second dye.**
+- The second letter of the family in a mesh's name says what it is: `tc` cloth, `ts` skin, `hh` hair, `fi` eyes. Skin is nearly white, its colour comes from outside and is ours (`SKINS`).
+- Hair and eyes are grey in the red of `_s`, hair can be seen through by its green. Their colour comes from outside.
+- For the console every picture of his is three: colour, bumps (the game's own blocks), and shine in grey. The pack keeps the green of the skin shine map, 0.22 times hair red and 0.8 for the iris.
+
+### Light on the face
+
+Bodies with bumps use `portrait.fcg`. The mask number in `near.vcg` is free on a body. In `drawPeople` it carries -1 for part 0 of hero.chr (skin and eyes), -2 for part 1 (hair and brows, including any trim in that part) and zero elsewhere. The map keeps its own programs. No pack needs rebuilding.
+
+On those two parts the outward normal is the square root of what remains of unit length squared, with a small floor for compressed normals. Skin takes 46% of direct diffuse light with 0.06 added to the cosine before clamping to soften the shadow edge. Hair takes 74%. The sky and lamps keep their strength. Skin takes 0.20 of a broad highlight (power 8). Shine from 0.5 to 0.75 blends towards a small glint (0.38 at power 64). The iris also gets a small reflection that moves in the texture with the halfway vector and takes its brightness from the local light. This picks out the iris without another read, though a very bright skin texel can get it too. Hair uses the vertical texture direction as the direction of the locks. A broad highlight fades as the halfway vector points along them. This is an approximation and depends on how the hair was unwrapped.
+
+The six programs together use 48,384 bytes of video memory for four copies, counted from the compiled code rounded up to 64 bytes per copy. The plain one takes 65 steps, up from 51 (30 for the map) with the same three reads. All nearby bodies with bumps pay that cost, including clothing. Check timing on the console in a crowd.
+
+## Simpler bodies
+
+`tools/chara.py` writes the full body and three simpler ones. What was learned:
+
+- Thin cloth and strands of hair have a front and a back in the same place. The simplifier folds them into each other, and skirt and hair are gone. Held 4 mm apart meanwhile, they keep 90 to 100% of their surface.
+- Fingers, face and the small joints of the clothes go first: 38, 22 and 19 joints are left of 82. What hung on them hangs on the next joint up.
+- The two farthest have one small picture for everything and no bumps, so six draws and no change of pictures.
+
+| Body | Corners | Joints | Off by | Time for a pose, against the full one |
+| --- | --- | --- | --- | --- |
+| Full | 4561 | 82 | | 1 |
+| 1 | 2351 | 38 | 8 mm | 0.5 |
+| 2 | 1310 | 22 | 16 mm | 0.24 |
+| 3 | 551 | 19 | 36 mm | 0.11 |
+
+That is the first of the cast. On average the 21 have 6296, 2996, 1633 and 604 corners.
+
+## Not yet
+
+The game's table of dyes (the colours are ours, in `tools/chara.py`), the parts to leave out, blinking and faces that move, weapons.
+
+## Face shine, December 31
+
+Fred saw plastic-looking faces. In tools/chara.py the fs material used the full green channel of the shine picture. Try 28% before compression. This is a visual choice. Eye highlights, brows, clothes and the world shader stay as they were. A fresh build with the old tool and one with this change differed in one shine texture per character across all 21. Check cheeks and forehead in sunlight and shade, with the targeting glow off.
+
+## Johnny Carbuncle
+
+`JOHNNY` in `tools/chara.py`, place 3 of `CAST`, who Fred walks around with. Read off the recording of December 30, 2026, at 0:24, 0:40 and 3:50. Nothing came from the server or its database.
+
+| | |
+| --- | --- |
+| Body, face, hair | c005, f001, h004 without the part under the cap, no beard |
+| Cap, coat, gloves, boots | e013, the coat in colouring 6, all without their extra pieces |
+| Trousers, belt | e005, `pch` e006 |
+
+The colours are by eye. **Not as in the recording:** his collar is dark here and light olive there, the skirt has diamonds in two tones and there it has one, and which of the faces f001 to f008 is his is a guess.
+
+**Hair and cap, December 31.** The hair through his face came from the cap, as Fred thought: hair that a cap covers was cut at the cap's rim, and pieces of it stuck out in front. `tuck()` in `tools/chara.py` now leaves out only what is really inside the cap. Without the cap he has all his hair.
+
+**What comes off.** A mesh says for each of the six `SLOTS` whether it needs it worn or bare (6 bits each in its flags, see `body()`). `Slot` in `hero.h` has the same order. Only Johnny has the bare parts, as they cost memory. All other people keep their clothes.

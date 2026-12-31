@@ -1,0 +1,48 @@
+# What comes from where
+
+| Source | Licence | Used for |
+| --- | --- | --- |
+| [XIV on Anything](https://github.com/ff-on-anything/xiv-on-anything) | MIT | 1.23b function metadata at 77f6df6 for local icon and sound lookup, camera and movement analysis, client architecture, D3D9 sampler settings and scripted input reference for the retail audit. No code imported |
+| Square Enix [1.19](https://forum.square-enix.com/ffxiv/threads/24910-patch1.19-Patch-1.19-Notes) and [1.20](https://forum.square-enix.com/ffxiv/threads/32606) | Square Enix | Earlier leve and lancer rules for comparison |
+| Damage numbers and room to fight | Fred’s recording | 5:48.2 and 5:58.7 for digit motion, 5:58.85 to 6:00.8 for spacing. Timings and heights estimated from frames. Dodo distances are ours |
+| Dark creases, sky fill and dodo feathers | Our own | Paired depth falloff, four-sample occlusion blur, sky direction and feather gain tuned from local viewer captures. Feather geometry and transparency threshold from Fred’s m032 model |
+| Scenery texture quality | Our own | Three choices of mip bias and anisotropic filtering. The local PSL1GHT `rsxTextureFilter` writes the low 13 bits of the bias |
+| Fred’s install and recording, Bahamut actions table | Local files and AGPL facts only | Both weapon joints, motion and effect numbers, seven pictures in client/vfx. The guard and plain hit at 5:47–5:49. See battle.md. |
+| Fred’s local 1.23b effect files | Local only | SCB clip starts, leaf and model links, layer times, RGBA and scale curves in wsc/1030, 1032, 0039, 1031 and abl/0689. Read from data with tools/particles.py. Five more glow textures. |
+| Battle timing and light | Our own | Plain contact frames, how fast and wide the lines of a hit are. The clips come from Fred’s install (see battle.md). |
+| Blur in the distance | Fred's install | Blend and default distances read in ffxivgame.exe, strength measured on his recording. The shader is written anew (see shadows.md) |
+| Fred's 1.23b install, recording and La Noscea reference picture | Local only | `data/1C` skill and class icons, `data/75` parchment, `common/default.win32.gtex` target and selection sprites, terrain coordinates from the meshes. Marker movement at 5:30–5:35 and framing at 6:05–6:29 measured by eye. Only the readers and coordinates belong in Git |
+| Fred’s 1.23b install and recording | Local only | Sound headers, music loops, skill schedules, steps and menu comparisons |
+| Bahamut zones.sql and music.yaml | AGPL 3 or later | Zone and battle music numbers and fade modes only |
+| Local 1.23b data/15/D9/00/00.DAT, client/vfx/btl and mgc | Private local assets | Pictures, meshes, timing and curves of the shared hit effects, drawn by hits.h |
+| Xiph libogg, libvorbis and libvorbisfile from the installed PS3 toolchain | BSD | Streaming playback in sound.h |
+| [Seventh Umbral](https://github.com/jpd002/SeventhUmbral), Jean-Philip Desjardins | BSD, 2 clauses | The formats of chunks, textures and layouts. Read, then written anew |
+| [XIVLegacy decomp](https://github.com/XIVLegacy/xivl-decomp) | AGPL 3 or later | Facts: the order of the angles, the layout of skeletons and motions, which picture is what. No text or code taken |
+| [XIVLegacy opcodes](https://github.com/XIVLegacy/xivl-opcodes) | MIT, data CC BY 4.0 | Later, for the network. Name them if data is used |
+| [Bahamut](https://github.com/BahamutXIV/bahamut), the server | AGPL 3 | The private server. Zone names and places. Do not copy its code into the client unless the client is to be AGPL too |
+| [Bahamut launcher](https://github.com/BahamutXIV/bahamut-launcher) | MIT | Later, for signing in |
+| [XIV on Anything](https://github.com/ff-on-anything/xiv-on-anything) | MIT | The real client on the Mac, to compare with |
+| [meshoptimizer](https://github.com/zeux/meshoptimizer) 1.3, Arseny Kapoulkine | MIT, see `tools/meshoptimizer/LICENSE.md` | Simpler models, and a better order of their corners |
+| Local 1.23b data/1C/5D and data/03/5B, Fred’s Dec 30 recording | Private local assets | Lancer icons, UI effects and menu timing. Decoded locally with tools/interface.py |
+| Local PSL1GHT audio/audio.h and audiotest | See ps3/LICENSE-PSL1GHT | CellAudio port format and read index in ps3/sound.h |
+| Vana port: `rsxutil`, `local.h`, `split.py` | `rsxutil` from PSL1GHT's samples, see `ps3/LICENSE-PSL1GHT` | Screen, writing to video memory, shaders for a console |
+
+The portrait highlights are our own estimates from the local character textures, mesh directions and matched RPCS3 views in Ul’dah at 10 and 22. No reference shader was used.
+
+The PS3 build uses our own shaders and code. Local reverse engineering for comparison is allowed under AGENTS.md. The light is our own: a sun or a moon, more from above than from below, and one highlight. How strong and in what colours comes from the game's tables, and how they make a sky was worked out from their names and from the pictures of the surroundings in the game.
+
+## The private server
+
+In `~/Documents/Codex/2026-12-20/the-bahamut-server-code-has-been`, run in Docker by `work/server.sh`. It listens on this Mac only: 8080 for accounts, 54994 for the lobby, 54992 for the world. A console on the home network will need those opened to it. Trusts: `!trust hire Ysolde` from class level 5.
+
+## Local effects, December 31
+
+XIV on Anything 77f6df6 supplied function locations. Fred’s local 1.23b action records, top_snd tables, voice tables, MS ADPCM effects and recording supplied the comparisons in docs/retail.md. Only the pack builder and playback code belong in git.
+
+The follow-up uses the same XIV on Anything index and local recording for menu and target observations. The four synthesized feedback tones it added have been taken out again. No assets were added.
+
+Johnny's looks, the grip and size of the spear and the parts of faces come from Fred's install and his recording alone. That Bone Harpoon is w161/e001 was checked against the numbers in the Bahamut server's item tables.
+
+## The first guildleve, December 31
+
+The plate, its frame and the signs are icons of Fred's install, picked at build time. The order of events, the windows and the places on the screen come from his recording. The text, the people's names, the rules of the companion, the pay and defense are our own.

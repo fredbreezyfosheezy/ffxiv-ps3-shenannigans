@@ -1,0 +1,666 @@
+#pragma once
+#include "leve.h"
+// Fighting: what he can do with a spear, what a dodo does about it, and who wins. It is a part of main.cpp and uses what stands
+// there. It draws nothing and says nothing by itself: words, numbers and hits lie here until play.h takes them.
+//
+// The rules never were in the game's files, as the server knew them, so these are ours. What is known was kept: which skills a
+// lancer of level 11 has, what they cost and how soon they can be used again, that TP grow by a third of a thousand with every
+// hit, that he strikes every 3.5 seconds and a dodo every 4.2, and where in La Noscea they live.
+
+struct Battle {
+    struct Skill { const char *name, *what; u32 level, tp; f32 again; u32 power; int act; }; // again: seconds. power: 100 is as much as nothing special.
+    enum { TrueThrust, VorpalThrust, Feint, HeavyThrust, BloodForBlood, Skills };
+    static const Skill &skill(u32 i) {
+        static const Skill all[Skills] = {
+            {"True Thrust", "A quick thrust. From the front it never misses.", 1, 1000, 10, 105, Body::Thrust},
+            {"Vorpal Thrust", "A strong thrust. From behind it is often critical, and right after True Thrust it is stronger.", 2, 1500, 20, 130, Body::Thrust},
+            {"Feint", "Never misses, but can only be used right after a miss.", 4, 250, 10, 89, Body::Thrust},
+            {"Heavy Thrust", "Three times out of four the enemy stands dazed for 4 seconds.", 10, 1500, 20, 116, Body::Slash},
+            {"Blood for Blood", "Costs a tenth of your HP. Your next skill hits half as hard again.", 6, 0, 60, 0, Body::Able}};
+        return all[i];
+    }
+    // One cue for damage and the hit reaction.
+    static float contact(int act) {
+        return act == Body::Slash ? 29 : act == Body::Thrust ? 30 : act == Body::Hit3 ? 11 : 13;
+    }
+    struct Kind { const char *name, *plain; u32 body, level, hp, hits, exp; f32 size; };
+    static const Kind &kind(u32 i) {
+        static const Kind all[] = {{"Lesser Dodo", "lesser dodo", 0, 9, 170, 15, 130, .84f}, {"Dodo", "dodo", 1, 11, 230, 19, 190, 1}, {"Fat Dodo", "fat dodo", 2, 12, 310, 23, 260, 1.14f}, {"Old Stumpfoot", "Old Stumpfoot", 2, 14, 640, 29, 1200, 1.75f},
+                                   {"Eggbreaker Dodo", "eggbreaker dodo", 1, 10, 210, 17, 140, .94f}}; // Those of the guildleve are the last kind.
+        return all[i];
+    }
+    enum { Marked = 4 };
+    struct Home { const char *map; u32 kind; f32 x, z; };
+    static const Home *homes(u32 &count) {
+        static const Home all[] = {{"lower-la-noscea", 1, 640.6f, -87}, {"lower-la-noscea", 0, 626.7f, -83.5f}, {"lower-la-noscea", 2, 657, -69.2f}, {"lower-la-noscea", 1, 594.7f, -69.9f}, {"lower-la-noscea", 2, 560.8f, -66}, {"lower-la-noscea", 1, 552.1f, -26.3f},
+                                   {"lower-la-noscea", 0, 554.6f, 22.1f}, {"lower-la-noscea", 0, 607, -33}, {"lower-la-noscea", 0, 619, -52}, {"lower-la-noscea", 3, 688, -96}};
+        count = sizeof all / sizeof *all;
+        return all;
+    }
+    static u32 needs(u32 level) { static const u32 all[] = {5000, 5900, 6800, 7700, 8700, 9700, 11000, 12000, 13000, 15000, 16000, 20000, 22000, 23000, 25000, 27000}; return all[level < 10 ? 0 : level > 25 ? 15 : level - 10]; }
+
+    // He as he will come from the server one day. Until then he begins as in Fred's recording and grows here.
+    struct Self { const char *name = "Johnny Carbuncle", *work = "Lancer"; u32 level = 11; s32 hp = 342, mostHp = 342, mp = 157; u32 tp = 0, mostTp = 3000, exp = 4859, next = 5900; } self;
+    void grow(u32 level, u32 exp) { self.level = std::max(1u, std::min(50u, level)), self.next = needs(self.level), self.exp = std::min(exp, self.next - 1), self.mostHp = 342 + 26 * (s32(self.level) - 11), self.hp = std::min(self.hp, self.mostHp); }
+
+    enum State { Calm, Angry, Back, Dead };
+    struct Foe { u32 who, kind; s32 hp, most; f32 home[3]; State state; f32 wait, next, dazed, dead, flash; u32 bites; f32 to[2]; int how, bite; bool hit; u32 level; s32 hurtBy[2]; bool other; }; // hurtBy: how much he and his companion did to it. other: that it is after the companion
+    std::vector<Foe> foes;
+    s32 engaged = -1;             // Which one he fights
+    Leve leve;
+    bool armed = true;            // Whether he has the spear with him, see the page Gear
+    // What his clothes are good for, as the 57 he has in the recording. The shares of the pieces are ours.
+    static u32 guard(u32 slot) { static const u32 all[Slots] = {8, 18, 7, 12, 9, 3}; return all[slot]; }
+    static u32 defense(const Person &p) { u32 n = 0; for (u32 s = 0; s < Slots; s++) n += !p.body->wardrobe || p.worn >> s & 1 ? guard(s) : 0; return n; }
+
+    // His companion. She walks with him, joins a fight that has begun and never begins one herself.
+    struct Ally {
+        static const char *name() { return "K'rhesa Volh"; }
+        static const char *first() { return "K'rhesa"; }
+        s32 who = -1;             // Which one of the crowd
+        bool with = true, drawn = false, inHand = false, fallen = false;
+        s32 hp = 318, most = 318, mp = 170, foe = -1, blow = -1;
+        f32 next = 0, again = 0, idle = 0, down = 0, heal = 0, stuck = 0;
+        u32 turn = 0;
+        int how = 0;
+        Person lance;
+    } ally;
+    Person *friend_() { return ally.who >= 0 && ally.who < s32(crowd.people.size()) ? &crowd.people[ally.who] : nullptr; }
+    bool helped() { return friend_() && ally.with && !ally.fallen && friend_()->shown > .5f; } // Whether she is there and on her feet
+    bool drawn = false, inHand = false, fallen = false, fresh = false; // fresh: that he has more experience than is written down
+    f32 swing = 0, idle = 0, missed = 0, truly = 0, blood = 0, since = 9, down = 0; // Until the next blow, since the last fight, how long a miss, True Thrust and blood still count, since he was hurt, since he fell
+    f32 again[Skills] = {};       // Until each can be used again
+    f32 heal = 0, tire = 0;
+    u32 turn = 0, dice = 88172645;
+    s32 blow = -1, victim = -1;   // What he is about to hit with (a skill, or Skills for a plain blow), and whom
+    enum Tone { Mine, Theirs, Good, Plain, Grown };
+    struct Word { std::string text; Tone tone; };
+    std::vector<Word> words;
+    enum Look { White, Strong, Red, Miss, Exp };
+    struct Number { f32 at[3]; char text[24]; Look look; f32 age; bool large; };
+    std::vector<Number> numbers;
+    // Separate clocks let the aura finish while the next attack starts.
+    struct Light { f32 frame = 1000; bool landed = false; f32 at[3] = {}; } light[Skills];
+    f32 arrival[Skills] = {};     // When the schedule of a skill calls its target
+    struct Impact { f32 at[3], age; u32 skill; } impact = {{}, 1, Skills};
+    std::vector<Hits::Strike> strikes; // The light of the hits, for hits.h
+    bool voiced = false, swung = false;
+    void swingAt(int act, int which) {
+        voiced = swung = false;
+        blow = which, victim = engaged;
+        hero.perform(act);
+    }
+    f32 grown = 9;                // Since he reached another level
+
+    f32 chance() { dice ^= dice << 13, dice ^= dice >> 17, dice ^= dice << 5; return (dice >> 8) / 16777216.f; }
+    __attribute__((format(printf, 3, 4))) void tell(Tone tone, const char *how, ...) {
+        char s[256];
+        va_list a;
+        va_start(a, how), vsnprintf(s, sizeof s, how, a), va_end(a);
+        words.push_back({s, tone});
+    }
+    Person &body(const Foe &f) const { return crowd.people[f.who]; }
+    // Between the two of them, from side to side
+    static f32 gap(const Person &a, const Person &b) { const f32 x = a.at[0] - b.at[0], z = a.at[2] - b.at[2]; return sqrtf(x * x + z * z) - a.room() - b.room(); }
+    f32 gap(const Foe &f) const { return gap(body(f), hero); }
+    const Person &prey(const Foe &f) { return f.other && helped() ? *friend_() : hero; }
+    static constexpr f32 Reach = 2;
+    bool can() const { return armed && hero.body && hero.body->hand >= 0; } // Whether he has a spear and knows how to use it
+    Foe *foe() { return engaged >= 0 && engaged < s32(foes.size()) ? &foes[engaged] : nullptr; }
+    static s32 of(s32 i) { return i >= 0 && i < s32(crowd.minds.size()) ? crowd.minds[i].foe : -1; } // Which one of them somebody of the crowd is
+    bool rooted() const { return fallen || ((hero.busy(Body::Thrust) || hero.busy(Body::Slash)) && !hero.act.more); } // While he uses a skill he does not walk.
+    bool fighting() const { for (const Foe &f : foes) if (f.state == Angry) return true; return false; }
+    u32 most() const { u32 n = 0, count; const Home *h = homes(count); for (u32 i = 0; i < count; i++) n += !strcmp(h[i].map, here.c_str()); return n + 2 + (here == Leve::map() ? u32(Leve::Goal) : 0); } // And his companion, the levemete, and those of a guildleve
+
+    // ---- Coming and going ----
+
+    std::string here;
+    // The beasts of a map take their places behind the people. After the crowd was filled, every time.
+    void enter() {
+        impact.age = 1;
+        for (Light &l : light) l = {};
+        foes.clear(), numbers.clear(), strikes.clear(), engaged = -1, blow = -1, fallen = false;
+        strikes.reserve(12);
+        if (hero.body) hero.stop();
+        put();
+        crowd.people.reserve(Most), crowd.minds.reserve(Most); // Nobody may move while others point at them.
+        u32 count;
+        const Home *h = homes(count);
+        for (u32 i = 0; i < count && gear.bodies.size() > 3; i++) {
+            f32 y;
+            if (here != h[i].map || !ground.at(h[i].x, h[i].z, y)) continue;
+            const Kind &k = kind(h[i].kind);
+            add(h[i].kind, h[i].x, y, h[i].z, k.level, k.hp);
+        }
+        clerk(), join();
+        // Whoever returns to Cedarwood in the middle of the leve goes on with it. Elsewhere it is over.
+        if (leve.state == Leve::Running) { if (here == Leve::map()) mark(Leve::Goal - leve.done); else leve.fail(), tell(Theirs, "You have left the guildleve behind. The plate has gone dark."); }
+    }
+    void add(u32 which, f32 x, f32 y, f32 z, u32 level, u32 hp) {
+        const Kind &k = kind(which);
+        Person p(gear.bodies[k.body]);
+        p.size = k.size, p.girth = .4f, p.put(ground, x, z), p.yaw = chance() * 6.28f, p.time[Body::Stand] = chance() * p.how().length(Body::Stand);
+        foes.push_back({u32(crowd.people.size()), which, s32(hp), s32(hp), {x, y, z}, Calm, 2 + 6 * chance(), 0, 0, 0, 9, 0, {}, 0, -1, false, level, {}, false});
+        crowd.people.push_back(p), crowd.minds.push_back({{}, 0, 0, 0, u32(crowd.minds.size()), 1, 0, false, 0, -2, s32(foes.size()) - 1});
+    }
+
+    // ---- The guildleve ----
+
+    s32 levemete = -1; // Which one of the crowd she is. Near where one comes in, in Limsa and in Cedarwood.
+    void clerk() {
+        levemete = -1;
+        if (cast.bodies.empty() || (here != "limsa" && here != Leve::map()) || crowd.people.size() >= Most - 1) return;
+        const f32 *s = ground.head.stand, way = s[3] * .0174533f;
+        for (int i = 0; i < 16 && levemete < 0; i++) for (f32 far : {4.5f, 6.f, 3.f}) {
+            const f32 a = way + (i & 1 ? -.35f : .35f) * ((i + 1) / 2 + 1), x = s[0] + sinf(a) * far, z = s[2] + cosf(a) * far;
+            f32 y;
+            if (!ground.at(x, z, y) || fabsf(y - s[1]) > .8f || !crowd.alone(x, z, 1.3f)) continue;
+            Person p(cast.bodies[std::min(u32(cast.bodies.size()) - 1, 9u)]); // An Elezen
+            p.put(ground, x, z), p.yaw = Person::wrap(atan2f(s[0] - x, s[2] - z));
+            levemete = crowd.people.size();
+            crowd.people.push_back(p), crowd.minds.push_back({{x, z}, 0, 0, 0, u32(levemete), 1, 0, false, 0, -2, -1, Crowd::Clerk});
+            break;
+        }
+    }
+    bool nearLeve() const { const f32 x = hero.at[0] - Leve::X, z = hero.at[2] - Leve::Z; return here == Leve::map() && x * x + z * z < Leve::Near * Leve::Near; }
+    static bool marked(const Foe &f) { return f.kind == Marked; }
+    void mark(u32 count) { // Its beasts come, somewhere he can walk to.
+        if (gear.bodies.size() < 4) return;
+        crowd.reach(ground, hero.at[0], hero.at[2], 55);
+        const u32 level = Leve::level(leve.stars), hp = kind(Marked).hp * (100 + 30 * leve.stars) / 100;
+        for (f32 apart : {9.f, 5.f, 2.f}) for (int tries = 0; tries < 400 && count && !crowd.cells.empty() && crowd.people.size() < Most; tries++) {
+            f32 x, z, y;
+            crowd.middle(ground, crowd.cells[u32(chance() * crowd.cells.size())], x, z);
+            const f32 dx = x - Leve::X, dz = z - Leve::Z, hx = x - hero.at[0], hz = z - hero.at[2];
+            // If he has come so far round the cliffs that nothing in the area can be reached, they come to him in the last round.
+            if ((dx * dx + dz * dz > Leve::Around * Leve::Around && apart > 2) || hx * hx + hz * hz < 81 || !crowd.alone(x, z, apart) || !ground.at(x, z, y)) continue;
+            add(Marked, x, y, z, level, hp), crowd.people.back().shown = 0, count--;
+        }
+        if (count) printf("VIEW no room for %u of the beasts of the guildleve\n", count);
+    }
+    bool begin(u32 stars) {
+        if (fallen || !nearLeve() || !leve.begin(stars)) return false;
+        clear();
+        mark(Leve::Goal), lit = 0, memcpy(node, hero.at, sizeof node);
+        if (drawn && !fighting()) draw(false);
+        tell(Good, "You have begun \"%s\".", Leve::title()), tell(Plain, "Fell %d dodos within %.0f minutes.", int(Leve::Goal), Leve::Time / 60);
+        return true;
+    }
+    f32 node[3] = {}, lit = 99; // Where he began or ended it, and for how long the light has stood there
+    u32 paid = 0, paidExp = 0;  // The last reward: gil with the bonus. play.h keeps them.
+    void clear() { // They all came last, so they can go again.
+        while (!foes.empty() && marked(foes.back())) {
+            poses.drop(crowd.people.back());
+            crowd.people.pop_back(), crowd.minds.pop_back(), foes.pop_back();
+        }
+        const s32 n = foes.size();
+        if (engaged >= n) engaged = -1;
+        if (victim >= n) victim = blow = -1;
+        if (ally.foe >= n) ally.foe = ally.blow = -1;
+    }
+    void run(f32 seconds) {
+        const Leve::State before = leve.state;
+        leve.live(seconds), lit += seconds;
+        if (before == Leve::Running && leve.state == Leve::Lost) tell(Theirs, "Your time is up. The plate has gone dark.");
+        if (leve.state == Leve::Running) return;
+        bool gone = true;
+        for (Foe &f : foes) if (marked(f)) { // What is left of them goes its way.
+            Person &p = body(f);
+            if (f.state != Dead) f.state = Back, p.ghost = true, gone = gone && p.shown < .02f;
+            else gone = gone && f.dead > 6 && p.shown < .02f;
+        }
+        if (gone && !foes.empty() && marked(foes.back())) clear();
+    }
+
+    // ---- His companion ----
+
+    void join() { // She takes her place beside him, behind everybody who lives here.
+        const bool with = ally.with;
+        const s32 hp = ally.hp;
+        ally = Ally(), ally.with = with, ally.hp = hp > 0 ? hp : ally.most;
+        if (cast.bodies.size() < 12 || gear.bodies.size() < 4 || !hero.body || crowd.people.size() >= Most) return;
+        ally.who = crowd.people.size(), ally.lance = Person(gear.bodies[3]);
+        Person p(cast.bodies[hero.body == cast.bodies[2] ? 11 : 2]);
+        p.shown = 0, p.ghost = true, memcpy(p.at, hero.at, sizeof p.at), p.yaw = hero.yaw;
+        crowd.people.push_back(p), crowd.minds.push_back({{}, 0, 0, 0, u32(ally.who), 1, 0, false, 0, -2, -1, Crowd::Friend});
+        learn(); // help() finds her a place.
+    }
+    void learn() { // Her body may be the one he had until now, and that has just forgotten how to fight.
+        Person *p = friend_();
+        if (!p || p->body->hand >= 0) return;
+        for (u32 i = 0; i < cast.bodies.size(); i++) if (cast.bodies[i] == p->body && !gear.teach(*p->body, i)) printf("VIEW his companion cannot learn to fight\n");
+    }
+    bool beside() { // To somewhere near him, behind his back if there is room. Only on his own floor.
+        Person &p = *friend_();
+        for (f32 far : {1.7f, 2.4f, 1.1f}) for (int i = 0; i < 12; i++) {
+            const f32 a = hero.yaw + 2.5f + (i & 1 ? -.5f : .5f) * ((i + 1) / 2), x = hero.at[0] + sinf(a) * far, z = hero.at[2] + cosf(a) * far;
+            f32 y;
+            if (!ground.at(x, z, y) || fabsf(y - hero.at[1]) > 1.2f || !crowd.alone(x, z, .7f, &p)) continue;
+            p.put(ground, x, z), p.yaw = hero.yaw, p.speed = 0, p.once = -1, p.shown = 0, ally.how = 0, ally.stuck = 0, poses.drop(p);
+            return true;
+        }
+        return false;
+    }
+    void put(Ally &a) { a.drawn = a.inHand = false, a.foe = a.blow = -1, friend_()->become(Body::Peace); }
+    void help(f32 seconds) {
+        Person *who = friend_();
+        if (!who) return;
+        Person &p = *who;
+        Ally &a = ally;
+        const f32 want = a.with ? 1 : 0;
+        p.shown += fmaxf(-seconds / .6f, fminf(seconds / .6f, want - p.shown));
+        if (!a.with) { if (!p.ghost) p.ghost = true, p.stop(), put(a); return p.step(ground, 0, 0, 0, seconds); }
+        if (p.ghost && !a.fallen) { if (beside()) p.ghost = false; else { p.shown = 0; return; } }
+        a.next -= seconds, a.again = fmaxf(0, a.again - seconds), a.idle += seconds;
+        if (a.drawn ? p.busy(Body::Draw) && p.into() >= p.body->gripFrames.draw : p.busy(Body::Sheathe) && p.into() >= p.body->gripFrames.sheathe) a.inHand = a.drawn;
+        if (p.act.which != Body::Draw && p.act.which != Body::Sheathe) a.inHand = a.drawn;
+        const bool busy = fighting();
+        if (a.fallen) {
+            a.down += seconds, p.step(ground, 0, 0, 0, seconds);
+            if (a.down < 10 || busy) return;
+            a.fallen = false, a.hp = a.most / 3, p.ghost = false, p.act.which = -1, p.last.clear(), put(a);
+            return tell(Good, "%s is back on her feet.", a.first());
+        }
+        if (!busy && a.idle > 3) { a.heal += a.most * .06f * seconds; if (a.heal >= 1) a.hp = std::min(a.most, a.hp + s32(a.heal)), a.heal -= floorf(a.heal); }
+        // Whom he fights comes first, and then whoever is after one of them.
+        if (a.blow < 0) {
+            const s32 before = a.foe;
+            f32 best = 1e9f;
+            a.foe = -1;
+            for (u32 i = 0; i < foes.size() && !fallen; i++) if (foes[i].state == Angry) {
+                const f32 d = gap(body(foes[i]), p) - (s32(i) == engaged ? 30 : 0) - (s32(i) == before ? 2 : 0);
+                if (d < best && d < 30) best = d, a.foe = i;
+            }
+        }
+        const f32 hx = hero.at[0] - p.at[0], hz = hero.at[2] - p.at[2], him = sqrtf(hx * hx + hz * hz);
+        f32 x = hx, z = hz;
+        int how = 0;
+        if (a.foe >= 0) {
+            Foe &f = foes[a.foe];
+            Person &b = body(f);
+            a.idle = 0;
+            if (!a.drawn) a.drawn = true, a.next = 1.4f + chance(), p.perform(Body::Draw), p.become(Body::Battle);
+            if (a.blow >= 0) {
+                if (!p.busy(a.blow)) a.blow = -1;
+                else if (p.into() >= contact(a.blow)) { const int act = a.blow; a.blow = -1; if (f.state == Angry && gap(b, p) < Reach + 1.2f) hit(f, act); }
+                return p.step(ground, 0, 0, 0, seconds);
+            }
+            x = b.at[0] - p.at[0], z = b.at[2] - p.at[2];
+            const f32 between = gap(b, p);
+            how = between > (a.how ? 1.2f : Reach) ? between > 3 ? 2 : 1 : 0;
+            if (!how) {
+                const f32 way = atan2f(x, z);
+                if (fabsf(Person::wrap(way - p.yaw)) > .2f) p.turnTo(way);
+                if (a.next < 0 && p.act.which < 0 && aside(p, b) < .7f) {
+                    const bool strong = a.again <= 0;
+                    a.blow = strong ? Body::Thrust : Body::Hit1 + int(a.turn++ % 3), a.next = 3.9f;
+                    if (strong) a.again = 12;
+                    p.perform(a.blow);
+                }
+            }
+        } else {
+            if (a.drawn && a.idle > 2.5f && p.act.which < 0) a.drawn = false, p.perform(Body::Sheathe), p.become(Body::Peace);
+            how = him > (a.how ? 2 : 3) ? him > (a.how == 2 ? 3 : 5) || (hero.speed > 3 && him > 3) ? 2 : 1 : 0;
+        }
+        p.gazing = a.foe >= 0 || him < 5;
+        const Person &at = a.foe >= 0 ? body(foes[a.foe]) : hero;
+        if (p.gazing) p.gaze[0] = at.at[0], p.gaze[1] = at.at[1] + at.body->tall * at.size * .8f, p.gaze[2] = at.at[2];
+        a.how = how;
+        // Round whoever is in the way
+        const f32 n = 1 / fmaxf(.01f, sqrtf(x * x + z * z));
+        x *= n, z *= n;
+        if (how) for (const Person &o : crowd.people) {
+            const f32 dx = o.at[0] - p.at[0], dz = o.at[2] - p.at[2], d = dx * dx + dz * dz;
+            if (&o == &p || &o == &at || o.ghost || d > 1.7f || dx * x + dz * z < 0) continue;
+            const f32 side = dx * z - dz * x > 0 ? -1 : 1, push = 1.3f * (1 - sqrtf(d) / 1.31f), sx = z * side * push, sz = -x * side * push;
+            x += sx, z += sz;
+        }
+        const f32 from[2] = {p.at[0], p.at[2]};
+        p.step(ground, x, z, how, seconds);
+        f32 to[3] = {p.at[0], p.at[1], p.at[2]}, y;
+        bool met = p.apart(crowd.people, to);
+        met |= p.apart(hero, to);
+        if (met && ground.at(to[0], to[2], y) && fabsf(y - p.at[1]) < .8f) p.at[0] = to[0], p.at[2] = to[2];
+        const f32 dx = p.at[0] - from[0], dz = p.at[2] - from[1], slow = p.speed * seconds * .3f;
+        a.stuck = how && dx * dx + dz * dz <= slow * slow ? a.stuck + seconds : fmaxf(0, a.stuck - 2 * seconds);
+        // A cliff or a stair keeps her from him: she turns up beside him again, if nobody sees her go.
+        if (a.foe < 0 && (him > 45 || ((a.stuck > 1.5f || him > 25) && p.level < 0) || (a.stuck > 5 && him > 8))) beside();
+    }
+    void hit(Foe &f, int act) { // Her blow arrives.
+        const Kind &k = kind(f.kind);
+        Person &p = body(f), &from = *friend_();
+        const bool strong = act == Body::Thrust;
+        if (!strong && chance() < .1f) return number(p, Miss, "Miss"), burst(p, from, false, 1 << Hits::Evade), tell(Plain, "%s misses the %s.", ally.first(), k.plain);
+        const s32 n = std::max(1, s32(.62f * (13 + self.level) * (strong ? 2.6f : 1) * (.88f + .24f * chance()) * (1 + .04f * (s32(self.level) - s32(f.level)))));
+        f.hp = std::max(0, f.hp - n), f.flash = 0, f.hurtBy[1] += strong ? 2 * n : n; // Her thrust draws it to her.
+        char text[24];
+        snprintf(text, sizeof text, "%d", n), number(p, White, text, false, Shown);
+        burst(p, from, false, 1 << Hits::Large | 1 << (f.hp ? Hits::Normal : Hits::Kill) | 1 << Hits::Thrust);
+        tell(Plain, "%s hits the %s for %d points of damage.", ally.first(), k.plain, n), cues.play(Cues::Impact);
+        if (!f.hp) return kill(f, true);
+        if (f.bite < 0 && p.act.which < 0) p.perform(reaction(p, from)), p.act.most = .4f;
+    }
+    void hurtHer(Foe &f, bool strong) {
+        const Kind &k = kind(f.kind);
+        Person &p = *friend_();
+        ally.idle = 0;
+        if (!strong && chance() < .15f) return number(p, Miss, "Evade"), burst(p, body(f), true, 1 << Hits::Evade);
+        const s32 n = std::max(1, s32(k.hits * (strong ? 1.9f : 1) * (.85f + .3f * chance()) * (1 + .05f * (s32(f.level) - s32(self.level)))));
+        char text[24];
+        snprintf(text, sizeof text, "%d", n);
+        ally.hp = std::max(0, ally.hp - n), number(p, Red, text, false, Shown);
+        burst(p, body(f), true, 1 << Hits::Large | 1 << (ally.hp ? Hits::Normal : Hits::Kill) | 1 << Hits::Blunt);
+        if (p.act.which < 0) p.perform(reaction(p, body(f))), p.act.most = .45f;
+        if (ally.hp) return;
+        ally.fallen = true, ally.down = 0, ally.foe = ally.blow = -1, p.perform(Body::Fall, true), p.ghost = true;
+        tell(Theirs, "%s falls to the %s.", ally.first(), k.plain);
+    }
+    void put() { drawn = inHand = false, hero.become(Body::Peace); } // The spear is on his back again, at once.
+    void draw(bool on) {
+        if (!can() || on == drawn || fallen) return;
+        drawn = on, idle = 0;
+        hero.perform(on ? Body::Draw : Body::Sheathe), hero.become(on ? Body::Battle : Body::Peace);
+        if (!on) engaged = -1;
+    }
+    void engage(s32 i) {
+        if (!can() || fallen || i < 0 || foes[i].state == Dead) return;
+        if (!drawn) draw(true), swing = 1.1f;
+        else if (engaged != i) swing = fmaxf(swing, .4f);
+        engaged = i; // He walks up to it himself.
+    }
+
+    // ---- What he does ----
+
+    // Why a skill cannot be used now, or nothing
+    const char *wrong(u32 i) {
+        const Skill &s = skill(i);
+        const Foe *f = foe();
+        if (s.level > self.level) return "You have not learned that yet.";
+        if (again[i] > 0) return "That is not ready yet.";
+        if (self.tp < s.tp) return "You have not enough TP.";
+        if (i == Feint && missed <= 0) return "Only right after a miss.";
+        if (i != BloodForBlood && (!f || f->state == Dead)) return "You have no target.";
+        if (i != BloodForBlood && gap(*f) > Reach + .6f) return "The target is too far away.";
+        if (i == BloodForBlood && blood > 0) return "Your blood is up already.";
+        return ((hero.busy(Body::Thrust) || hero.busy(Body::Slash)) && !hero.act.recovered()) || hero.busy(Body::Able) || hero.busy(Body::Draw) || blow >= 0 ? "" : nullptr;
+    }
+    bool use(u32 i) {
+        if (fallen || !drawn) return false;
+        if (const char *w = wrong(i)) {
+            if (*w) tell(Plain, "%s", w);
+            return false;
+        }
+        const Skill &s = skill(i);
+        light[i] = {0, false, {}};
+        self.tp -= s.tp, again[i] = s.again, idle = 0;
+        if (i == BloodForBlood) {
+            const s32 cost = self.mostHp / 10;
+            self.hp = std::max(1, self.hp - cost), blood = 30;
+            hero.perform(s.act), tell(Good, "You use %s.", s.name);
+            return true;
+        }
+        swing = fmaxf(swing, 2.2f);
+        face(*foe()), swingAt(s.act, i), tell(Plain, "You use %s.", s.name);
+        return true;
+    }
+    static void face(const Foe &f) { const Person &p = crowd.people[f.who]; hero.turnTo(atan2f(p.at[0] - hero.at[0], p.at[2] - hero.at[2])); }
+    static f32 aside(const Person &a, const Person &b) { return fabsf(Person::wrap(atan2f(b.at[0] - a.at[0], b.at[2] - a.at[2]) - a.yaw)); } // How far b is from where a looks
+
+    void number(const Person &p, Look look, const char *text, bool large = false, f32 wait = 0) {
+        Number n = {{p.at[0] + (chance() - .5f) * .3f, p.at[1] + p.body->tall * p.size * .62f, p.at[2] + (chance() - .5f) * .3f}, {}, look, -wait, large};
+        snprintf(n.text, sizeof n.text, "%s", text), numbers.push_back(n);
+        if (numbers.size() > 24) numbers.erase(numbers.begin());
+    }
+    static int reaction(const Person &p, const Person &from) {
+        const HitSide side = hitSide(atan2f(from.at[0] - p.at[0], from.at[2] - p.at[2]) - p.yaw);
+        const int clip = side == HitSide::Left ? Body::HurtLeft : side == HitSide::Right ? Body::HurtRight : side == HitSide::Back ? Body::HurtBack : Body::Hurt;
+        return p.body->acts[clip] ? clip : Body::Hurt;
+    }
+    // Every skill asks for the damage some frames after it has called its target.
+    static f32 late(u32 action) { static const f32 all[Skills + 1] = {1, 2, 0, 6, 0, 0}; return all[action]; }
+    static constexpr f32 Shown = .1f; // The number comes that long after the light, as at 348.13 and 348.23 s of the recording.
+    // Where a blow lands, and which light it makes there. The game's server said how strong, what kind and with what result.
+    void burst(const Person &p, const Person &from, bool red, u32 sets, u32 action = Skills) {
+        const f32 x = from.at[0] - p.at[0], z = from.at[2] - p.at[2], n = 1 / fmaxf(.01f, sqrtf(x * x + z * z)), facing = cosf(atan2f(x, z) - p.yaw), side = p.body->wide * .54f, ahead = p.girth > 0 ? p.body->tall * .66f : side * .6f; // A dodo is longer than it is wide.
+        // Aim for the breast, not the end of the beak. At close range the beak reaches behind his hands.
+        const f32 out = fminf(sqrtf(side * side * (1 - facing * facing) + ahead * ahead * facing * facing), red ? side : .28f) * p.size;
+        const f32 height = p.at[1] + p.body->tall * p.size * (red ? .52f : .64f);
+        if (!red && &from == &hero) impact = {{p.at[0] + x * n * out, height, p.at[2] + z * n * out}, 0, action};
+        if (action < Skills) {
+            Light &l = light[action];
+            l.landed = true, l.frame = hero.into();
+            memcpy(l.at, impact.at, sizeof l.at);
+        }
+        if (strikes.size() == 12) strikes.erase(strikes.begin());
+        strikes.push_back({{p.at[0] + x * n * out, height, p.at[2] + z * n * out}, atan2f(x, z), -late(action), sets, dice ^ u32(strikes.size())});
+    }
+    void strike() { // His blow arrives.
+        const u32 with = blow;
+        blow = -1;
+        if (victim < 0 || victim >= s32(foes.size())) return;
+        Foe &f = foes[victim];
+        const Kind &k = kind(f.kind);
+        Person &p = body(f);
+        if (f.state == Dead || gap(f) > Reach + 1.4f) return;
+        const f32 side = aside(p, hero);
+        const bool front = side < .8f, behind = side > 2.3f, plain = with == Skills;
+        if (f.state != Angry) p.perform(Body::Draw), f.next = 1.6f + chance();
+        f.state = Angry, f.how = 0, idle = 0;
+        const bool sure = with == Feint || (with == TrueThrust && front);
+        if (!sure && chance() < .09f) {
+            missed = 8, number(p, Miss, "Miss"), burst(p, hero, false, 1 << Hits::Evade);
+            return tell(Plain, plain ? "Your attack misses the %s." : "Your skill misses the %s.", k.plain);
+        }
+        const bool critical = chance() < (with == VorpalThrust && behind ? .5f : .07f);
+        f32 much = (13 + self.level) * (.88f + .24f * chance()) * (1 + .04f * (s32(self.level) - s32(f.level)));
+        if (!plain) much *= 2.9f * skill(with).power / 100 * (with == VorpalThrust && truly > 0 ? 1.4f : 1) * (blood > 0 ? 1.5f : 1), blood = 0;
+        else self.tp = std::min(self.mostTp, self.tp + 333);
+        if (critical) much *= 1.5f;
+        truly = with == TrueThrust ? 8 : 0;
+        const s32 n = std::max(1, s32(much));
+        f.hp = std::max(0, f.hp - n), f.flash = 0, f.hurtBy[0] += n;
+        char text[24];
+        snprintf(text, sizeof text, critical ? "%d!" : "%d", n);
+        number(p, plain && !critical ? White : Strong, text, !plain || critical, Shown + late(with) / 30);
+        burst(p, hero, false, 1 << (critical ? Hits::Critical : Hits::Large) | 1 << (f.hp ? Hits::Normal : Hits::Kill) | 1 << Hits::Thrust, with);
+        tell(Mine, "%s%s hits the %s%s for %d points of damage.", critical ? "Critical! " : "", plain ? "Your attack" : skill(with).name, k.plain, front ? "" : behind ? " from behind" : " from the side", n);
+        if (plain) cues.play(Cues::Impact); // A skill brings its own.
+        if (!f.hp) return kill(f);
+        if (f.bite < 0) cues.play(Cues::Pain);
+        if (with == HeavyThrust && chance() < .75f) f.dazed = 4, tell(Good, "The %s is dazed.", k.plain);
+        if (!plain || critical) f.bite = -1, p.perform(reaction(p, hero));
+        else if (p.act.which < 0 || p.busy(Body::Draw)) p.perform(reaction(p, hero)), p.act.most = .5f;
+    }
+    void earn(u32 n) {
+        self.exp += n, fresh = true;
+        while (self.exp >= self.next && self.level < 50) {
+            const u32 left = self.exp - self.next;
+            grow(self.level + 1, left), self.hp = self.mostHp, grown = 0;
+            tell(Grown, "You are now a lancer of level %u!", self.level);
+        }
+    }
+    void kill(Foe &f, bool hers = false) {
+        const Kind &k = kind(f.kind);
+        f.state = Dead, f.dead = 0, f.bite = -1, f.how = 0;
+        body(f).perform(Body::Fall, true), body(f).ghost = true;
+        if (engaged >= 0 && &foes[engaged] == &f) engaged = -1;
+        if (hers) tell(Plain, "%s defeats the %s.", ally.first(), k.plain);
+        else tell(Plain, "You defeat the %s.", k.plain);
+        const u32 n = u32(k.exp * fmaxf(.2f, 1 + .12f * (s32(f.level) - s32(self.level))) * (.95f + .1f * chance()));
+        char text[24];
+        snprintf(text, sizeof text, "%u EXP", n), number(hero, Exp, text), tell(Plain, "You gain %u experience points.", n);
+        earn(n);
+        if (marked(f) && leve.state == Leve::Running) {
+            const bool all = leve.felled();
+            tell(Good, "%s: %u of %d.", k.name, leve.done, int(Leve::Goal));
+            if (all) {
+                paid = leve.gil() + leve.bonus(), paidExp = leve.exp(), lit = 0, memcpy(node, hero.at, sizeof node);
+                tell(Good, "You have completed \"%s\"!", Leve::title()), tell(Plain, "You receive %u gil and %u experience points.", paid, paidExp), earn(paidExp);
+                if (grown && !hero.busy(Body::Cheer)) hero.perform(Body::Cheer);
+            }
+        }
+        if (!grown && !fighting()) hero.perform(Body::Cheer);
+        // Somebody else may be at him already.
+        f32 best = 9;
+        for (u32 i = 0; i < foes.size() && engaged < 0; i++) if (foes[i].state == Angry && gap(foes[i]) < best) best = gap(foes[i]), engaged = i;
+    }
+    void hurt(Foe &f) { // Its bite arrives.
+        const Kind &k = kind(f.kind);
+        const bool strong = f.bite == Body::Slash || f.bite == Body::Thrust;
+        if (fallen || gap(prey(f), body(f)) > 1.9f) return;
+        if (&prey(f) != &hero) return hurtHer(f, strong);
+        since = 0, idle = 0;
+        if (!strong && chance() < .12f) return number(hero, Miss, "Evade"), burst(hero, body(f), true, 1 << Hits::Evade), tell(Plain, "You evade the %s's attack.", k.plain);
+        cues.character(2);
+        const s32 n = std::max(1, s32(k.hits * (strong ? 1.9f : 1) * (.85f + .3f * chance()) * (1 + .05f * (s32(f.level) - s32(self.level))) * 157 / (100 + defense(hero))));
+        char text[24];
+        snprintf(text, sizeof text, "%d", n);
+        self.hp = std::max(0, self.hp - n), self.tp = std::min(self.mostTp, self.tp + 26);
+        number(hero, Red, text, strong, Shown), burst(hero, body(f), true, 1 << Hits::Large | 1 << (self.hp ? Hits::Normal : Hits::Kill) | 1 << Hits::Blunt);
+        tell(Theirs, "The %s's %s you for %d points of damage.", k.plain, strong ? f.bite == Body::Slash ? "headbutt hits" : "leap hits" : "attack hits", n);
+        if (hero.act.which < 0) {
+            hero.perform(reaction(hero, body(f))), hero.act.most = strong ? .9f : .45f;
+        }
+        if (engaged < 0 && drawn) engaged = s32(&f - foes.data());
+        if (self.hp) return;
+        fallen = true, down = 0, blow = -1, engaged = -1, self.tp = 0;
+        hero.perform(Body::Fall, true);
+        tell(Theirs, "You fall to the %s.", k.plain);
+        for (Foe &o : foes) if (o.state == Angry) o.state = Back, o.bite = -1;
+    }
+    void rise() { fallen = false, self.hp = self.mostHp, self.tp = 0, hero.act.which = -1, hero.last.clear(), put(); }
+
+    // ---- As time goes by ----
+
+    void roam(Foe &f, f32 seconds) {
+        Person &p = body(f);
+        const f32 x = f.to[0] - p.at[0], z = f.to[1] - p.at[2];
+        f.wait -= seconds;
+        if (f.how && (x * x + z * z < .3f || f.wait < 0)) f.how = 0, f.wait = 3 + 9 * chance();
+        else if (!f.how && f.wait < 0) {
+            f.wait = 1;
+            for (int i = 0; i < 6 && !f.how; i++) {
+                const f32 a = chance() * 6.28f, d = 2 + 6 * chance();
+                f32 y;
+                f.to[0] = f.home[0] + sinf(a) * d, f.to[1] = f.home[2] + cosf(a) * d;
+                if (ground.at(f.to[0], f.to[1], y) && fabsf(y - p.at[1]) < 2.5f) f.how = 1, f.wait = 12;
+            }
+        }
+        go(f, x, z, f.how, seconds);
+    }
+    void go(Foe &f, f32 x, f32 z, int how, f32 seconds) {
+        Person &p = body(f);
+        const f32 n = 1 / fmaxf(.01f, sqrtf(x * x + z * z));
+        p.step(ground, x * n, z * n, how, seconds);
+        f32 to[3] = {p.at[0], p.at[1], p.at[2]}, y;
+        bool met = p.apart(crowd.people, to);
+        met |= p.apart(hero, to);
+        if (met && ground.at(to[0], to[2], y) && fabsf(y - p.at[1]) < .8f) p.at[0] = to[0], p.at[2] = to[2];
+    }
+    void live(Foe &f, f32 seconds) {
+        const Kind &k = kind(f.kind);
+        Person &p = body(f);
+        // It goes for whoever has hurt it more, but does not change its mind for a little.
+        f.other = f.state == Angry && helped() && (f.bite >= 0 ? f.other : f.hurtBy[1] > f.hurtBy[0] * (f.other ? .85f : 1.2f) + 15);
+        const Person &him = prey(f);
+        const f32 x = him.at[0] - p.at[0], z = him.at[2] - p.at[2], hx = f.home[0] - p.at[0], hz = f.home[2] - p.at[2], home = sqrtf(hx * hx + hz * hz);
+        f.flash += seconds, f.dazed = fmaxf(0, f.dazed - seconds);
+        const f32 want = (f.state == Dead && f.dead > 6) || (marked(f) && leve.state != Leve::Running && f.state != Dead) ? 0 : 1;
+        p.shown += fmaxf(-seconds / 1.4f, fminf(seconds / 1.4f, want - p.shown));
+        p.become(f.state == Angry ? Body::Battle : Body::Peace);
+        p.gazing = f.state == Angry || (f.state == Calm && !f.how && x * x + z * z < 36);
+        if (p.gazing) p.gaze[0] = him.at[0], p.gaze[1] = him.at[1] + him.body->tall * .8f, p.gaze[2] = him.at[2];
+        switch (f.state) {
+        case Calm: return roam(f, seconds);
+        case Back:
+            f.hp = std::min(f.most, f.hp + std::max(1, s32(f.most * seconds * .3f)));
+            f.hurtBy[0] = f.hurtBy[1] = 0;
+            if (home < 1.5f) f.state = Calm, f.hp = f.most, f.how = 0, f.wait = 4;
+            return go(f, hx, hz, 2, seconds);
+        case Dead:
+            if (f.dead < 10.f / 30 && f.dead + seconds >= 10.f / 30) cues.play(Cues::Fall);
+            f.dead += seconds, p.step(ground, 0, 0, 0, seconds);
+            if (marked(f) || f.dead < 45 || x * x + z * z < 36) return; // Those of a guildleve do not come back.
+            p.act.which = -1, p.last.clear(), p.ghost = false, p.shown = 0, p.manner = Body::Peace, p.put(ground, f.home[0], f.home[2]), poses.drop(p);
+            f.state = Calm, f.hp = f.most, f.how = 0, f.wait = 3, f.dazed = 0, f.hurtBy[0] = f.hurtBy[1] = 0;
+            return;
+        default: break;
+        }
+        if (home > 45 || fallen || people.away || !walking) { f.state = Back, f.bite = -1; if (engaged == s32(&f - foes.data())) engaged = -1; tell(Plain, "The %s loses interest in you.", k.plain); return; }
+        if (f.bite >= 0) { // In the middle of a bite
+            const float before = p.into();
+            p.step(ground, 0, 0, 0, seconds);
+            const bool first = f.bite == Body::Hit1;
+            const float call = first ? 17 : 15;
+            if (p.busy(f.bite)) {
+                if (before < call && p.into() >= call) cues.play(first ? Cues::Cry : Cues::Call);
+                if (before < 18 && p.into() >= 18) cues.play(first ? Cues::Bite : Cues::Peck);
+            }
+            const f32 frame = f.bite == Body::Hit1 ? 19 : 27;
+            if (!f.hit && p.busy(f.bite) && p.into() >= frame) f.hit = true, hurt(f);
+            if (!p.busy(f.bite)) f.bite = -1;
+            return;
+        }
+        f.next -= seconds * (f.dazed > 0 ? 0 : 1);
+        const f32 between = gap(him, p);
+        if (f.dazed > 0) return p.step(ground, 0, 0, 0, seconds);
+        f.how = between > (f.how ? Person::buffer + .2f : 1.25f) ? between > 2.5f ? 2 : 1 : 0;
+        if (!f.how) {
+            const f32 way = atan2f(x, z);
+            if (fabsf(Person::wrap(way - p.yaw)) > .25f) p.turnTo(way);
+            if (f.next < 0 && aside(p, him) < .6f && !p.busy(Body::Draw)) {
+                f.next = 4.2f, f.hit = false, f.bites++;
+                f.bite = f.bites % 4 == 0 ? f.bites % 8 ? Body::Slash : Body::Thrust : f.bites % 3 == 0 ? Body::Hit2 : Body::Hit1;
+                p.perform(f.bite);
+            }
+        }
+        go(f, x, z, f.how, seconds);
+    }
+    void live(f32 seconds) {
+        impact.age += seconds;
+        for (Light &l : light) if (l.frame < 300) l.frame += 30 * seconds;
+        for (f32 &a : again) a = fmaxf(0, a - seconds);
+        missed = fmaxf(0, missed - seconds), truly = fmaxf(0, truly - seconds), blood = fmaxf(0, blood - seconds), since += seconds, grown += seconds, idle += seconds, down += fallen ? seconds : 0;
+        for (Number &n : numbers) n.age += seconds;
+        numbers.erase(std::remove_if(numbers.begin(), numbers.end(), [](const Number &n) { return n.age > 1.3f; }), numbers.end());
+        for (Hits::Strike &h : strikes) h.frame += 30 * seconds;
+        strikes.erase(std::remove_if(strikes.begin(), strikes.end(), [](const Hits::Strike &h) { return h.frame > Hits::Last; }), strikes.end());
+        if (!hero.body) return;
+        for (Foe &f : foes) live(f, seconds);
+        run(seconds), help(seconds);
+        if (drawn ? hero.busy(Body::Draw) && hero.into() >= hero.body->gripFrames.draw : hero.busy(Body::Sheathe) && hero.into() >= hero.body->gripFrames.sheathe) inHand = drawn;
+        if (hero.act.which != Body::Draw && hero.act.which != Body::Sheathe) inHand = drawn;
+        if (fallen) return;
+        const bool busy = fighting();
+        if (!busy && idle > 4) { // He gets his breath back.
+            heal += self.mostHp * .04f * seconds;
+            if (heal >= 1) self.hp = std::min(self.mostHp, self.hp + s32(heal)), heal -= floorf(heal);
+            if (!drawn) { tire += 90 * seconds; if (tire >= 1) self.tp -= std::min(self.tp, u32(tire)), tire -= floorf(tire); }
+        }
+        if (!drawn) return;
+        if (!busy && engaged < 0 && idle > 9 && hero.act.which < 0) return draw(false); // Nobody is left.
+        if (hero.busy(Body::Cheer) && hero.speed > .5f) hero.stop();
+        if (blow >= 0) {
+            const int act = blow < Skills ? skill(blow).act : Body::Hit1 + int((turn + 2) % 3);
+            if (!hero.busy(act)) blow = -1;
+            else {
+                // The target schedule can begin later than the spear reaches full extension.
+                const float frame = hero.into(), lands = blow < Skills && arrival[blow] > 0 ? arrival[blow] : contact(act);
+                const int start = act == Body::Hit1 ? 8 : act == Body::Hit2 ? 6 : 5;
+                if (blow == Skills && !voiced && frame >= start) voiced = true, cues.character(act == Body::Hit1 ? 0 : 1);
+                if (blow == Skills && !swung && frame >= (act == Body::Hit1 ? 11 : act == Body::Hit2 ? 10 : 9))
+                    swung = true, cues.play(act == Body::Hit1 ? Cues::Swing : Cues::Reverse);
+                if (frame >= lands) strike();
+            }
+        }
+        Foe *f = foe();
+        if (!f) return;
+        if (gap(*f) > 32) { engaged = -1; return; }
+        swing -= seconds;
+        if (gap(*f) > Reach) { swing = fmaxf(swing, .25f); return; }
+        if (hero.speed < .3f && !hero.facing && aside(hero, body(*f)) > .2f) face(*f);
+        if (swing <= 0 && blow < 0 && hero.act.which < 0 && aside(hero, body(*f)) < 1.1f) {
+            swingAt(Body::Hit1 + turn++ % 3, Skills), swing = 3.5f;
+        }
+    }
+};

@@ -1,0 +1,20 @@
+// One picture with a ragged edge, for layers over the ground.
+void main(float4 at:TEXCOORD0,half4 lit:TEXCOORD1,half4 how:TEXCOORD2,half4 mist:TEXCOORD3,
+#ifdef SHADE
+ half4 sunny:TEXCOORD4,float4 where:TEXCOORD5,CASTS
+#endif
+#ifdef LAMP
+ float4 lamps:TEXCOORD6,half4 glowing:TEXCOORD7,uniform sampler2D bright,
+#endif
+ uniform sampler2D base,uniform sampler2D mask,out half4 color:COLOR){
+ half4 t=tex2D(base,at.xy);
+ half edge=tex2D(mask,at.zw).x;
+ half3 sum=lit.xyz;
+#ifdef SHADE
+ sum=sum+sunny.xyz*SEEN;
+#endif
+#ifdef LAMP
+ sum=sum+glowing.xyz*lamp(bright,lamps.xyz);
+#endif
+ color=half4(t.xyz*sum+mist.xyz,saturate(t.w*lit.w*edge+how.w)*max(mist.w,0.02h));
+}

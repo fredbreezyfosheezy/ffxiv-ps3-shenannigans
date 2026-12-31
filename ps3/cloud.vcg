@@ -1,0 +1,21 @@
+// The corners of the clouds. Two places in the picture, which drift, and the way to the sun as the picture on them sees it:
+// x along it, y up it. b is the way up the picture.
+void main(float4 p:POSITION,float4 n:NORMAL,float4 c:COLOR,float4 a:TEXCOORD0,float4 b:TEXCOORD1,
+ uniform float4 r0,uniform float4 r1,uniform float4 r2,uniform float4 r3,uniform float4 sun,
+ uniform float4 drift,uniform float4 tint,uniform float4 glow, // glow: the shade, and whether the picture has bumps of its own. tint: the light, and how much there is of the clouds.
+ out float4 pos:POSITION,out float4 at:TEXCOORD0,out float4 lit:TEXCOORD1,out float4 shade:TEXCOORD2,out float4 toSun:TEXCOORD3){
+ float4 o=float4(p.xyz,1.0);
+ float4 s;
+ s.x=dot(r0,o);
+ s.y=dot(r1,o);
+ s.z=dot(r2,o);
+ s.w=dot(r3,o);
+ pos=s;
+ at=a+drift;
+ float3 m=n.xyz*2.0-1.0;
+ float3 v=b.xyz*2.0-1.0;
+ float3 u=cross(v,m);
+ lit=float4(tint.xyz,tint.w*c.w);
+ shade=glow;
+ toSun=float4(dot(u,sun.xyz),dot(v,sun.xyz),0.0,0.0);
+}

@@ -1,0 +1,29 @@
+# Game data, and everything made from it: private, and never to be committed. See rule 3 in AGENTS.md.
+/work/
+/mac/maps/
+*.mov
+*.mp4
+*.zone
+*.ground
+*.walls
+*.lamps
+*.seen
+*.map
+*.chr
+*.sky
+*.ui
+*.ppm
+*.DAT
+
+# What a build makes
+/ps3/*.bin
+/ps3/with*.cg
+/ps3/desk/run/
+/ps3/desk/shim/
+/ps3/desk/view
+*.elf
+*.self
+*.pkg
+__pycache__/
+.DS_Store
+.codex-log/

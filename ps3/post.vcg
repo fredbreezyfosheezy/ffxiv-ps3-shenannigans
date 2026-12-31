@@ -1,0 +1,6 @@
+// The whole picture at once, for what is done to it when it is finished.
+void main(float4 p:POSITION,uniform float4 step,out float4 pos:POSITION,out float4 at:TEXCOORD0,out float4 far:TEXCOORD1){
+ pos=float4(p.xy,0.0,1.0);
+ at=float4(p.x*0.5+0.5,0.5-p.y*0.5,step.xy);
+ far=step;
+}

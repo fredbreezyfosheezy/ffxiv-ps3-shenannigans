@@ -1,0 +1,54 @@
+#include "../cues.h"
+#include <cassert>
+#include <cstring>
+
+// cues [effects.pcm]
+int main(int argc, char **argv) {
+    static Cues cues;
+    assert(Cues::closing(1) == Cues::Back && Cues::closing(2) == Cues::Accept && Cues::closing(3) == Cues::Menu);
+    float l = 0, r = 0;
+    cues.play(Cues::Accept), cues.take(), cues.add(l, r); // Without the file it stays silent.
+    assert(!l && !r);
+    // A stereo clip at half the rate: every sample twice, left and right apart, and then nothing.
+    cues.clips[Cues::Hurt2] = {{8192, -8192, 16384, -16384}, 24000, 2};
+    cues.second = true, cues.character(2), cues.take();
+    for (int i = 0; i < 6; i++) {
+        l = r = 0, cues.add(l, r);
+        const float want = i < 4 ? (i / 2 + 1) * .25f * Cues::gain(Cues::Hurt2) : 0;
+        assert(fabsf(l - want) < 1e-6f && fabsf(r + want) < 1e-6f);
+    }
+    cues.enabled = false, cues.play(Cues::Hurt2);
+    assert(!cues.pending);
+    cues.enabled = true;
+    for (int i = 0; i < Cues::Total; i++) cues.play(i);
+    assert(cues.pending == (uint64_t(1) << Cues::Total) - 1);
+    cues.take();
+    if (argc > 1) {
+        FILE *file = fopen(argv[1], "rb");
+        assert(file && cues.load(file) && fgetc(file) == EOF);
+        fclose(file);
+        for (int i = 0; i < Cues::Total; i++) {
+            for (Cues::Voice &v : cues.voices) v = {};
+            cues.play(i), cues.take();
+            float peak = 0;
+            size_t n = 0;
+            for (; cues.voices[(cues.next - 1) % Cues::Voices].clip; n++) l = r = 0, cues.add(l, r), peak = fmaxf(peak, fmaxf(fabsf(l), fabsf(r)));
+            const Cues::Clip &c = cues.clips[i];
+            const float seconds = float(c.samples.size() / c.channels) / c.rate;
+            printf("%2d %6.2f s peak %.3f\n", i, seconds, peak);
+            assert(peak > .01f && fabsf(n / 48000.f - seconds) < .02f * seconds + .001f);
+        }
+    }
+    for (int hz = 30; hz <= 120; hz *= 2) {
+        DamageGauge gauge;
+        gauge.update(1, 0);
+        gauge.update(.4f, 0);
+        for (int i = 0; i < hz; i++) {
+            gauge.update(.4f, 1.f / hz);
+            if (i < hz / 10) assert(gauge.high == 1);
+        }
+        assert(gauge.high >= .4f && gauge.high < .401f);
+        gauge.update(.8f, 0);
+        assert(gauge.high == .8f);
+    }
+}
