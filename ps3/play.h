@@ -9,7 +9,7 @@
 struct Settings {
     u32 scenery = 0;
     u32 shade = 2; // Shadows: none, light or deep
-    bool creases = false, blur = false, motion = true, swing = true, names = true, log = true, chart = true, people = true, rate = false, half = false, sound = true;
+    bool creases = false, blur = false, motion = true, swing = true, names = true, log = true, chart = true, people = true, rate = false, half = false, sound = true, vibration = true;
     u32 voice = 1, closeSound = 1;
     u32 me = 3; // Which one of the cast he is
     u32 level = 11, exp = 4859; // What he has reached by fighting
@@ -24,7 +24,7 @@ struct Settings {
     }
     struct Entry { const char *name; bool Settings::*what; };
     static const Entry *entries(u32 &count) {
-        static const Entry all[] = {{"creases", &Settings::creases}, {"blur", &Settings::blur}, {"motion", &Settings::motion}, {"swing", &Settings::swing}, {"names", &Settings::names}, {"log", &Settings::log}, {"map", &Settings::chart}, {"people", &Settings::people}, {"rate", &Settings::rate}, {"half", &Settings::half}, {"sound", &Settings::sound}};
+        static const Entry all[] = {{"creases", &Settings::creases}, {"blur", &Settings::blur}, {"motion", &Settings::motion}, {"swing", &Settings::swing}, {"names", &Settings::names}, {"log", &Settings::log}, {"map", &Settings::chart}, {"people", &Settings::people}, {"rate", &Settings::rate}, {"half", &Settings::half}, {"sound", &Settings::sound}, {"vibration", &Settings::vibration}};
         count = sizeof all / sizeof *all;
         return all;
     }
@@ -192,7 +192,7 @@ struct Play {
         case Reward: return {{"Stay here", "", nullptr, -1}, {"Return to " + camp(), "", nullptr, -1}};
         case Party: return {{Battle::Ally::name(), "", nullptr, s32(s.party)}};
         case Return: case Quit: return {{"Yes.", "", nullptr, -1}, {"No.", "", nullptr, -1}};
-        case Config: return {{"Shadows", s.shade > 1 ? "Deep" : s.shade ? "Light" : "Off", nullptr, -1}, {"Scenery texture quality", s.scenery == 2 ? "Very High" : s.scenery ? "High" : "Normal", nullptr, -1}, {"Dark creases", "", nullptr, s.creases}, {"Blur in the distance", "", nullptr, s.blur}, {"Motion blur", "", nullptr, s.motion}, {"Swinging hair and clothes", "", nullptr, s.swing}, {"Names", "", nullptr, s.names}, {"Log", "", nullptr, s.log}, {"Round map", "", nullptr, s.chart}, {"Other people", "", nullptr, s.people}, {"Pictures a second", "", nullptr, s.rate}, {"Max frame rate", s.half ? "30" : "60", nullptr, -1}, {"Sound effects", "", nullptr, s.sound}, {"As it was at first", "", nullptr, -1}};
+        case Config: return {{"Shadows", s.shade > 1 ? "Deep" : s.shade ? "Light" : "Off", nullptr, -1}, {"Scenery texture quality", s.scenery == 2 ? "Very High" : s.scenery ? "High" : "Normal", nullptr, -1}, {"Dark creases", "", nullptr, s.creases}, {"Blur in the distance", "", nullptr, s.blur}, {"Motion blur", "", nullptr, s.motion}, {"Swinging hair and clothes", "", nullptr, s.swing}, {"Names", "", nullptr, s.names}, {"Log", "", nullptr, s.log}, {"Round map", "", nullptr, s.chart}, {"Other people", "", nullptr, s.people}, {"Pictures a second", "", nullptr, s.rate}, {"Max frame rate", s.half ? "30" : "60", nullptr, -1}, {"Sound effects", "", nullptr, s.sound}, {"Controller vibration", "", nullptr, s.vibration}, {"As it was at first", "", nullptr, -1}};
         case Support: return {{"Fly", "", hero.body && !ground.cells.empty() ? nullptr : "is all one can do here.", !walking}, {"Time of day", sky ? print("%02d:%02d", int(sky.hour), int(sky.hour * 60) % 60) : std::string("-"), nullptr, -1},
                               {"Weather", sky && ::map.head.open ? weather(sky.weather) : "None", nullptr, -1}, {"You are", hero.body ? Folk::people(s.me) : "-", nullptr, -1},
                               {"Battle voice", s.voice ? "2" : "1", nullptr, -1},
@@ -289,7 +289,7 @@ struct Play {
         case Quit: close(); if (at == 0) wish = {Wish::End}; break;
         case Config:
             if (at < 2) { change(page, at, 1); break; }
-            if (at == 13) { const Settings old = settings; settings = Settings(); u32 n; const Settings::His *mine = Settings::his(n); for (u32 i = 0; i < n; i++) settings.*mine[i].what = old.*mine[i].what; }
+            if (at == 14) { const Settings old = settings; settings = Settings(); u32 n; const Settings::His *mine = Settings::his(n); for (u32 i = 0; i < n; i++) settings.*mine[i].what = old.*mine[i].what; }
             else { u32 n; bool &is = settings.*Settings::entries(n)[at - 2].what; is = !is; } // They stand in the same order.
             changed = true, apply();
             break;
@@ -301,7 +301,7 @@ struct Play {
         if (page == Config && at < 2) {
             u32 &value = at == 0 ? settings.shade : settings.scenery;
             value = (value + 3 + by) % 3, changed = true, flash = 0, apply();
-        } else if (page == Config && at < 13) choose(page, at);
+        } else if (page == Config && at < 14) choose(page, at);
         if (page == Gear || page == Party) return choose(page, at);
         if (page != Support) return;
         if (at == 0) wish = {Wish::Land};
@@ -381,6 +381,7 @@ struct Play {
 
     void useSkill() {
         used = slot, response = 0, accepted = battle.use(action(slot));
+        if (!accepted) cues.play(Cues::Refused);
     }
 
     // The buttons that are down. Those with arrows go on by themselves when they are held.
@@ -393,7 +394,7 @@ struct Play {
         last = down;
         if (!fresh) return;
         if (battle.fallen) { // He can only get up again, where one comes in.
-            if (fresh & Yes && battle.down > 3) battle.rise(), closeAll(), wish = {Wish::Back};
+            if (fresh & Yes && battle.down > 3) cues.play(Cues::Accept), battle.rise(), closeAll(), wish = {Wish::Back};
             return;
         }
         const bool preview = !opened.empty() && opened.back().page == Support && opened.back().at >= 4 && (fresh & (Left | Right | Yes));
@@ -511,7 +512,19 @@ struct Play {
             if (wild && dead(i)) continue;
             f32 x, y, z;
             const f32 far = him ? 0 : s.away;
-            if (far > Sight + 6 || (i >= 0 && !settings.names && i != target) || (him && !settings.names) || !onScreen(*s.p, x, y, z) || (x > 900 && !opened.empty())) continue; // Not behind the menu
+            if (far > Sight + 6 || !onScreen(*s.p, x, y, z) || (x > 900 && !opened.empty())) continue;
+            if (wild) {
+                const Battle::Foe &f = battle.foes[Battle::of(i)];
+                ui.deepness = i == target ? 0 : z;
+                const bool preparing = f.state == Battle::Angry && f.bite >= 0 && f.move.name && !f.hit && s.p->busy(f.bite);
+                if (hunt(i)) beacon(x, y - (preparing ? 56 : 27), i == target, s.p->shown);
+                if (preparing) {
+                    ui.centred(U::Small, x, y - 27, f.move.name, 0xffb45cffu, Slant, 1);
+                    thin(x - 36, y - 24, 72, fminf(1, s.p->into() / f.move.contact), 0xff6238ffu);
+                }
+                ui.deepness = 0;
+            }
+            if (!settings.names && (him || i != target)) continue;
             if (!him) there_[i] = true, plate[i] = fminf(1, plate[i] + step / .3f); // They come and go softly.
             const f32 much = fminf(1, (Sight + 6 - far) / 6) * (i == target || !talking() ? 1 : .35f) * (him ? 1 : plate[i]);
             const char *name = him ? self.name : called(i);
@@ -524,7 +537,7 @@ struct Play {
             if (i == target && i >= 0) ui.grown *= 1 + .22f * (1 - soft(aimed_ / .25f)); // It jumps when he is aimed at.
             x = floorf(x + .5f), y = floorf(y);
             ui.centred(size, x, y - (him ? 7 : 0), name, faded(i == target && !him && !wild ? 0xb4ffc4ffu : own, much), Slant, 1);
-            if (signed_) { const f32 s = 17 * ui.grown; ui.put(U::Leve, x - ui.wide(size, name, 1) * .5f - s - 5, y - (him ? 7 : 0) - s + 3, s, s, faded(~0u, much)); }
+            if (signed_ && !wild) { const f32 s = 17 * ui.grown; ui.put(U::Leve, x - ui.wide(size, name, 1) * .5f - s - 5, y - (him ? 7 : 0) - s + 3, s, s, faded(~0u, much)); }
             if (mate) thin(x - 38, y + 7, 76, f32(battle.ally.hp) / battle.ally.most, 0xf0a4acffu, much);
             if (him) thin(x - 38, y, 76, f32(self.hp) / self.mostHp, 0xf0a4acffu, much);
             if (wild && (i == target || foe->hp < foe->most || foe->state == Battle::Angry)) thin(x - 34, y + 7, 68, f32(foe->hp) / foe->most, 0xe85a64ffu, much);
@@ -685,6 +698,17 @@ struct Play {
             memcpy(at[0], at[1], sizeof at[0]), last = rim;
         }
     }
+    bool hunt(s32 i) const {
+        return battle.leve.state == Leve::Running && beast(i) && !dead(i) && Battle::marked(battle.foes[Battle::of(i)]);
+    }
+    void beacon(f32 x, f32 y, bool selected, f32 opacity = 1) {
+        const f32 pulse = .5f + .5f * cosf(clock * 7.85f);
+        auto dot = [&](f32 r, Colour colour) { ui.put(U::Dot, x - r, y - r, 2*r, 2*r, faded(colour, opacity)); };
+        dot(10 + 3*pulse, faded(0xff1820ffu, .55f*pulse));
+        dot(8, selected ? 0xffee83ffu : 0x300610ffu);
+        dot(6, faded(0xff2028ffu, .55f + .45f*pulse));
+        dot(2 + pulse, 0xffeee0ffu);
+    }
     void around() { // The round map, on the right above
         const f32 x = 1150, y = 172, r = 98, scale = .5f, *me = walking ? hero.at : camera.eye, facing = walking ? hero.yaw : camera.yaw;
         ui.disc(x, y, r + 5, 22, 0x00000070u);
@@ -699,7 +723,15 @@ struct Play {
             const Person &p = crowd.people[i];
             if (p.shown < .01f) continue;
             const f32 dx = (p.at[0] - me[0]) / scale, dy = (p.at[2] - me[2]) / scale, d = sqrtf(dx * dx + dy * dy);
-            if (d < r - 14) { const f32 s = s32(i) == target ? 9 : 7; ui.put(U::Dot, x + dx - s / 2, y + dy - s / 2, s, s, faded(s32(i) == target ? 0xffffa0ffu : beast(i) ? dead(i) ? 0 : Battle::marked(battle.foes[Battle::of(i)]) ? 0xffd040ffu : 0xff8060ffu : part(i) == Crowd::Friend ? 0x9cd8ffffu : 0x68f08cffu, (r - 14 - d) / 12)); if (part(i) == Crowd::Clerk) ui.put(U::Leve, x + dx - 7, y + dy - 7, 14, 14); }
+            if (hunt(i)) {
+                const f32 k = d > r - 12 ? (r - 12) / d : 1;
+                beacon(x + dx*k, y + dy*k, s32(i) == target);
+            } else if (!dead(i) && d < r - 14) {
+                const f32 s = s32(i) == target ? 9 : 7;
+                const Colour c = s32(i) == target ? 0xffffa0ffu : beast(i) ? 0xff8060ffu : part(i) == Crowd::Friend ? 0x9cd8ffffu : 0x68f08cffu;
+                ui.put(U::Dot, x + dx - s/2, y + dy - s/2, s, s, faded(c, (r - 14 - d) / 12));
+                if (part(i) == Crowd::Clerk) ui.put(U::Leve, x + dx - 7, y + dy - 7, 14, 14);
+            }
         }
         ui.turned(U::Me, x, y, turned(facing));
         if (runs && far * scale >= leve.around + 8) { const f32 k = fminf(1, (r - 10) / far); ui.put(U::Leve, x + lx * k - 9, y + ly * k - 9, 18, 18); }
@@ -762,9 +794,9 @@ struct Play {
         battle.words.clear();
         const Leve &l = battle.leve;
         const u32 carries = l.state == Leve::Taken || l.state == Leve::Running || l.state == Leve::Lost ? l.which + 1 : 0;
-        if (battle.paid) settings.gil += battle.paid, settings.leves++, battle.paid = 0, battle.fresh = true;
+        if (battle.paid) cues.play(Cues::Reward), settings.gil += battle.paid, settings.leves++, battle.paid = 0, battle.fresh = true;
         if (battle.fresh || carries != settings.leve) battle.fresh = false, settings.leve = carries, settings.level = self.level, settings.exp = self.exp, keep();
-        if (l.state == Leve::Lost && l.since > 4) battle.leve.again();
+        if (l.state == Leve::Lost && l.since > 4) cues.play(Cues::Back), battle.leve.again();
         if (l.state == Leve::Won && l.since > 4 && !talking() && opened.empty() && !battle.fallen) open(Reward);
         if (const Battle::Foe *f = battle.foe()) aimAt(f->who);
         tip += step, response += step;
@@ -1093,7 +1125,14 @@ struct Play {
             if (sx + 25 * k > 0 && sx + 25 * k < 1280 && k > .4f) ui.centred(U::Small, sx + 25 * k, 20, n.c_str(), 0xf0e4c0c0u);
             if (sy + 25 * k > 0 && sy + 25 * k < 720 && k > .4f) ui.text(U::Small, 6, sy + 25 * k + 5, n.c_str(), 0xf0e4c0c0u);
         }
-        if (!people.away) for (u32 i = 0; i < crowd.people.size(); i++) { const Person &p = crowd.people[i]; if (!dead(i) && p.shown > .01f) ui.put(U::Dot, x(p.at[0]) - 4, y(p.at[2]) - 4, 8, 8, beast(i) ? Battle::marked(battle.foes[Battle::of(i)]) ? 0xffd040ffu : 0xff8060ffu : part(i) == Crowd::Friend ? 0x9cd8ffffu : 0x68f08cffu); if (part(i) == Crowd::Clerk) ui.put(U::Leve, x(p.at[0]) - 9, y(p.at[2]) - 9, 18, 18); }
+        if (!people.away) for (u32 i = 0; i < crowd.people.size(); i++) {
+            const Person &p = crowd.people[i];
+            if (dead(i) || p.shown <= .01f) continue;
+            const f32 px = x(p.at[0]), py = y(p.at[2]);
+            if (hunt(i)) beacon(px, py, s32(i) == target);
+            else ui.put(U::Dot, px - 4, py - 4, 8, 8, beast(i) ? 0xff8060ffu : part(i) == Crowd::Friend ? 0x9cd8ffffu : 0x68f08cffu);
+            if (part(i) == Crowd::Clerk) ui.put(U::Leve, px - 9, py - 9, 18, 18);
+        }
         const f32 *me = walking ? hero.at : camera.eye;
         ui.view(x(me[0]), y(me[2]), 3.1415927f - camera.yaw, .55f, 90, 0xfffbe080u);
         ui.turned(U::Me, x(me[0]), y(me[2]), 3.1415927f - (walking ? hero.yaw : camera.yaw), 1.2f);

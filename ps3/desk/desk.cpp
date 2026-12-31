@@ -62,6 +62,7 @@ void rsxClearSurface(gcmContextData *, u32) {
 	for (u32 i = 0; i < display_width * display_height; i++) memcpy(&pool[target.at + 4 * i], &clear, 4); depth.assign(display_width * display_height, 2.f);
 }
 void rsxBindVertexArrayAttrib(gcmContextData *, u8 a, u16, u32 at, u8 stride, u8 n, u8 type, u8) { attribute[a] = {at, stride, n, type}; }
+u32 ioPadSetActDirect(u32, padActParam *) { return 0; }
 s32 ioPadInit(u32) { return 0; } s32 ioPadEnd() { return 0; } 
 // With -DTHEN_FLY somebody walks, changes the map, flies, lands, goes to the next spot and quits.
 s32 ioPadGetData(u32, padData *d) {

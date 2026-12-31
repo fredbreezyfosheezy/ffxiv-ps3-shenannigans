@@ -20,6 +20,11 @@ int main(int argc, char **argv) {
     cues.enabled = false, cues.play(Cues::Hurt2);
     assert(!cues.pending);
     cues.enabled = true;
+    for (bool second : {false, true}) {
+        cues.second = second;
+        cues.companion(0), cues.companion(1), cues.companion(2);
+        assert(cues.pending.exchange(0) == uint64_t(7) << (second ? Cues::Attack : Cues::Attack2));
+    }
     cues.beast(0, Cues::Cry), cues.beast(2, Cues::Peck);
     assert(cues.pending.exchange(0) == (uint64_t(1) << Cues::Cry | uint64_t(1) << Cues::Peck));
     for (unsigned body = 4; body <= 6; body++) {

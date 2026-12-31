@@ -13,8 +13,8 @@ struct Cues {
     enum Sound { Move, Accept, Back, Target, Menu,
                  Cast, Hit = Cast + 5, Walk = Hit + 4, Run = Walk + 10, // Cast and Hit: in the order of the skills in battle.h
                  Swing = Run + 10, Reverse, Impact, Cry, Call, Bite, Peck, Pain, Fall,
-                 Attack, AttackOther, Hurt, Attack2, AttackOther2, Hurt2, Puk, Yarzon = Puk + 4, Buzzard = Yarzon + 4, Total = Buzzard + 4 };
-    static_assert(Total == 61 && Total < 64, "sound.py says otherwise");
+                 Attack, AttackOther, Hurt, Attack2, AttackOther2, Hurt2, Puk, Yarzon = Puk + 4, Buzzard = Yarzon + 4, Refused = Buzzard + 4, Reward, Total };
+    static_assert(Total == 63 && Total < 64, "sound.py says otherwise");
     enum { Voices = 12, Rate = 48000 };
     bool enabled = true, second = false;
     std::atomic<uint64_t> pending{0}; // Movement, a menu press and a hit can arrive in the same block.
@@ -26,6 +26,7 @@ struct Cues {
         const int offset = sound <= Call ? 0 : sound <= Peck ? 1 : sound == Pain ? 2 : 3;
         play(Puk + 4 * (body - 4) + offset);
     }
+    void companion(int offset) { play((second ? Attack : Attack2) + offset); }
     void character(int offset) { play((second ? Attack2 : Attack) + offset); }
     static Sound closing(unsigned choice) { return choice == 2 ? Accept : choice == 3 ? Menu : Back; }
     static float gain(int sound) { return sound >= Walk && sound < Swing ? .34f : sound >= Cast ? .5f : .65f; }
@@ -41,6 +42,15 @@ struct Cues {
         char magic[4];
         bool good = fread(magic, 1, 4, f) == 4 && !memcmp(magic, "SFX4", 4);
         for (Clip &c : clips) {
+            // Earlier SFX4 packs end after the buzzard. Keep their battle sounds.
+            if (good && &c == &clips[Refused]) {
+                const int byte = fgetc(f);
+                if (byte == EOF && feof(f)) {
+                    clips[Refused] = clips[Back], clips[Reward] = clips[Accept];
+                    return true;
+                }
+                if (byte != EOF) ungetc(byte, f);
+            }
             uint32_t count;
             good = good && word(f, c.rate) && word(f, c.channels) && word(f, count) && c.rate >= 8000 && c.rate <= 96000 && (c.channels == 1 || c.channels == 2) && count && count <= 262144 && count % c.channels == 0;
             if (!good) break;

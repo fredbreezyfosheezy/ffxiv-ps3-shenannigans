@@ -54,3 +54,7 @@ Seed Money, A Toll in Fish and Against the Grain have original requests, counts,
 ## Three Cedarwood hunts, December 31
 
 Bahamut’s Lower La Noscea mobs, mob pools and actor_class_graphic tables supplied species and model numbers only. Models, actions and sound tables come from the local install. The requests, rewards, scaling, counts and choice of look 0000 are ours.
+
+## Combat feedback, December 31
+
+Bahamut mob pools, skill lists 5047, 5063 and 5060 and action rows 23058, 23059, 23139 and 23234 supplied names and target types. Animations and sound banks come from the local install. The marker request and confirmation of the earlier first-hit fix came from Fred. Motor controls follow the local PSL1GHT io/pad.h. Timing, damage, warning bars and sound assignments are ours.

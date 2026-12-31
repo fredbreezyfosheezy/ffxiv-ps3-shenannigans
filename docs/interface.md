@@ -91,3 +91,9 @@ Start → Configuration → Max frame rate is 60 or 30 (`half` in `settings.txt`
 Start → Configuration → Sound effects switches the effects on or off, not the music. Skill readiness and refusal have no sound, because none has been found in the game's files. See [sound](sound.md).
 
 Start → Support Desk has two preview rows. Left, right or ✕ changes the choice and plays it. Battle voice selects one of the two existing sets for all bodies. Menu close compares Back, Confirm and Open. Leaving Support Desk saves both settings.
+
+## Combat feedback, December 31
+
+Living marked targets pulse red on the round map, large map and above the beast. The rim shows the direction to distant targets. Gold marks the selection. The overhead dot and special warning remain when names are off. Hiding the interface hides them too.
+
+Configuration → Controller vibration is on by default. Its key is `vibration` after `sound`. Hits give a short tap, skills and criticals a firmer one. Incoming damage runs the large motor longer. Blood for Blood pulses on use. Misses and the companion’s own blows do not shake the pad. Only interactive play drives port zero.

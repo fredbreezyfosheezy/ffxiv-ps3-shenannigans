@@ -83,7 +83,8 @@ def main():
     for model in ('m002', 'm511', 'm020'):
         table = (args.game/f'client/chara/mon/{model}/equ/e001/top_snd/0000').read_bytes()
         effects += [(struct.unpack_from('<I', table, slot * 4)[0], (0,)) for slot in (32, 99, 35, 31)]
-    if sum(len(slots) for _, slots in effects) != 61:
+    effects += one(0x035b0000, 8, 5)  # Refused, reward
+    if sum(len(slots) for _, slots in effects) != 63:
         raise ValueError('Cues::Sound says otherwise')
     with (work/'effects.pcm').open('wb') as pack:
         pack.write(b'SFX4')

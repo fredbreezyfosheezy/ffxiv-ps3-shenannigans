@@ -9,30 +9,32 @@
 
 struct Sound {
     std::atomic<int> wanted{0};
-    Body::Soles previousSoles{};
-    float lastX = 0, lastZ = 0;
-    bool planted[2] = {};
-    float quiet = 0;
-    unsigned step = 0;
-    void feet(const Person &person, float seconds) {
-        const auto &motion = person.how();
-        const float x = person.at[0] - lastX, z = person.at[2] - lastZ;
-        lastX = person.at[0], lastZ = person.at[2];
-        quiet -= seconds;
-        if (motion.soles[Body::Stand].empty()) return;
-        for (int foot = 0; foot < 2; foot++) {
-            const auto &sole = person.soles;
-            float contact = motion.firm(previousSoles, sole, foot, seconds);
-            if (contact < .08f) planted[foot] = false;
-            if (contact < .32f || planted[foot]) continue;
-            planted[foot] = true;
-            if (person.speed < .4f || quiet > 0 || x*x + z*z < .04f*seconds*seconds || x*x + z*z > 1) continue;
-            step = (step + 7) % 10;
-            cues.play((person.speed > 3.5f ? Cues::Run : Cues::Walk) + step);
-            quiet = person.speed > 3.5f ? .16f : .25f;
+    struct Footsteps {
+        Body::Soles previousSoles{};
+        float lastX = 0, lastZ = 0;
+        bool planted[2] = {};
+        float quiet = 0;
+        unsigned step = 0;
+        void feet(const Person &person, float seconds) {
+            const auto &motion = person.how();
+            const float x = person.at[0] - lastX, z = person.at[2] - lastZ;
+            lastX = person.at[0], lastZ = person.at[2];
+            quiet -= seconds;
+            if (motion.soles[Body::Stand].empty()) return;
+            for (int foot = 0; foot < 2; foot++) {
+                const auto &sole = person.soles;
+                float contact = motion.firm(previousSoles, sole, foot, seconds);
+                if (contact < .08f) planted[foot] = false;
+                if (contact < .32f || planted[foot]) continue;
+                planted[foot] = true;
+                if (person.speed < .4f || quiet > 0 || x*x + z*z < .04f*seconds*seconds || x*x + z*z > 1) continue;
+                step = (step + 7) % 10;
+                cues.play((person.speed > 3.5f ? Cues::Run : Cues::Walk) + step);
+                quiet = person.speed > 3.5f ? .16f : .25f;
+            }
+            previousSoles = person.soles;
         }
-        previousSoles = person.soles;
-    }
+    } player, companion;
     float frame[Battle::Skills] = {};
     bool landed[Battle::Skills] = {};
     void actions(const Battle &fight) {

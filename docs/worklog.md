@@ -56,6 +56,12 @@ A good way to share: one makes the pack and its page in `docs/`, the other makes
 
 ## Entries
 
+### December 31, 2026, combat feedback (Codex)
+
+Fred confirmed the earlier first-hit fix. Added controller vibration, red target dots and warnings, Backflip, Tail Chase, Corrosive Spit and Wing Cutter. K'rhesa has footsteps, voice and attack sounds. Added cues for weapon handling, refused skills, rising, retry and rewards. No custom enemy moves. The animation assignments and combat numbers need comparison.
+
+Mac checks passed for feedback, acts, hits, guildleves, older settings, old and new sound packs, 57 hunt motion clips and both desk patches. Three PPU syntax checks passed. Signed the console build with two existing unused function warnings and checked the package size. The transfer should update fight.chr, effects.pcm and EBOOT.BIN. Docker was unavailable. No render, RPCS3, transfer or hardware test. Check motor strength and stopping, markers on the rim, the two-party hit on Tail Chase and the volume of footsteps.
+
 ### December 31, 2026, first hit on a sea puk (Codex)
 
 Fred reported a hard freeze on the first hit. The packed sea puk and yarzon lack both foot roles. A Mac harness extracted the stance and sampling code and used the packed roles with synthetic samples. UBSan caught division by zero before the fix. Returning empty soles when no samples exist passed 120 transitions under ASan and UBSan. Leve, hits, cues and three PPU syntax checks passed. Rebuilt and signed the console viewer with two existing unused function warnings. Package size checked. No console log here, no RPCS3 or console retest. Fred can send the new executable with the same packs. Check the first hit and return to calm on both beasts.

@@ -1606,7 +1606,17 @@ static void __attribute__((unused)) curtain(u32 n, const char *says = "One momen
 static constexpr float usualDistance = 5.9f, nearestDistance = 1.5f, furthestDistance = 10.f;
 static float far = usualDistance;
 
+// Only the interactive loop drives port zero. A missed stop is retried on the next picture.
+static void motors(bool enabled) {
+    static padActParam sent = {};
+    padActParam next = {};
+    if (enabled) next.small_motor = battle.vibration.small > 0, next.large_motor = battle.vibration.power;
+    else battle.vibration = {};
+    if ((sent.small_motor != next.small_motor || sent.large_motor != next.large_motor) && !ioPadSetActDirect(0, &next)) sent = next;
+}
+
 static int finish(int code) {
+    motors(false);
     waitRsx();
     ioPadEnd();
     sysUtilUnregisterCallback(0);
@@ -2010,8 +2020,10 @@ int main() {
     }
     if (tried == names.size()) return finish(3);
 #ifdef VIEW_AUDIO
+    cues.pending = 0;
     sound.begin();
 #endif
+    battle.vibration = {}; // Discard the self test's hits.
     play.say("Welcome to Eorzea!", Play::Hello);
     padData now = {};
     Meant meant;
@@ -2030,6 +2042,7 @@ int main() {
         if (ioPadGetData(0, &fresh) == 0 && fresh.len) now = fresh;
         const s64 time = sysGetSystemTime();
         const float seconds = fminf(.1f, (time - before) * 1e-6f);
+        battle.vibration.advance(seconds);
         if (pictures) slowest = std::max(slowest, time - before);
         before = time;
         if (++beside, time - counted > 500000) play.rate = beside * 1e6f / (time - counted), beside = 0, counted = time;
@@ -2082,7 +2095,7 @@ int main() {
         } else if (walking) hero.step(ground, 0, 0, 0, seconds, people.away ? nullptr : &crowd.people);
         const Play::Wish wish = play.wish;
         play.wish = {};
-        if (wish.what) autorun.on = center.on = false;
+        if (wish.what) motors(false), autorun.on = center.on = false;
         switch (wish.what) {
         case Play::Wish::End: running = false; break;
         case Play::Wish::Go: go(wish.n); break;
@@ -2114,6 +2127,7 @@ int main() {
         const s64 a = sysGetSystemTime();
         if (!people.away) crowd.live(ground, walking ? &hero : nullptr, seconds);
         if (!people.away) battle.live(seconds);
+        motors(play.settings.vibration && walking && !people.away);
         if (!people.away && walking) crowd.along(ground, hero, [](float x, float y, float z) { const float ball[4] = {x, y + 1, z, 2}; return !camera.sees(ball, 400); });
         if (walking) camera.follow(hero.at, orbit.range(far), hero.body->tall * hero.size * .96f, seconds);
         if (sky) sky.live(seconds, true);
@@ -2122,7 +2136,11 @@ int main() {
         bending += b - a, made += poses.made, inView += seen.size();
 #ifdef VIEW_AUDIO
         sound.zone(names[at], battle.fighting());
-        if (walking && hero.body) sound.feet(hero, seconds);
+        if (walking && hero.body) {
+            sound.player.feet(hero, seconds);
+            if (!people.away && battle.helped() && Battle::gap(hero, *battle.friend_()) < 8)
+                sound.companion.feet(*battle.friend_(), seconds);
+        }
         if (!people.away) sound.actions(battle);
 #endif
         play.show(seconds), passed = seconds;

@@ -8,10 +8,10 @@ Open **Fly in PS3 Viewer.command**. The mine has no song assigned. Under Support
 
 The SEDBSSCF files used here are little-endian. At 0x34 is the stream count, at 0x3c a pointer to the table of stream offsets. At the first offset are seven 32-bit words for byte count, channels, sample rate, codec, two loop fields and the size of the extra header. Data follows 32 bytes plus that size.
 
-* 12 has a Microsoft ADPCM format block with its own coefficient pairs. Each block begins with predictor indices, steps and two samples per channel. Decode high nibble first. effects.pcm starts with SFX4. Each of 61 clips, in the order of `Cues::Sound`, has a big-endian rate, channel count and sample count in 32-bit words followed by signed big-endian 16-bit samples.
+* 12 has a Microsoft ADPCM format block with its own coefficient pairs. Each block begins with predictor indices, steps and two samples per channel. Decode high nibble first. effects.pcm starts with SFX4. Each of 63 clips, in the order of `Cues::Sound`, has a big-endian rate, channel count and sample count in 32-bit words followed by signed big-endian 16-bit samples.
 * 6 can hold plain Ogg Vorbis. Only the six listed streams are used. All six end one sample beyond LoopEnd. LoopStart and LoopEnd in the Vorbis comments are sample positions. The outer fields are unsuitable for seeking by sample.
 
-Use `--effects-only` to rebuild just the effects. The last twelve clips are a call, a strike, pain and a fall for each of the sea puk, yarzon and buzzard. The two attacks share their sounds. The old SFX3 pack needs rebuilding.
+Use `--effects-only` to rebuild just the effects. Clips 49 through 60, counting from zero, are a call, a strike, pain and a fall for each of the sea puk, yarzon and buzzard. The two attacks share their sounds. The old SFX3 pack needs rebuilding.
 
 ## When they play
 
@@ -44,4 +44,10 @@ The RaptureSoundClip entries in the five skill schedules have a resource number 
 
 Plain attacks play the voice and the swing where the attack file has them: 8 and 11, 6 and 10, 5 and 9. The skill schedules hold neither, so skills have only their own sounds. The hit is slot 3 of the spear's bank, once a plain blow lands.
 
-Still to identify are the ground under his feet, positional ambience, which voice belongs to whom, and what sounds when a skill is refused. Check memory, audio dropouts during map loads and the loop joins on hardware.
+Still to identify are the ground under his feet, positional ambience, which voice belongs to whom, and the retail cue for a refused skill. Check memory, audio dropouts during map loads and the loop joins on hardware.
+
+## Combat feedback, December 31
+
+K'rhesa uses the other voice bank for attacks and pain. Her own footsteps sound within 8 m. Her strong thrust uses the Vorpal cast and impact. Both lancers reuse spear sounds for drawing and putting away. A beast can cry out when she hits it. Specials use the beast’s call and strike.
+
+The extra SFX4 clips at 61 and 62 use UI bank 03/5B/00 slots 08 and 05 for refusal and leve payout. These assignments are provisional. Older 61-clip packs use Back and Accept instead. The pending mask has one unused bit left.

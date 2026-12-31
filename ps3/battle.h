@@ -1,5 +1,6 @@
 #pragma once
 #include "leve.h"
+#include "feedback.h"
 // Fighting: what he can do with a spear, what a dodo does about it, and who wins. It is a part of main.cpp and uses what stands
 // there. It draws nothing and says nothing by itself: words, numbers and hits lie here until play.h takes them.
 //
@@ -8,6 +9,7 @@
 // hit, that he strikes every 3.5 seconds and a dodo every 4.2, and where in La Noscea they live.
 
 struct Battle {
+    Vibration vibration;
     struct Skill { const char *name, *what; u32 level, tp; f32 again; u32 power; int act; }; // again: seconds. power: 100 is as much as nothing special.
     enum { TrueThrust, VorpalThrust, Feint, HeavyThrust, BloodForBlood, Skills };
     static const Skill &skill(u32 i) {
@@ -47,7 +49,7 @@ struct Battle {
     void grow(u32 level, u32 exp) { self.level = std::max(1u, std::min(50u, level)), self.next = needs(self.level), self.exp = std::min(exp, self.next - 1), self.mostHp = 342 + 26 * (s32(self.level) - 11), self.hp = std::min(self.hp, self.mostHp); }
 
     enum State { Calm, Angry, Back, Dead };
-    struct Foe { u32 who, kind; s32 hp, most; f32 home[3]; State state; f32 wait, next, dazed, dead, flash; u32 bites; f32 to[2]; int how, bite; bool hit; u32 level; s32 hurtBy[2]; bool other, marked; }; // hurtBy: how much he and his companion did to it. other: that it is after the companion. marked: that it belongs to the guildleve
+    struct Foe { u32 who, kind; s32 hp, most; f32 home[3]; State state; f32 wait, next, dazed, dead, flash; u32 bites; f32 to[2]; int how, bite; bool hit; u32 level; s32 hurtBy[2]; bool other, marked; BeastMove move{}; }; // hurtBy: how much he and his companion did to it. other: that it is after the companion. marked: that it belongs to the guildleve
     std::vector<Foe> foes;
     s32 engaged = -1;             // Which one he fights
     Leve leve;
@@ -65,6 +67,7 @@ struct Battle {
         s32 hp = 318, most = 318, mp = 170, foe = -1, blow = -1;
         f32 next = 0, again = 0, idle = 0, down = 0, heal = 0, stuck = 0;
         u32 turn = 0;
+        bool voiced = false, swung = false;
         int how = 0;
         Person lance;
     } ally;
@@ -288,8 +291,13 @@ struct Battle {
             Foe &f = foes[a.foe];
             Person &b = body(f);
             a.idle = 0;
-            if (!a.drawn) a.drawn = true, a.next = 1.4f + chance(), p.perform(Body::Draw), p.become(Body::Battle);
+            if (!a.drawn) cues.play(Cues::Swing), a.drawn = true, a.next = 1.4f + chance(), p.perform(Body::Draw), p.become(Body::Battle);
             if (a.blow >= 0) {
+                if (p.busy(a.blow) && a.blow != Body::Thrust) {
+                    const int voice = a.blow == Body::Hit1 ? 8 : a.blow == Body::Hit2 ? 6 : 5;
+                    if (!a.voiced && p.into() >= voice) a.voiced = true, cues.companion(a.blow != Body::Hit1);
+                    if (!a.swung && p.into() >= (a.blow == Body::Hit3 ? 9 : 11)) a.swung = true, cues.play(a.blow == Body::Hit1 ? Cues::Swing : Cues::Reverse);
+                }
                 if (!p.busy(a.blow)) a.blow = -1;
                 else if (p.into() >= contact(a.blow)) { const int act = a.blow; a.blow = -1; if (f.state == Angry && gap(b, p) < Reach + 1.2f) hit(f, act); }
                 return p.step(ground, 0, 0, 0, seconds);
@@ -303,12 +311,13 @@ struct Battle {
                 if (a.next < 0 && p.act.which < 0 && aside(p, b) < .7f) {
                     const bool strong = a.again <= 0;
                     a.blow = strong ? Body::Thrust : Body::Hit1 + int(a.turn++ % 3), a.next = 3.9f;
-                    if (strong) a.again = 12;
+                    a.voiced = a.swung = false;
+                    if (strong) a.again = 12, cues.play(Cues::Cast + VorpalThrust);
                     p.perform(a.blow);
                 }
             }
         } else {
-            if (a.drawn && a.idle > 2.5f && p.act.which < 0) a.drawn = false, p.perform(Body::Sheathe), p.become(Body::Peace);
+            if (a.drawn && a.idle > 2.5f && p.act.which < 0) cues.play(Cues::Reverse), a.drawn = false, p.perform(Body::Sheathe), p.become(Body::Peace);
             how = him > (a.how ? 2 : 3) ? him > (a.how == 2 ? 3 : 5) || (hero.speed > 3 && him > 3) ? 2 : 1 : 0;
         }
         p.gazing = a.foe >= 0 || him < 5;
@@ -347,8 +356,9 @@ struct Battle {
         char text[24];
         snprintf(text, sizeof text, "%d", n), number(p, White, text, false, Shown);
         burst(p, from, false, 1 << Hits::Large | 1 << (f.hp ? Hits::Normal : Hits::Kill) | 1 << Hits::Thrust);
-        tell(Plain, "%s hits the %s for %d points of damage.", ally.first(), k.plain, n), cues.play(Cues::Impact);
+        tell(Plain, "%s hits the %s for %d points of damage.", ally.first(), k.plain, n), cues.play(strong ? Cues::Hit + VorpalThrust : Cues::Impact);
         if (!f.hp) return kill(f, true);
+        if (f.bite < 0) cues.beast(k.body, Cues::Pain);
         if (f.bite < 0 && p.act.which < 0) p.perform(reaction(p, from)), p.act.most = .4f;
     }
     void hurtHer(Foe &f, bool strong) {
@@ -359,6 +369,8 @@ struct Battle {
         const s32 n = std::max(1, s32(k.hits * (strong ? 1.9f : 1) * (.85f + .3f * chance()) * (1 + .05f * (s32(f.level) - s32(self.level)))));
         char text[24];
         snprintf(text, sizeof text, "%d", n);
+        cues.companion(2);
+        if (f.move.name) tell(Theirs, "%s hits %s for %d points of damage.", f.move.name, ally.first(), n);
         ally.hp = std::max(0, ally.hp - n), number(p, Red, text, false, Shown);
         burst(p, body(f), true, 1 << Hits::Large | 1 << (ally.hp ? Hits::Normal : Hits::Kill) | 1 << Hits::Blunt);
         if (p.act.which < 0) p.perform(reaction(p, body(f))), p.act.most = .45f;
@@ -370,6 +382,7 @@ struct Battle {
     void draw(bool on) {
         if (!can() || on == drawn || fallen) return;
         drawn = on, idle = 0;
+        cues.play(on ? Cues::Swing : Cues::Reverse);
         hero.perform(on ? Body::Draw : Body::Sheathe), hero.become(on ? Body::Battle : Body::Peace);
         if (!on) engaged = -1;
     }
@@ -407,6 +420,7 @@ struct Battle {
         if (i == BloodForBlood) {
             const s32 cost = self.mostHp / 10;
             self.hp = std::max(1, self.hp - cost), blood = 30;
+            vibration.pulse(.05f, 90, .12f);
             hero.perform(s.act), tell(Good, "You use %s.", s.name);
             return true;
         }
@@ -475,6 +489,7 @@ struct Battle {
         number(p, plain && !critical ? White : Strong, text, !plain || critical, Shown + late(with) / 30);
         burst(p, hero, false, 1 << (critical ? Hits::Critical : Hits::Large) | 1 << (f.hp ? Hits::Normal : Hits::Kill) | 1 << Hits::Thrust, with);
         tell(Mine, "%s%s hits the %s%s for %d points of damage.", critical ? "Critical! " : "", plain ? "Your attack" : skill(with).name, k.plain, front ? "" : behind ? " from behind" : " from the side", n);
+        vibration.hit(!plain, critical);
         if (plain) cues.play(Cues::Impact); // A skill brings its own.
         if (!f.hp) return kill(f);
         if (f.bite < 0) cues.beast(k.body, Cues::Pain);
@@ -518,17 +533,26 @@ struct Battle {
     void hurt(Foe &f) { // Its bite arrives.
         const Kind &k = kind(f.kind);
         const bool strong = f.bite == Body::Slash || f.bite == Body::Thrust;
-        if (fallen || gap(prey(f), body(f)) > 1.9f) return;
-        if (&prey(f) != &hero) return hurtHer(f, strong);
+        if (fallen) return;
+        const bool circle = f.move.kind == BeastMove::Tail;
+        if (circle && helped() && gap(*friend_(), body(f)) <= f.move.reach) hurtHer(f, true);
+        const Person &target = circle ? hero : prey(f);
+        if (!f.move.lands(gap(target, body(f)), aside(body(f), target))) {
+            if (f.move.name && !circle) tell(Plain, "The %s's %s misses.", k.plain, f.move.name);
+            return;
+        }
+        if (&target != &hero) return hurtHer(f, strong);
         since = 0, idle = 0;
         if (!strong && chance() < .12f) return number(hero, Miss, "Evade"), burst(hero, body(f), true, 1 << Hits::Evade), tell(Plain, "You evade the %s's attack.", k.plain);
+        vibration.hurt(strong);
         cues.character(2);
         const s32 n = std::max(1, s32(k.hits * (strong ? 1.9f : 1) * (.85f + .3f * chance()) * (1 + .05f * (s32(f.level) - s32(self.level))) * 157 / (100 + defense(hero))));
         char text[24];
         snprintf(text, sizeof text, "%d", n);
         self.hp = std::max(0, self.hp - n), self.tp = std::min(self.mostTp, self.tp + 26);
         number(hero, Red, text, strong, Shown), burst(hero, body(f), true, 1 << Hits::Large | 1 << (self.hp ? Hits::Normal : Hits::Kill) | 1 << Hits::Blunt);
-        tell(Theirs, "The %s's %s you for %d points of damage.", k.plain, strong ? f.bite == Body::Slash ? "headbutt hits" : "leap hits" : "attack hits", n);
+        const char *attack = f.move.name ? f.move.name : strong ? f.bite == Body::Slash ? "headbutt" : "leap" : "attack";
+        tell(Theirs, "The %s's %s hits you for %d points of damage.", k.plain, attack, n);
         if (hero.act.which < 0) {
             hero.perform(reaction(hero, body(f))), hero.act.most = strong ? .9f : .45f;
         }
@@ -602,12 +626,13 @@ struct Battle {
             const float before = p.into();
             p.step(ground, 0, 0, 0, seconds);
             const bool first = f.bite == Body::Hit1;
-            const float call = first ? 17 : 15;
+            const float call = f.move.name ? 4 : first ? 17 : 15;
+            const float strikeFrame = f.move.name ? f.move.contact - 5 : 18;
             if (p.busy(f.bite)) {
                 if (before < call && p.into() >= call) cues.beast(k.body, first ? Cues::Cry : Cues::Call);
-                if (before < 18 && p.into() >= 18) cues.beast(k.body, first ? Cues::Bite : Cues::Peck);
+                if (before < strikeFrame && p.into() >= strikeFrame) cues.beast(k.body, first ? Cues::Bite : Cues::Peck);
             }
-            const f32 frame = f.bite == Body::Hit1 ? 19 : 27;
+            const f32 frame = f.move.name ? f.move.contact : first ? 19 : 27;
             if (!f.hit && p.busy(f.bite) && p.into() >= frame) f.hit = true, hurt(f);
             if (!p.busy(f.bite)) f.bite = -1;
             return;
@@ -622,6 +647,15 @@ struct Battle {
             if (f.next < 0 && aside(p, him) < .6f && !p.busy(Body::Draw)) {
                 f.next = 4.2f, f.hit = false, f.bites++;
                 f.bite = k.body < 3 && f.bites % 4 == 0 ? f.bites % 8 ? Body::Slash : Body::Thrust : f.bites % 3 == 0 ? Body::Hit2 : Body::Hit1;
+                f.move = BeastMove::choose(k.body, f.bites, f.who);
+                if (f.move.name) {
+                    const int act = f.move.kind == BeastMove::Flip ? Body::Thrust : Body::Slash;
+                    // Old fight packs have only the two ordinary attacks.
+                    if (p.body->acts[act]) {
+                        f.bite = act;
+                        tell(Theirs, "The %s readies %s.", k.plain, f.move.name);
+                    } else f.move = BeastMove::choose(k.body, 0);
+                }
                 p.perform(f.bite);
             }
         }

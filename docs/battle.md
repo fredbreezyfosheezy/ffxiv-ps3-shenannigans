@@ -53,7 +53,7 @@ The three other dodo hunts use the same 30 m circle, 58 m starting distance and 
 | A Toll in Fish | 5 dodos | 220 | 750 | 120 s |
 | Against the Grain | 3 fat dodos | 200 | 650 | 105 s |
 
-The three new hunts use the same clearing and level choices. Only the marked beasts appear for these jobs. Each has two ordinary attacks. The special headbutt and leap stay with the dodos. The bonus is 100 gil. Pay increases by half the base amount per step.
+The three new hunts use the same clearing and level choices. Only the marked beasts appear for these jobs. Each has two ordinary attacks. The dodos keep their headbutt and leap. The other beasts have their own specials below. The bonus is 100 gil. Pay increases by half the base amount per step.
 
 | Plate | Targets | HP each at 10 | Hit | EXP per kill | Gil | EXP on completion | Bonus within |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -136,3 +136,16 @@ Frames at 30 per second. The SCB motion clip for the first half of a thrust ends
 - `tools/effects.py` reads twelve GTEX pictures into the same 1024 by 512 sheet. After its pixels, VFX2 holds three counts and five target times. Each layer has four words and five floats, the last three an angle. The hits of the section above follow in the same lists, and four sprays of lines behind them. Each of the 1213 samples has six floats for RGBA and two scales. All of it stays in main memory. Layers start separately, including the second True Thrust flash at 41.5. Blood for Blood can keep playing during the next attack.
 
 Fred's recording around 5:47 to 5:49 shows the diagonal guard and a brief gold burst for a plain attack. The viewer borrows the True Thrust hit for that burst. The tooltips change but the log does not confirm a cast of either thrust there. The self test saves the last contact of each kind as `test-lower-la-noscea-skill-N.ppm`. 0 to 3 follow the table. 5 is a plain blow. Blood for Blood has no target hit. The test also saves surviving skill hits three frames later as `test-lower-la-noscea-light-N.ppm`.
+
+## Combat feedback, December 31
+
+The second attack and every third attack after it can be a special. The move name and a filling bar appear before contact. Other than Tail Chase these hit the current opponent. The two puks next to one another in the list start with different moves, then alternate. An older fight.chr without the special clips falls back to ordinary attacks.
+
+| Beast | Move | Contact frame at 30 Hz | Reach from the edge of the body |
+| --- | --- | --- | --- |
+| Sea puk | Backflip | 30 | 1.9 m |
+| Sea puk | Tail Chase | 17 | 6 m all round, can hit both party members |
+| Yarzon scavenger | Corrosive Spit | 32 | 5 m, within 0.38 radians either side |
+| Nestling buzzard | Wing Cutter | 30 | 3 m, within 0.72 radians either side |
+
+Damage uses the strong attack rule. Distance and angle are checked at contact. Spit deals direct damage only. The timing, reach and damage here are local choices. Run `c++ -std=gnu++17 ps3/desk/feedback.cpp -o work/scratch/feedback && work/scratch/feedback` for timing and range checks.

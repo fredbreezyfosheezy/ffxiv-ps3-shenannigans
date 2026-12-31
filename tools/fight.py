@@ -76,8 +76,13 @@ class Thing(chara.Character):
             for name in chara.MOTIONS[1:3]:
                 if name not in self.motions:
                     self.motions[name] = dict.__getitem__(self.motions, BEAST[name][1])
-            # Only the dodo uses its special attacks. The buzzard drops, then lands.
+            # Slash and thrust hold each beast's own specials. The buzzard drops, then lands.
             attacks = BITES if folder == 'm032' else {k: v for k, v in BITES.items() if k not in ('slash', 'thrust', 'able')}
+            if folder == 'm002':
+                attacks['slash'] = (('wss/base/0003', 'cbbm_sp_b01'),)
+                attacks['thrust'] = (('wss/base/0002', 'cbbm_sp_a01_1'), ('wss/base/0002', 'cbbm_sp_a01_2'))
+            if folder in ('m511', 'm020'):
+                attacks['slash'] = (('wss/base/0003' if folder == 'm511' else 'wss/base/0002', 'cbbm_sp_a01'),)
             if folder == 'm020':
                 attacks['fall'] = (('bid/base/0000', 'cbbm_ft_ded_1'), ('bid/base/0000', 'cbbm_ft_ded_3'))
             self.more = list(listed(files, os.path.join(base, 'act/emp_emp'), BEAST, attacks))

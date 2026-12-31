@@ -213,3 +213,7 @@ Console, log of 12:55 on December 31: 30.0 pictures a second with the setting of
 ## Three Cedarwood hunts, December 31
 
 Local 1.23b files checked with the seven-body pack. Sea puk m002, yarzon m511 and buzzard m020 have battle travel loops but lack the two calm travel loops. We reuse the battle loops. Attack A and B first clips last 29/28, 40/37 and 37/45 frames respectively. The buzzard fall joins ft_ded_1 and ft_ded_3. Sound slots 32, 99, 35 and 31 come from each top_snd/0000. Slot meanings, strike timing, buzzard transparency and the fall transition need visual and listening checks. These are local choices, not measured Windows behaviour.
+
+## Combat feedback, December 31
+
+Local install 1.23b. The packed actions for m002 use wss/base/0002 (63 and 33 frames, vertical roll) and 0003 (55 frames, horizontal spin). For m511 and m020 the a01 clips are 70 and 76 frames. The choice of motion for each ability is inferred. Bahamut lists Backflip and Tail Chase for sea puks. No fire move was added. The flashing red targets follow Fred’s description. Blink rate, vibration, audio choices and attack rules have not been timed against Windows.
