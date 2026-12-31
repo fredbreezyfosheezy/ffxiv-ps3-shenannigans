@@ -9,6 +9,9 @@
 | Fred’s local 1.23b effect files | Local only | SCB clip starts, leaf and model links, layer times, RGBA and scale curves in wsc/1030, 1032, 0039, 1031 and abl/0689. Read from data with tools/particles.py. Five more glow textures. |
 | Battle timing and light | Our own | Plain contact frames, trail colours and spark streaks. The clips come from Fred’s install (see battle.md). |
 | Fred's 1.23b install, recording and La Noscea reference picture | Local only | `data/1C` skill and class icons, `data/75` parchment, `common/default.win32.gtex` target and selection sprites, terrain coordinates from the meshes. Marker movement at 5:30–5:35 and framing at 6:05–6:29 measured by eye. Only the readers and coordinates belong in Git |
+| Fred’s 1.23b install and recording | Local only | Sound headers, music loops, skill schedules, steps and menu comparisons |
+| Bahamut zones.sql and music.yaml | AGPL 3 or later | Zone and battle music numbers and fade modes only |
+| Xiph libogg, libvorbis and libvorbisfile from the installed PS3 toolchain | BSD | Streaming playback in sound.h |
 | [Seventh Umbral](https://github.com/jpd002/SeventhUmbral), Jean-Philip Desjardins | BSD, 2 clauses | The formats of chunks, textures and layouts. Read, then written anew |
 | [XIVLegacy decomp](https://github.com/XIVLegacy/xivl-decomp) | AGPL 3 or later | Facts: the order of the angles, the layout of skeletons and motions, which picture is what. No text or code taken |
 | [XIVLegacy opcodes](https://github.com/XIVLegacy/xivl-opcodes) | MIT, data CC BY 4.0 | Later, for the network. Name them if data is used |

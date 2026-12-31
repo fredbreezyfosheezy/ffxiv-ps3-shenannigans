@@ -1451,6 +1451,9 @@ static bool save(const std::string &name, u32 every = 2) { // Every second point
 
 static std::vector<std::string> names;
 #include "play.h"
+#ifdef VIEW_AUDIO
+#include "sound.h"
+#endif
 static Play play;
 
 // What play.h has put together, on the screen. The depth of the world is still there, so a name can be behind a house.
@@ -1922,6 +1925,9 @@ int main() {
     u32 at = 0;
     for (; at < names.size(); at++) { curtain(at); if (open(at)) break; }
     if (at == names.size()) return finish(3);
+#ifdef VIEW_AUDIO
+    sound.begin();
+#endif
     play.say("Welcome to Eorzea!", Play::Hello);
     padData now = {};
     Meant meant;
@@ -1945,7 +1951,17 @@ int main() {
                                                     {now.BTN_START, Play::Menu}, {now.BTN_SELECT, Play::Hide}, {now.BTN_TRIANGLE, Play::Chart}, {now.BTN_SQUARE, Play::Fly}, {walking ? now.BTN_R1 : 0u, Play::Arm}};
             u32 down = 0;
             for (const auto &k : keys) if (k.is) down |= k.key;
+#ifdef VIEW_AUDIO
+            const auto depth = play.opened.size();
+            const int row = depth ? play.opened.back().at : -1;
+            const u32 pressed = down & ~play.last;
+#endif
             play.press(down, seconds);
+#ifdef VIEW_AUDIO
+            if (play.opened.size() > depth || (depth && (pressed & Play::Yes))) sound.cue(Sound::Accept);
+            else if (play.opened.size() < depth) sound.cue(Sound::Back);
+            else if (depth && row != play.opened.back().at) sound.cue(Sound::Cursor);
+#endif
             auto stick = [](u32 v) { const float s = (int(v) - 128) / 127.f; return fabsf(s) < .2f ? 0 : s; };
             const float x = stick(now.ANA_L_H), z = -stick(now.ANA_L_V), y = int(now.BTN_R2) - int(now.BTN_L2);
             if (play.charting()) play.look(x, z, y, seconds);
@@ -2016,6 +2032,11 @@ int main() {
         if (walking) battle.watch(spear);
         const s64 b = sysGetSystemTime();
         bending += b - a, made += poses.made, inView += seen.size();
+#ifdef VIEW_AUDIO
+        sound.zone(names[at], battle.fighting());
+        if (walking && hero.body) sound.feet(hero, seconds);
+        if (!people.away) sound.actions(battle);
+#endif
         play.show(seconds), passed = seconds;
         const s64 d = sysGetSystemTime();
         over += d - b;
@@ -2029,6 +2050,9 @@ int main() {
             waited = idle = pictures = 0, told = time, bending = making = slowest = over = 0, play.ui.most = 0, made = inView = 0;
         }
     }
+#ifdef VIEW_AUDIO
+    sound.close();
+#endif
     map.close();
 #ifdef SELF_TEST
     return finish(failed); // What the test before the flight found

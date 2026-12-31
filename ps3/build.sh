@@ -30,6 +30,6 @@ with richthin "$far" SHADE RICH THIN
 with wholethin "$far" SHADE LAMP RICH THIN
 # What a console's RSX does not take in one step.
 python3 split.py {map,near,dome,cloud,cast,post,move,ui,glow,map-shade,near-shade,map-lamp,near-lamp,map-both,near-both}-vertex.bin
-ppu-g++ ${TEST_FLAGS:-} -mcpu=cell -std=gnu++17 -O2 -Wall -Wno-attributes -I"$PS3DEV/ppu/include" main.cpp rsxutil.cpp data.S -L"$PS3DEV/ppu/lib" -lsysmodule -lrsx -lgcm_sys -lio -lsysutil -lrt -llv2 -lm -o "$TARGET"
+ppu-g++ -DVIEW_AUDIO -I"$PS3DEV/portlibs/ppu/include" -L"$PS3DEV/portlibs/ppu/lib" ${TEST_FLAGS:-} -mcpu=cell -std=gnu++17 -O2 -Wall -Wno-attributes -I"$PS3DEV/ppu/include" main.cpp rsxutil.cpp data.S -L"$PS3DEV/ppu/lib" -lvorbisfile -lvorbis -logg -laudio -lsysmodule -lrsx -lgcm_sys -lio -lsysutil -lrt -llv2 -lm -o "$TARGET"
 ppu-strip "$TARGET"
 sprxlinker "$TARGET"

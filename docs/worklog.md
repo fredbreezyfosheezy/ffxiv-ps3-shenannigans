@@ -45,8 +45,7 @@ Fred decides. The size says how much of the program one has to know for it.
 | --- | --- | --- |
 | Check the skill bar on PS3. Before caching the circle points the interface took 6.2 ms with the spear drawn (17:20 log). Aim for under 2 ms | small, `ui.h` | Fred and Codex |
 | Limsa and La Noscea in the browser page. `maps.py` makes a `.js` for a map that has none | small, `tools/maps.py`, `mac/` | Codex |
-| Sound, first half: read the game's sound files. 77,694 of them in `data/` begin with `SEDBSSCF`, 3 GB, most of it voices. Find out how they are built, write `tools/sound.py` and `docs/sound.md`, and turn a few into `.wav` in `work/scratch/` for Fred to hear: the cursor, steps, a blow, a dodo, the sea, music. Coast sounds are named `fcss` in the layouts of the weather | middle, a file of its own | Codex |
-| Sound, second half: play it on the PS3 without a hitch, with places and distances | middle, new `ps3/sound.h` | either |
+| Sound: identify ordinary attacks, dodos and surface choices, then town and sea ambience | middle, tools/sound.py and ps3/sound.h | either |
 | Companions who fight beside him, and the first leve: so many dodos in so much time, with the window of Fred's recording | large, `battle.h`, `play.h` | Claude, or by halves |
 | Feet that stand on steps and slopes (`asi_fix_ik` in the skeletons) | middle, `hero.h` | either |
 | Bending bodies on the SPUs: 3 to 5 ms of the main processor back | large, `hero.h` | later |
@@ -56,6 +55,12 @@ Fred decides. The size says how much of the program one has to know for it.
 A good way to share: one makes the pack and its page in `docs/`, the other makes the PS3 use it. The page is the contract between both.
 
 ## Entries
+
+### December 31, 2026, audio in the main viewer (Codex)
+
+See [sound.md](sound.md). Six music files, menus, contacts for the player's feet and the caster and target cues from the five skill schedules. The main viewer has the audio build. Previous executable in work/scratch/audio-install.eCviV0. The mine stays quiet. To hear music go to Ul'dah or Lower La Noscea.
+
+Fred heard the earlier music build in RPCS3. Built the current main sources with the PS3 compiler and syntax checked all three configurations. The scripted RPCS3 run in a copy of this revision loaded 32 sounds, played menu cues, selected walking and running variants, switched from 53 to 21 and triggered cues 3 through 11. It ended with VIEW end 0. See work/results/audio-view.log. The test gave the dodo extra HP and supplied TP and a miss for Feint. No test overrides in Viewer.elf. Check levels, back cue, step cadence and battle return by ear. No hardware check or transfer.
 
 ### December 31, 2026, retail fight comparison (Codex)
 

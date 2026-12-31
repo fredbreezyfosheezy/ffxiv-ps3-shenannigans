@@ -75,7 +75,8 @@ That needs Python 3 with numpy and Pillow, and a C and C++ compiler. `work/` and
 | Aiming | ✕ chooses whoever he stands next to: a ring closes, breaks into three golden darts, as in Fred's recording, and then a dart hangs over their head and they shine blue-white in beats. Windows slide and grow, the highlight glides and flashes, the log rolls, the gauges fill and flow |
 | Physics | Hair, ears, tails, the feather or tassel of a hat, pouches, aprons and skirts swing, on him and on everybody within 12 m. They hang on the joints the game keeps for this, `folk.h` who the people are and what they say, `battle.h` how fights go, says what its own files hold. Bodies lean into turns, and heads turn to whom they talk to or notice. **On the console** the swinging costs 0.09 ms in the middle of Ul'dah's crowd |
 | Weight | The game's own motions for starting to walk and to run, for stopping on the left or the right foot, and for turning round on the spot. The foot that stands stays where it is and he goes on over it: a run takes 1.2 to 1.6 m and most of a second to end. On the console he still slid when he stopped, because the stick comes by walking on its way back. That is mended |
-| Server, sound | Not begun. A server is not needed for any of this: the files hold the world, and the rules run on the console |
+| [Sound](docs/sound.md) | Music for four maps and battles, menu sounds, footsteps and five lancer skills. The mine has no music. Prepare with `python3 tools/sound.py "$HOME/Games/FINAL FANTASY XIV"` |
+| Server | Not begun. A server is not needed for any of this: the files hold the world, and the rules run on the console |
 
 ## Folders
 
@@ -93,7 +94,7 @@ Not the whole of FINAL FANTASY XIV, but a small one of its own, as Fred has it i
 ## Next
 
 1. Limsa Lominsa on the console, and whether the creases look right there. Then the bar of skills, which costs 5 ms too much.
-2. Sound: the cursor, steps, blows, dodos, the town, the sea, music. It lies in `data/` as files that begin with `SEDBSSCF`: 77,694 of them, 3 GB, most of it voices.
+2. Sounds still to place include ordinary attacks, dodos, town and sea ambience. It lies in `data/` as files that begin with `SEDBSSCF`: 77,694 of them, 3 GB, most of it voices.
 3. Companions who fight beside him, and the first leve: so many dodos in so much time, with the window of Fred's recording.
 4. Feet that stand on steps and slopes (`asi_fix_ik` in the game's skeletons).
 5. Sign in to the private Bahamut, enter the world, see people move. Names, level and the log then come from there.
