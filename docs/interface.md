@@ -33,7 +33,7 @@ Compare `as it is`, `scenery High` and `scenery Very High` under the same spot i
 
 Each file is a 256 by 256 DXT1 tile. Read across, then down. Tile 256 is `01/00.DAT`. The joins show the width of each sheet. Matching roads and walls to the walkable ground gives the scale and the place of world (0, 0) in the sheet. See `CHARTS` in `tools/ui.py`. The fields have one point per metre and the towns and mine have two. Both maps on the screen use the same 1024 square crop and the old bounds. A town shows one floor, even on the upper deck.
 
-To make one again, run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/lower-la-noscea.map work/lower-la-noscea.ground`. For the bar and markers run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/ui.ui`. The viewer and its 62 sprites go together. Twelve are skill effects. Their samples follow the sheet in ui.ui and stay in main memory. See battle.md.
+To make one again, run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/lower-la-noscea.map work/lower-la-noscea.ground`. For the bar and markers run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/ui.ui`. The viewer and its 66 sprites go together. Sixteen are effects of skills and hits. Their samples follow the sheet in ui.ui and stay in main memory. See battle.md.
 
 ## The font
 
@@ -41,7 +41,7 @@ Chunks of a name, a size (little-endian) and their bytes. `GTEX` holds a picture
 
 ## How it is drawn
 
-- Everything is a square with a place in one picture of 1024 x 512, so all of it goes to the graphics chip in a handful of pieces. Some 700 squares while walking, 1,000 with a menu open, 4,096 at most.
+- Everything is a square with a place in one picture of 1024 x 640, so all of it goes to the graphics chip in a handful of pieces. Some 700 squares while walking, 1,000 with a menu open, 4,096 at most.
 - The squares are put together anew for every picture in main memory and then sent over, into one of four buffers in turn, so that none is changed while it is read.
 - Places are points of 1280 x 720. Letters are drawn on whole points, which keeps them sharp. Only names further away are drawn smaller.
 - It is drawn after the blur, straight on the screen. The depth of the world is still there then, so a name disappears behind a house.
@@ -63,8 +63,16 @@ After the fight in Fred's recording (5:40 to 6:30), with letters a little larger
 - For three seconds after another one was chosen a window above the bar says what it does.
 - At 5:48.2 and 5:58.7 the whole hit appears large, shrinks and hops left digit first. The viewer delays each hop by 85 ms. At 720p the first hop is 17 pixels over 0.28 s, the rebound 3 over 0.15 s. The digits rest together until 0.78 s and lift away by 1 s. Colours: white for a plain blow, gold for a skill or a critical one, red for him, grey for a miss. Experience floats up beside him as in the game.
 - Names of beasts are yellow, and orange when they are angry, with what is left of their HP below. The window of the one aimed at has a gauge.
-- The blade leaves a trail of light for a sixth of a second, and sparks fly where it lands.
+- Where a blow lands the game's own light bursts. See [battle](battle.md).
 - What happens is written into the log, his blows in pale yellow, what he suffers in red.
+
+## Guildleve, gear and party
+
+- Plate, frame and signs come from the game's icons (`SIGNS` in `tools/ui.py`, in the order of the last sprites in `ui.h`). The yellow area on the large map is `mapMarker`.
+- While it runs: plate, title, clock and count on the left above, as in the recording. A sign before the names of those who take part. On the round map the whole circle is tinted inside the area, and outside a sign on the rim points there.
+- The column of light where it began and ended is squares of our own, not the game's effect. That one has not been looked for yet.
+- Gear is a list. The game shows him in the middle with the places around him, and a list of what he owns. That waits for an inventory. The names of the pieces are descriptions of ours, as their item numbers are not known.
+- Names, HP and MP of the party stand on the right below, away while a menu is open.
 
 ## Buttons
 
@@ -72,11 +80,13 @@ After the fight in Fred's recording (5:40 to 6:30), with letters a little larger
 
 The interactive viewer tries Limsa first. Start opens the menu. Teleport highlights the current map, so Lower La Noscea is one row down from Limsa in the five-map list. Go up one to come back.
 
-If the log says ui.ui is not for this viewer, rebuild that pack with this checkout's tools/ui.py and the local install. The XUI1 header alone is insufficient. This viewer expects 62 sprites, the effect samples, three font sizes and 224 character slots starting at 32. An incompatible pack also prevents the chart buffer from being allocated.
+If the log says ui.ui is not for this viewer, rebuild that pack with this checkout's tools/ui.py and the local install. The XUI1 header alone is insufficient. This viewer expects 77 sprites, the effect samples, three font sizes and 224 character slots starting at 32. An incompatible pack also prevents the chart buffer from being allocated.
 
 ## Battle feedback and interface audio
 
 The ten-place layout still follows Fred's recording. The gold cursor moves with the selection. The bar slides in over 0.22 seconds and eases away on sheathing. A gold rim fills clockwise around a cooling skill. Gold flashes when its timer expires, even if another condition still prevents use. An attempted skill flashes pale for acceptance or red for refusal. Lost HP stays gold for 0.12 seconds before draining. These timings and colours are local choices.
+
+Start → Configuration → Max frame rate is 60 or 30 (`half` in `settings.txt`). At 30 the chip waits before every flip until the screen has turned twice (`ps3/rsxutil.cpp`, `eachFor`), so pictures come evenly. The game's clock is the real time and runs the same. A picture that takes longer than two turns still comes late. A settings file from before this row has the blur in the distance switched off once.
 
 Start → Configuration → Sound effects switches the effects on or off, not the music. Skill readiness and refusal have no sound, because none has been found in the game's files. See [sound](sound.md).
 

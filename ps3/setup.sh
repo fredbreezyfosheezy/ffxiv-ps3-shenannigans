@@ -11,20 +11,23 @@ if [ -z "${CONSOLE:-}" ]; then # The commands for the real PS3 do not need it.
   [ -d "$APP" ] || stop "RPCS3 is not at $APP"
   if pgrep -ix rpcs3 >/dev/null; then stop "RPCS3 is open. Close it, then open this again."; fi
 else
-  # Its address: a file of our own if there is one, or else the one the Vana port uses.
+  # Its address: a file of our own if there is one, or else the one the Vana port uses. One to a line: the PS3 changes between two.
   ADDRESS="$WORK/ps3-address.txt"; [ -s "$ADDRESS" ] || ADDRESS="$VANA/../../i-m-in-the-process-of/work/ps3/address.txt"
-  IP="$(tr -d '[:space:]' < "$ADDRESS" 2>/dev/null)"
+  IPS="$(tr -d ' \t\r' < "$ADDRESS" 2>/dev/null | grep .)"; IP="${IPS%%$'\n'*}"
   case "$IP" in 192.168.*|10.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) ;; *) stop "write the PS3's address on your network into work/ps3-address.txt";; esac
   ID=XIVV00001; THERE="/dev_hdd0/game/$ID/USRDIR"; CONSOLE="$WORK/console"; mkdir -p "$CONSOLE"
   there(){ curl -sI --connect-timeout 8 "ftp://$IP$1" 2>/dev/null | tr -d '\r' | awk '/^Content-Length/{print $2}'; }
   answers(){ curl -sS --connect-timeout 6 --max-time 20 "ftp://$1/dev_hdd0/game/" 2>"$CONSOLE/error.txt"; }
   mine(){ case "$1" in 192.168.*|10.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) return 0;; esac; return 1; }
+  keep(){ IPS="$(echo "$IP"; echo "$IPS" | grep -vxF "$IP")"; echo "$IPS" > "$WORK/ps3-address.txt"; } # The one that answered goes first.
   # Makes sure that $IP is the PS3, or stops and says why not. With your yes it looks through the home network for it:
   # who takes files at all, and among those, who has the viewer or a Vana title. The new address goes to
   # work/ps3-address.txt.
   reach(){ # who gets the lines
     local say="$1" try="" dev="" own="" reply="" n="" found="" one=""
-    for try in 1 2 3; do answers "$IP" >"$CONSOLE/games.txt" && { $say "The PS3 answers at $IP."; return 0; }; sleep 1; done
+    for try in 1 2 3; do
+      for one in $IPS; do mine "$one" && answers "$one" >"$CONSOLE/games.txt" && { IP="$one"; keep; $say "The PS3 answers at $IP."; return 0; }; done; sleep 1
+    done
     dev="$(route -n get "$IP" 2>/dev/null | awk '/interface:/{print $2}')"; own="$(ipconfig getifaddr "$dev" 2>/dev/null)"
     $say "Nothing takes a call at $IP: $(nc -z -v -G 3 "$IP" 21 2>&1 | tail -1)"
     $say "This Mac is ${own:-not on a home network} (${dev:-no way there})."
@@ -37,7 +40,7 @@ else
     for ((n=1;n<255;n++)); do one="${own%.*}.$n"; [ "$one" = "$own" ] || { nc -z -G 2 "$one" 21 >/dev/null 2>&1 && echo "$one" >> "$CONSOLE/open.txt"; } & done; wait
     while read -r one; do if answers "$one" >"$CONSOLE/games.txt" && grep -q "$ID\|VANA0000" "$CONSOLE/games.txt"; then found="$one"; break; fi; done < "$CONSOLE/open.txt"
     if [ -z "$found" ]; then $say "No PS3 there. $(wc -l < "$CONSOLE/open.txt" | tr -d ' ') others take files, none has the viewer or a Vana title. So the PS3 is off, or webMAN does not run on it."; return 1; fi
-    IP="$found"; echo "$IP" > "$WORK/ps3-address.txt"
+    IP="$found"; keep
     $say "Found the PS3 at $IP, and kept that in work/ps3-address.txt."
     return 0
   }

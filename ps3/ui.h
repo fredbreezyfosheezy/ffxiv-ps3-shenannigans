@@ -10,6 +10,7 @@
 #include <vector>
 #include <ppu-types.h>
 #include <rsx/rsx.h>
+#include "hits.h"
 #include "local.h"
 
 typedef u32 Colour; // Red, green, blue and how solid, two digits each
@@ -18,16 +19,16 @@ static inline Colour faded(Colour c, f32 much) { return (c & ~255u) | u32((c & 2
 struct Ui {
     // In the order of tools/ui.py.
     enum Sprite { Blue, Ornate, Weave, Row, Button, Pressed, Star, Line, Strip, Soft, Edge, Swoosh, Gauge, Point0, Point1, Point2, Point3, Hp, Mp, Tp, HpFlow, MpFlow, TpFlow, More, Checked, Unchecked,
-                  Horn, Dart, Select, Weapon, Hostile, Ready, Distant, White, Dot, Me, Cross, Circle, Triangle, Square, Sun, Moon, Close, Flare, Lance, True, Vorpal, Feint, Blood, Heavy, Pierce, Spiral, VorpalHit, Fire, FeintHit, HeavyHit, BloodAura, TrueGlow, VorpalGlow, FeintGlow, FeintCore, HeavyGlow, Sprites };
+                  Horn, Dart, Select, Weapon, Hostile, Ready, Distant, White, Dot, Me, Cross, Circle, Triangle, Square, Sun, Moon, Close, Flare, Lance, True, Vorpal, Feint, Blood, Heavy, Pierce, Spiral, VorpalHit, Fire, FeintHit, HeavyHit, BloodAura, TrueGlow, VorpalGlow, FeintGlow, FeintCore, HeavyGlow, HitGlow, HitCore, HitRing, CriticalRing,
+                  Plate, Plaque, Area, Clock, Gil, Leve, Hat, Coat, Belt, Legs, Limbs, Sprites };
     enum Size { Large, Middle, Small, Sizes };
     enum { Room = 4096, Turns = 4, First = 32, Letters = 224 }; // Room: squares in one picture
     struct Head { char magic[4]; u32 width, height, sprites, sizes, first, letters, spriteAt, sizeAt, pointsAt; } head;
     // tools/particles.py writes this after the sheet. Only the sheet goes to local memory.
-    struct Schedule { char magic[4]; u32 layers, samples; f32 hit[5]; } schedule;
-    struct Layer { u32 skill, sprite, first, count; f32 start, target; };
-    struct Sample { f32 rgba[4], width, height; };
-    std::vector<Layer> layers;
-    std::vector<Sample> samples;
+    struct Schedule { char magic[4]; u32 layers, samples, sprays; f32 hit[5]; } schedule;
+    std::vector<Hits::Layer> layers;
+    std::vector<Hits::Sample> samples;
+    std::vector<Hits::Spray> sprays;
     struct Place { char name[12]; u16 x, y, w, h; };
     struct Letter { u16 x, y, w, h; f32 left, top, step; };
     struct Font { f32 line, base; Letter letters[Letters]; };
@@ -62,14 +63,17 @@ struct Ui {
         const u32 bytes = head.width * head.height * 4, own = (Room * 4 * sizeof(Corner) + 127) & ~127u;
         std::vector<u8> part(bytes);
         if (fseek(f, head.pointsAt, SEEK_SET) || fread(part.data(), bytes, 1, f) != 1) return "ends too early";
-        static_assert(sizeof(Schedule) == 32 && sizeof(Layer) == 24 && sizeof(Sample) == 24, "particles.py says otherwise");
-        if (fread(&schedule, sizeof schedule, 1, f) != 1 || memcmp(schedule.magic, "VFX1", 4) ||
-            schedule.layers > 128 || schedule.samples > 16384) return "has no valid effect schedule";
-        layers.resize(schedule.layers), samples.resize(schedule.samples);
-        if (fread(layers.data(), sizeof(Layer), layers.size(), f) != layers.size() ||
-            fread(samples.data(), sizeof(Sample), samples.size(), f) != samples.size()) return "has incomplete effects";
-        for (const Layer &l : layers)
-            if (l.skill >= 5 || l.sprite < Pierce || l.sprite >= Sprites || l.count < 2 || l.count > samples.size() ||
+        static_assert(sizeof(Schedule) == 36, "particles.py says otherwise");
+        if (fread(&schedule, sizeof schedule, 1, f) != 1 || memcmp(schedule.magic, "VFX2", 4) ||
+            schedule.layers > 128 || schedule.samples > 16384 || schedule.sprays > 16) return "has no valid effect schedule";
+        layers.resize(schedule.layers), samples.resize(schedule.samples), sprays.resize(schedule.sprays);
+        if (fread(layers.data(), sizeof(Hits::Layer), layers.size(), f) != layers.size() ||
+            fread(samples.data(), sizeof(Hits::Sample), samples.size(), f) != samples.size() ||
+            fread(sprays.data(), sizeof(Hits::Spray), sprays.size(), f) != sprays.size()) return "has incomplete effects";
+        for (const Hits::Spray &s : sprays)
+            if (s.set < Hits::Large || s.set >= Hits::Sets || s.count > 64 || !(s.life > 0 && s.drag > 0 && s.drag < 1)) return "has a damaged spray";
+        for (const Hits::Layer &l : layers)
+            if (l.set >= Hits::Sets || l.sprite < Pierce || l.sprite >= Plate || l.count < 2 || l.count > samples.size() ||
                 l.first > samples.size() - l.count || !(l.start >= 0 && l.start <= 300)) return "has a damaged effect";
         for (int i = 0; i < 4; i++) if (!(schedule.hit[i] > 0 && schedule.hit[i] < 65)) return "has a damaged hit time";
         u8 *all = (u8 *)rsxMemalign(128, bytes + own * Turns + Room * 12);
@@ -116,12 +120,19 @@ struct Ui {
             corners.push_back({{x / 640 - 1, 1 - y / 360, deepness}, way.much < 1 ? faded(c[i], way.much) : c[i], {uv[i][0], uv[i][1]}});
         }
     }
-    void hung(const f32 (&p)[4][3], const Colour (&c)[4]) { // In the world: a place on the screen and how deep it is, for each corner
-        run(false, true);
+    void hung(const f32 (&p)[4][3], const Colour (&c)[4], bool add = false) { // In the world: a place on the screen and how deep it is, for each corner
+        run(false, true, add);
         if (squares() >= Room) return;
         const f32 u = (places[White].x + 2.f) / head.width, v = (places[White].y + 2.f) / head.height;
         for (int i = 0; i < 4; i++) corners.push_back({{p[i][0] / 640 - 1, 1 - p[i][1] / 360, p[i][2]}, c[i], {u, v}});
     }
+    void hung(const f32 (&p)[4][3], Colour c, Sprite sprite) { // A picture in the world, of light alone. Upper left, upper right, lower left, lower right
+        run(false, true, true);
+        if (squares() >= Room) return;
+        const Place &s = places[sprite];
+        for (int i = 0; i < 4; i++) corners.push_back({{p[i][0] / 640 - 1, 1 - p[i][1] / 360, p[i][2]}, c, {(s.x + (i & 1 ? s.w : 0.f)) / head.width, (s.y + (i & 2 ? s.h : 0.f)) / head.height}});
+    }
+    void lit(const f32 (&p)[4][3], const Colour (&c)[4]) { hung(p, c, true); } // The same without a picture
     void glowing(f32 x, f32 y, f32 z, f32 half, Colour c, Sprite sprite = Flare, f32 high = -1) { // A soft light in the world. z: how deep it is
         run(false, true, sprite != Flare);
         if (squares() >= Room) return;

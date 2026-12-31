@@ -24,7 +24,7 @@ import interface as assets
 
 SHEET = 'client/sqwt/common/default.win32.gtex'
 FONT = 'data/27/95/00/01.DAT'
-WIDTH, HEIGHT = 1024, 512
+WIDTH, HEIGHT = 1024, 640
 # Name, and where it lies on the sheet: left, top, right, bottom. The order is the one of enum Sprite in ps3/ui.h.
 SPRITES = (
     ('blue', 348, 249, 509, 331), ('ornate', 522, 516, 595, 590), ('weave', 114, 670, 162, 718), ('row', 674, 722, 720, 752), ('button', 806, 567, 880, 596), ('pressed', 391, 553, 465, 583),
@@ -38,6 +38,30 @@ OWN = 'white', 'dot', 'me', 'cross', 'circle', 'triangle', 'square', 'sun', 'moo
 STRIPS = {'hp', 'mp', 'tp', 'hpflow', 'mpflow', 'tpflow', 'weave', 'edge'}  # They go on at their edges
 SIZES = 1., .5, .42  # Of the game's 36: names of places, speech and numbers, everything else. The game's own are some 15 % smaller, for a desk.
 FIRST, COUNT = 32, 224
+# Small signs of the game's, and how large they are here. The order is the one at the end of enum Sprite in ps3/ui.h, after the plate of a leve in two sizes
+# and the light that marks its area on a map. The numbers are those of the files.
+SIGNS = ('clock', 0x1c59006f, 22), ('gil', 0x1c5900e8, 22), ('leve', 0x1c590254, 20), ('hat', 0x1c590400, 20), ('coat', 0x1c590402, 20), ('belt', 0x1c590403, 20), ('legs', 0x1c590404, 20), ('limbs', 0x1c590405, 20)
+
+
+def sign(game, number):
+    t = xiv1.texture(assets.resource(game, number))
+    if t.format == 'argb':
+        return Image.frombytes('RGBA', (t.width, t.height), t.mips[0], 'raw', 'BGRA')
+    return Image.frombytes('RGBA', (t.width, t.height), t.mips[0], 'bcn', dict(dxt1=1, dxt3=2, dxt5=3)[t.format])
+
+
+def signs(game):
+    """The plate of the battlecraft leve in the recording lies in its bronze frame. Then the light on the map, and the small ones."""
+    plate = sign(game, 0x1c5b0015)
+    plate.alpha_composite(sign(game, 0x1c5b0005))
+    plate = plate.crop((47, 0, 211, 256))
+    for name, wide, high in (('plate', 109, 170), ('plaque', 45, 70)):
+        yield name, np.asarray(plate.resize((wide, high), Image.LANCZOS))
+    with open(os.path.join(game, 'client/sqwt/common/mapMarker.win32.gtex'), 'rb') as f:
+        t = xiv1.texture(f.read())
+    yield 'area', np.asarray(Image.frombytes('RGBA', (t.width, t.height), t.mips[0], 'raw', 'BGRA').crop((0, 0, 200, 200)).resize((64, 64), Image.LANCZOS))
+    for name, number, size in SIGNS:
+        yield name, np.asarray(sign(game, number).resize((size, size), Image.LANCZOS))
 
 
 class Font:
@@ -179,6 +203,9 @@ def interface(game, out):
     extra = []
     for name, pixels in effects.pictures(game):
         items.append((len(pixels), len(pixels), ('s', len(SPRITES) + len(OWN) + 1 + len(assets.ICONS) + len(extra)), pixels, False))
+        extra.append(name)
+    for name, pixels in signs(game):
+        items.append((pixels.shape[1], pixels.shape[0], ('s', len(SPRITES) + len(OWN) + 1 + len(assets.ICONS) + len(extra)), pixels, False))
         extra.append(name)
     letters = {}
     for s, size in enumerate(SIZES):

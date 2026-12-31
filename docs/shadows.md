@@ -39,15 +39,26 @@ A switch of its own. Where things meet, under plants and at the foot of walls, l
 
 ## Out of focus
 
-Distance blur now tops out at 0.18 on all maps.
+Distance blur follows the client's own shader and tops out at 0.45 on all maps, measured on the recording. Before December 31 it was 0.18, which left the ridges nearly sharp.
 
-- Every point writes next to its colour how far out of focus it is: 0 up to 26 m, 1 from 220 m on. So the depth need not be read back, which nobody has tried on this console.
+**It is off unless chosen** (Start → Configuration), since December 31: Fred likes the picture better without. He also saw that the inside of things goes soft and their edges do not. That is so: at 0.45 the lens gives a point about 79 % of a blur 1.5 points wide and 21 % of the wide one, and the sky counts half and takes no wide blur. So an outline against the sky keeps its step. In a picture from the console a ridge goes from 223 to 167 within one point. To mend it the sky has to count in full and the wide blur has to reach over the edge.
+
+- Every point writes next to its colour how far out of focus it is: 0 up to 25 m, 1 from 195 m on. So the depth need not be read back, which nobody has tried on this console.
 - `small.fcg` makes a picture of a quarter of the size, in which only what is out of focus counts, or people would have a rim of their own colour around them. `soft.fcg` blurs it across and down. `lens.fcg` mixes: sharp, a little soft, and blurred.
-- All five maps cap the mix at 0.18 instead of 0.72. This keeps the distant ridges in the first, softer step of `lens.fcg`. The distances and the simpler models stay the same. In RPCS3 compare each numbered view with `-sharp-1` or `-sharp-2`. The latter also keep more small shapes.
-- The sky counts as 0.15, or the stars would go out.
+- The mix, read in the client's last blur shader (0x10f3b60): from 0 to 0.3 it goes from sharp to a little soft (the point and four looks around it, a fifth each), and from 0.3 to 1 on to the blurred picture. In RPCS3 compare each numbered view with `-sharp-1` or `-sharp-2`. The latter also keep more small shapes.
+- The sky counts as 0.5 of that. A ridge can only be soft against a sky that is soft too. In the game it seems to count in full. Half is our choice, for the stars.
 - **When the view turns**, `move.fcg` takes the place of `lens.fcg`. It draws the picture out along the way things go, with six looks. How far they go is worked out for the corners of 32 x 18 squares, from where the eye is now and where it was one picture ago (`Focus::watch`), as if everything stood on the ground he stands on, or 40 m away where there is none. So nobody has to look at the depth here either. The shutter is open for 1/110 of a second, but for no less than a third and no more than 60 % of the time between two pictures, and nothing is drawn out by more than 4.5 % of the screen. Around him it fades, so he stays sharp. Standing still it is `lens.fcg` again and costs nothing.
-- What is out of focus may be simpler, too: from 26 to 156 m on, models may be wrong by up to 1.7 points instead of 1, and what is smaller than some 5 points is left out. In the heaviest view of Central Thanalan that makes 276,000 triangles of 479,000 and 2,880 pieces of 3,950.
-- PC names in the game's program for its own version: `FocusDistance`, `FocusRangeNear`, `FocusRangeFar`, `NearRange`, `FarRange`, `NearLimit`, `FarLimit`. Its maps have a place for these numbers, which is empty in the four looked at (Ul'dah, Central Thanalan, the mine, the sky of Thanalan).
+- What is out of focus may be simpler, too: from 25 to 155 m on, models may be wrong by up to 1.7 points instead of 1, and what is smaller than some 5 points is left out. In the heaviest view of Central Thanalan that makes 276,000 triangles of 479,000 and 2,880 pieces of 3,950.
+- The client's numbers, set where its blur begins its life (0xc4e0ee): `FocusDistance` 20, `FocusRangeNear` and `FocusRangeFar` 5, `NearRange` 8, `FarRange` 170, `NearLimit` and `FarLimit` 1. So the distance begins to blur at 25 m and is at its worst at 195. A map can bring its own numbers (blended at 0x7e2f00), and the place for them is empty in the four looked at (Ul'dah, Central Thanalan, the mine, the sky of Thanalan). But something does change them: with these limits he would be blurred at 5 m, and the far ridges three times as wide as they are. What does it was not found. So 25 and 195 m are the client's, and unconfirmed in play.
+- **How the 0.45 was measured.** How wide the edge between ridge and sky is, from 20 to 80 % of the step in brightness, in points of 720 lines. Six ridges at 355, 360 and 365 s: 2.1 to 3.4, 2.8 in the middle. Three near rocks: 1.7 to 2.1. The client's mix worked out on a made-up ridge, with the video's own softness, gives that for 0.4 to 0.5. The same sum gives ours 1.0 to 1.5 before and 2.2 now. We stay a little sharper because of the sky. Only one place, one time of day and one video were looked at. The desk's copy of the soft step looked twice as far as the shader. That is put right.
+
+## Motion of bodies
+
+Until December 31 the blur followed only the camera, and bodies stayed sharp. Now `ps3/smear.h` remembers 48 corners of each of the six nearest bodies from one picture to the next, spears too. Where they went on the screen is laid in squares of a net of 12 x 16 over each body, and `move.fcg` draws the picture out along that. The movement of the camera itself is in it, so whoever walks along with the camera stays sharp in the trunk while arms and legs do not.
+
+- The squares are tested for depth, so a wall before a body stays sharp.
+- Worked out on the Mac for 1280 x 720: nothing while standing, up to 17 points while running, up to 57 in a thrust, of which a body's own share is held at 23. More than that and the six looks show as six spears. Drawn at the desk. What it costs on the console is not known.
+- The row in Configuration is now called Motion blur. Its key is still `motion`.
 
 ## What is hidden
 

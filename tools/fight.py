@@ -13,8 +13,8 @@ import numpy as np
 import chara, xiv1, xivchar
 
 MONSTER, WEAPON = 'client/chara/mon/%s/', 'client/chara/wep/%s/'
-# The folder, its clothes, and which one of their pictures. All three dodos are one model.
-THINGS = (('mon', 'm032', 'e001', 0), ('mon', 'm032', 'e001', 1), ('mon', 'm032', 'e001', 2), ('wep', 'w161', 'e003', 0))
+# The folder, its clothes, and which one of their pictures. All three dodos are one model. The last one is Johnny's Bone Harpoon.
+THINGS = (('mon', 'm032', 'e001', 0), ('mon', 'm032', 'e001', 1), ('mon', 'm032', 'e001', 2), ('wep', 'w161', 'e001', 0))
 # With the weapon in the hand he stands, starts, runs, stops and turns in another way. The names on the left are those of MOTIONS in chara.py,
 # in whose place these come. On the right the file of motions and the name in it.
 # Target-relative loops. Only the forward start and stop have standalone clips in this set.
@@ -30,6 +30,10 @@ ACTS = dict(draw=(('bid/base/0000', 'cbbm_activ'),), sheathe=(('bid/base/0000', 
 BEAST = dict(cbnm_id0=('bid/base/0000', 'cbbm_id0'), cbnm_01f_lp0=('bid/base/0000', 'cbbm_01f_lp0'), cbnm_02f_lp0=('bid/base/0000', 'cbbm_02f_lp0'))
 BITES = dict(draw=(('bid/base/0000', 'cbbm_activ'),), sheathe=(('bid/base/0000', 'cbbm_deact'),), hit1=(('btl/base/0001', 'cbbm_atk_a_1'), ('btl/base/0001', 'cbbm_atk_a_2')), hit2=(('btl/base/0001', 'cbbm_atk_b_1'), ('btl/base/0001', 'cbbm_atk_b_2')),
              slash=(('wss/base/0002', 'cbbm_sp_a01'),), thrust=(('wss/base/0005', 'cbbm_sp_a02'),), able=(('wss/base/0008', 'cbbm_sp_b01'),), hurt=(('bid/base/0000', 'cbbm_dmgm_f'),), back=(('bid/base/0000', 'cbbm_dmgm_b'),), left=(('bid/base/0000', 'cbbm_dmgm_l'),), right=(('bid/base/0000', 'cbbm_dmgm_r'),), fall=(('bid/base/0000', 'cbbm_ded'),))
+# Feathers his harpoon has not got in the recording.
+WITHOUT = dict(w161=('atr_tv_a', 'atr_tv_b', 'atr_tv_c'))
+# A spear is as long as it is made for c001. For the others it goes by how far apart the hands are on it. On a Lalafell that is 0.55, and the recording says 0.51 to 0.59.
+SPAN = .652
 PEOPLES = ['c00%d' % i for i in range(1, 10)]
 
 
@@ -56,7 +60,7 @@ class Thing(chara.Character):
     """A beast or a weapon: one model, and pictures that need no mixing of colours."""
 
     def __init__(self, game, kind, folder, clothes, look):
-        self.kind, self.wears = kind, dict(body=folder)
+        self.kind, self.wears = kind, dict(body=folder, without=dict(top=WITHOUT.get(folder, ())))
         self.meshes, self.pictures, self.bumps, self.shines = [], {}, {}, {}
         base = os.path.join(game, (MONSTER if kind == 'mon' else WEAPON) % folder)
         load = lambda p: open(os.path.join(base, p), 'rb').read()
@@ -118,8 +122,8 @@ def carried(folder, files):
 def write(game, path, slim):
     """Every number is big-endian. First everything as chara.py has it, with THINGS as the characters. Then
 
-      people   128 bytes  for each of PEOPLES: where its motions begin and how many bytes they are, how many, the joint of the hand,
-                          that of the back, from which one on the body belongs to the arms, how long a spear is for them (f32), left grip joint (zero if absent),
+      people   128 bytes  for each of PEOPLES: where its motions begin and how many bytes they are, how many, the joint of the hand behind,
+                          that of the back, from which one on the body belongs to the arms, how long a spear is for them (f32), the joint that carries the spear, n_buki_l (zero if absent),
                           3 rows of 4: how it hangs on the back, seen from that joint; spare
       cast       1 byte   for each one in CAST of chara.py: which one of PEOPLES
       motion    32 bytes  name (24), offset from where its people's begin, size, and then the motions themselves
@@ -149,7 +153,9 @@ def write(game, path, slim):
         head = 32 * len(table)
         arms.append(b''.join(struct.pack('>24sII', n.encode(), head + o, z) for n, o, z in table) + bytes(all_))
         tall = pose[s.names.index('j_kao')][3, 1] * 1.13
-        people.append((len(arms[-1]), len(table), hand, back, arm, s.names.index("n_buki_l"), tall * 1.17 / 2.81, hung[:, :3].T))
+        ready = s.pose(files['bid/base/0000']['cbbm_id0'], 0)
+        apart = np.linalg.norm(ready[s.names.index('n_buki_l')][3, :3] - ready[hand][3, :3])
+        people.append((len(arms[-1]), len(table), hand, back, arm, s.names.index("n_buki_l"), apart / SPAN, hung[:, :3].T))
         print('%s: %d motions, %d KB, %.2f m tall' % (c, len(table), len(arms[-1]) // 1024, tall), flush=True)
     at, table = 128 + 16 * len(things), []
     for data, (tall, wide) in zip(bodies, entries):

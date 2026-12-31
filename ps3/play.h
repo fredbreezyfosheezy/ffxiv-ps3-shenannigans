@@ -9,13 +9,22 @@
 struct Settings {
     u32 scenery = 0;
     u32 shade = 2; // Shadows: none, light or deep
-    bool creases = false, blur = true, motion = true, swing = true, names = true, log = true, chart = true, people = true, rate = false, sound = true;
+    bool creases = false, blur = false, motion = true, swing = true, names = true, log = true, chart = true, people = true, rate = false, half = false, sound = true;
     u32 voice = 1, closeSound = 1;
     u32 me = 3; // Which one of the cast he is
     u32 level = 11, exp = 4859; // What he has reached by fighting
+    u32 worn = 127;             // What he has on: one bit for each Slot in hero.h, and one more for the spear
+    u32 gil = 19010, leve = 0, leves = 0, party = 1; // His gil as in the recording. Whether he carries a guildleve, how many he has done, and whether his companion walks with him
+    // What belongs to him and not to the program. "As it was at first" leaves it alone.
+    struct His { const char *name; u32 Settings::*what; };
+    static const His *his(u32 &count) {
+        static const His all[] = {{"me", &Settings::me}, {"level", &Settings::level}, {"exp", &Settings::exp}, {"worn", &Settings::worn}, {"gil", &Settings::gil}, {"leve", &Settings::leve}, {"leves", &Settings::leves}, {"party", &Settings::party}};
+        count = sizeof all / sizeof *all;
+        return all;
+    }
     struct Entry { const char *name; bool Settings::*what; };
     static const Entry *entries(u32 &count) {
-        static const Entry all[] = {{"creases", &Settings::creases}, {"blur", &Settings::blur}, {"motion", &Settings::motion}, {"swing", &Settings::swing}, {"names", &Settings::names}, {"log", &Settings::log}, {"map", &Settings::chart}, {"people", &Settings::people}, {"rate", &Settings::rate}, {"sound", &Settings::sound}};
+        static const Entry all[] = {{"creases", &Settings::creases}, {"blur", &Settings::blur}, {"motion", &Settings::motion}, {"swing", &Settings::swing}, {"names", &Settings::names}, {"log", &Settings::log}, {"map", &Settings::chart}, {"people", &Settings::people}, {"rate", &Settings::rate}, {"half", &Settings::half}, {"sound", &Settings::sound}};
         count = sizeof all / sizeof *all;
         return all;
     }
@@ -23,20 +32,22 @@ struct Settings {
         FILE *f = fopen(path, "r");
         if (!f) return;
         char line[64], name[32];
-        u32 n, value;
+        u32 n, own, value;
         const Entry *all = entries(n);
+        const His *mine = his(own);
+        bool older = true; // Kept before the blur in the distance was off at first. Then its line only says what nobody chose.
         while (fgets(line, sizeof line, f)) {
             if (sscanf(line, "%31s %u", name, &value) != 2) continue;
+            if (!strcmp(name, "half")) older = false;
             for (u32 i = 0; i < n; i++) if (!strcmp(name, all[i].name)) this->*all[i].what = value;
+            for (u32 i = 0; i < own; i++) if (!strcmp(name, mine[i].name)) this->*mine[i].what = value;
             if (!strcmp(name, "voice")) voice = value % 2;
             if (!strcmp(name, "closeSound")) closeSound = std::max(1u, value % 4); // 0 was a tone of our own.
-            if (!strcmp(name, "me")) me = value;
             if (!strcmp(name, "scenery")) scenery = std::min(2u, value);
             if (!strcmp(name, "shade")) shade = std::min(2u, value);
-            if (!strcmp(name, "level")) level = value;
-            if (!strcmp(name, "exp")) exp = value;
         }
         fclose(f);
+        if (older) blur = false;
     }
     bool save(const char *path) const {
         FILE *f = fopen(path, "w");
@@ -46,7 +57,9 @@ struct Settings {
         for (u32 i = 0; i < n; i++) fprintf(f, "%s %u\n", all[i].name, u32(this->*all[i].what));
         fprintf(f, "voice %u\ncloseSound %u\n", voice, closeSound);
         fprintf(f, "scenery %u\n", scenery);
-        fprintf(f, "shade %u\nme %u\nlevel %u\nexp %u\n", shade, me, level, exp);
+        fprintf(f, "shade %u\n", shade);
+        const His *mine = his(n);
+        for (u32 i = 0; i < n; i++) fprintf(f, "%s %u\n", mine[i].name, this->*mine[i].what);
         return !fclose(f);
     }
 };
@@ -55,7 +68,7 @@ struct Play {
     typedef Ui U;
     // Buttons, one bit each
     enum Key { Up = 1, Down = 2, Left = 4, Right = 8, Yes = 16, No = 32, Menu = 64, Hide = 128, Chart = 256, Fly = 512, Arm = 1024, Arrows = 4 };
-    enum Page { Main, Attributes, Actions, Teleport, Places, Return, Config, Support, Quit, Map, Asking, Pages };
+    enum Page { Main, Attributes, Actions, Teleport, Places, Return, Config, Support, Quit, Map, Asking, Gear, Journal, Party, Offer, Hard, Reward, Pages };
     enum : Colour { White = 0xf6f5f0ffu, Gold = 0xf0e8b8ffu, Pale = 0xc9c6b6ffu, Grey = 0x85858cffu, Told = 0x8f8cffffu, Hello = 0xa06ee6ffu, Said = 0xe6e4dcffu, Green = 0x74f084ffu, Red = 0xf08c84ffu, Beast = 0xf2d878ffu, Foul = 0xf8a070ffu, Did = 0xeee6a0ffu, Suffered = 0xf07c88ffu };
     static constexpr f32 Slant = .2f, Reach = 5, Sight = 24, Near = 4, Leave = 7, Far = 16, Lost = 34; // Far and Lost are the same as Near and Leave, for beasts.
     // Metres: how near one has to be to talk, how far names are seen, how near somebody has to be to be aimed at, and from where on he is let go of
@@ -83,7 +96,8 @@ struct Play {
     std::vector<Line> log;
     std::vector<Opened> opened, closed; // closed: those that are still fading
     std::vector<u32> spots; // Of this map, those that can be walked to
-    bool hidden = false, changed = false;
+    bool hidden = false, changed = false, keeps = false; // keeps: whether settings.txt has been read. Before that nothing may be written, or the test would wipe out what he has reached.
+    void keep() { if (keeps && !settings.save(settingsPath.c_str())) printf("VIEW settings cannot be written\n"); }
     f32 clock = 0, arrived = 1e9f, held[Arrows] = {}, rate = 0;
     u32 last = 0, spot = 0;
     s32 target = -1;              // Only ever chosen with a button, and only somebody he stands next to: as Fred wants it
@@ -91,7 +105,7 @@ struct Play {
     f32 step = 0, full = 0, rolled = 0, flash = 1, asking = 0; // Seconds of this picture; how full the gauges are, how far the log has rolled; since a row was chosen, and since a question was asked
     f32 glide[Pages] = {};        // Where the highlight is on its way from one row to the next
     std::vector<f32> plate;       // How much is seen of a name
-    struct { s32 who = -1; std::vector<std::vector<std::string>> pages; std::vector<std::string> words; u32 page = 0; f32 shown = 0, face = 0; bool asks = false, group = false; s32 at = 0; f32 age = 0; } talk;
+    struct { s32 who = -1; std::vector<std::vector<std::string>> pages; std::vector<std::string> words; u32 page = 0; f32 shown = 0, face = 0; bool asks = false, group = false, clerk = false; s32 at = 0; f32 age = 0; } talk;
     struct { f32 x = 0, z = 0, scale = .8f; } view; // Of the large map: what is in the middle, and metres of a point
 
     bool talking() const { return talk.who >= 0; }
@@ -114,7 +128,8 @@ struct Play {
     // Beasts stand among the people. Whether this is one, and what somebody is called
     static bool beast(s32 i) { return Battle::of(i) >= 0; }
     static bool dead(s32 i) { return beast(i) && battle.foes[Battle::of(i)].state == Battle::Dead; }
-    static const char *called(s32 i) { return beast(i) ? Battle::kind(battle.foes[Battle::of(i)].kind).name : Folk::name(i); }
+    static int part(s32 i) { return i >= 0 && i < s32(crowd.minds.size()) ? crowd.minds[i].part : int(Crowd::Folk); }
+    static const char *called(s32 i) { return part(i) == Crowd::Friend ? Battle::Ally::name() : part(i) == Crowd::Clerk ? Folk::clerk() : beast(i) ? Battle::kind(battle.foes[Battle::of(i)].kind).name : Folk::name(i); }
     f32 away(s32 i) const { const Person &p = crowd.people[i]; const f32 *me = walking ? hero.at : camera.eye, x = p.at[0] - me[0], z = p.at[2] - me[2]; return sqrtf(x * x + z * z); }
 
     // On another map, or somewhere else on this one.
@@ -140,17 +155,42 @@ struct Play {
 
     // ---- What the buttons do ----
 
+    // The page Gear: where something is worn, which bit of Settings::worn that is, its sign, and what he has there. The names are ours.
+    enum { Pieces = Slots + 1 };
+    struct Piece { const char *place; u32 bit; U::Sprite sign; const char *name; };
+    static const Piece &piece(u32 i) {
+        static const Piece all[Pieces] = {{"Main Hand", Slots, U::Lance, "Harpoon"}, {"Head", Cap, U::Hat, "Wayfarer's Cap"}, {"Body", Coat, U::Coat, "Wayfarer's Coat"}, {"Hands", Gloves, U::Limbs, "Leather Gloves"},
+                                          {"Waist", Belt, U::Belt, "Leather Belt"}, {"Legs", Trousers, U::Legs, "Cotton Trousers"}, {"Feet", Boots, U::Limbs, "Wayfarer's Boots"}};
+        return all[i];
+    }
     std::vector<Row> rows(Page page) const {
-        static const char *const soon = "is not available yet.", *const leves = "comes with the guildleves.", *const party = "comes with your companions.";
+        static const char *const soon = "is not available yet.";
         const Settings &s = settings;
         switch (page) {
-        case Main: return {{"Attributes", "", nullptr, -1}, {"Gear", "", soon, -1}, {"Actions & Traits", "", nullptr, -1}, {"Point Allotment", "", soon, -1}, {"Inventory", "", soon, -1}, {"Journal", "", leves, -1}, {"Party", "", party, -1}, {"Map", "", ui.chart.at ? nullptr : "is not here for this place.", -1},
+        case Main: return {{"Attributes", "", nullptr, -1}, {"Gear", "", nullptr, -1}, {"Actions & Traits", "", nullptr, -1}, {"Point Allotment", "", soon, -1}, {"Inventory", "", soon, -1}, {"Journal", "", nullptr, -1}, {"Party", "", nullptr, -1}, {"Map", "", ui.chart.at ? nullptr : "is not here for this place.", -1},
                            {"Teleport", "", nullptr, -1}, {"Return", "", nullptr, -1}, {"Support Desk", "", nullptr, -1}, {"Configuration", "", nullptr, -1}, {"Exit Game", "", nullptr, -1}};
         case Teleport: { std::vector<Row> r; for (const std::string &n : names) r.push_back({placeName(n), n == key ? "You are here" : "", nullptr, -1}); return r; }
         case Actions: { std::vector<Row> r; for (u32 i = 0; i < Battle::Skills; i++) r.push_back({Battle::skill(action(i)).name, print("Level %u", Battle::skill(action(i)).level), nullptr, -1}); return r; }
         case Places: { std::vector<Row> r; for (u32 i : spots) r.push_back({placed(i), square(::map.head.spot[i][0], ::map.head.spot[i][2]), nullptr, -1}); return r; }
+        case Gear: {
+            std::vector<Row> r;
+            for (u32 i = 0; i < Pieces; i++) {
+                const Piece &p = piece(i);
+                const bool on = s.worn >> p.bit & 1, can = p.bit == Slots || (hero.body && hero.body->wardrobe >> p.bit & 1);
+                r.push_back({p.place, !can ? "" : on ? p.name : "Empty", can ? nullptr : "can only be changed by Johnny Carbuncle.", !can || on});
+            }
+            return r;
+        }
+        case Offer: return {{"Accept", "", nullptr, -1}, {"Decline", "", nullptr, -1}};
+        case Journal:
+            if (battle.leve.state == Leve::Taken) return {{"Begin", "", nullptr, -1}, {"Abandon", "", nullptr, -1}, {"Return", "", nullptr, -1}};
+            if (battle.leve.state == Leve::Running) return {{"Abandon", "", nullptr, -1}, {"Return", "", nullptr, -1}};
+            return {{"Return", "", nullptr, -1}};
+        case Hard: { std::vector<Row> r; for (u32 i = 0; i <= Leve::Hardest; i++) { Leve l; l.stars = i; r.push_back({print("Level %u", Leve::level(i)), print("%u gil, %u EXP", l.gil(), l.exp()), nullptr, -1}); } return r; }
+        case Reward: return {{"Stay here", "", nullptr, -1}, {"Return to Cedarwood", "", nullptr, -1}};
+        case Party: return {{Battle::Ally::name(), "", nullptr, s32(s.party)}};
         case Return: case Quit: return {{"Yes.", "", nullptr, -1}, {"No.", "", nullptr, -1}};
-        case Config: return {{"Shadows", s.shade > 1 ? "Deep" : s.shade ? "Light" : "Off", nullptr, -1}, {"Scenery texture quality", s.scenery == 2 ? "Very High" : s.scenery ? "High" : "Normal", nullptr, -1}, {"Dark creases", "", nullptr, s.creases}, {"Blur in the distance", "", nullptr, s.blur}, {"Blur when the view turns", "", nullptr, s.motion}, {"Swinging hair and clothes", "", nullptr, s.swing}, {"Names", "", nullptr, s.names}, {"Log", "", nullptr, s.log}, {"Round map", "", nullptr, s.chart}, {"Other people", "", nullptr, s.people}, {"Pictures a second", "", nullptr, s.rate}, {"Sound effects", "", nullptr, s.sound}, {"As it was at first", "", nullptr, -1}};
+        case Config: return {{"Shadows", s.shade > 1 ? "Deep" : s.shade ? "Light" : "Off", nullptr, -1}, {"Scenery texture quality", s.scenery == 2 ? "Very High" : s.scenery ? "High" : "Normal", nullptr, -1}, {"Dark creases", "", nullptr, s.creases}, {"Blur in the distance", "", nullptr, s.blur}, {"Motion blur", "", nullptr, s.motion}, {"Swinging hair and clothes", "", nullptr, s.swing}, {"Names", "", nullptr, s.names}, {"Log", "", nullptr, s.log}, {"Round map", "", nullptr, s.chart}, {"Other people", "", nullptr, s.people}, {"Pictures a second", "", nullptr, s.rate}, {"Max frame rate", s.half ? "30" : "60", nullptr, -1}, {"Sound effects", "", nullptr, s.sound}, {"As it was at first", "", nullptr, -1}};
         case Support: return {{"Fly", "", hero.body && !ground.cells.empty() ? nullptr : "is all one can do here.", !walking}, {"Time of day", sky ? print("%02d:%02d", int(sky.hour), int(sky.hour * 60) % 60) : std::string("-"), nullptr, -1},
                               {"Weather", sky && ::map.head.open ? weather(sky.weather) : "None", nullptr, -1}, {"You are", hero.body ? Folk::people(s.me) : "-", nullptr, -1},
                               {"Battle voice", s.voice ? "2" : "1", nullptr, -1},
@@ -176,14 +216,17 @@ struct Play {
         const Page p = opened.back().page;
         closed.push_back(opened.back()), closed.back().age = 0;
         opened.pop_back();
-        if ((p == Config || p == Support) && changed) changed = false, printf("VIEW settings %s\n", settings.save(settingsPath.c_str()) ? "kept" : "cannot be written");
+        if (p == Reward) battle.leve.paid();
+        if ((p == Config || p == Support || p == Gear || p == Party) && changed) changed = false, keep();
     }
     void closeAll() { while (!opened.empty()) close(); }
     void apply() {
         cues.enabled = settings.sound, cues.second = settings.voice == 1;
-        sceneryQuality = settings.scenery;
+        sceneryQuality = settings.scenery, eachFor = settings.half ? 2 : 1;
         if (shadows.deep != (settings.shade > 1)) shadows.deep = settings.shade > 1, shadows.forget();
         shadows.on = settings.shade > 0, creases.turn(settings.creases), focus.on = settings.blur, focus.moves = settings.motion, swinging = settings.swing;
+        hero.worn = settings.worn & Dressed, battle.armed = settings.worn >> Slots & 1, battle.ally.with = settings.party;
+        if (!battle.armed && battle.drawn) battle.put(), letGo();
         if (people.away == settings.people) end(), letGo();
         people.away = !settings.people;
     }
@@ -197,6 +240,9 @@ struct Play {
         case Main: {
             const std::string &t = all[at].text;
             if (t == "Attributes") open(Attributes);
+            else if (t == "Gear") open(Gear);
+            else if (t == "Journal") open(Journal);
+            else if (t == "Party") open(Party);
             else if (t == "Actions & Traits") open(Actions, slot);
             else if (t == "Map") { const f32 *p = walking ? hero.at : camera.eye; view.x = p[0], view.z = p[2], view.scale = .5f, open(Map); }
             else if (t == "Teleport") { s32 n = 0; for (u32 i = 0; i < names.size(); i++) if (names[i] == key) n = i; open(Teleport, n); }
@@ -211,12 +257,34 @@ struct Play {
             else say("Teleporting to " + all[at].text + "...", Told), wish = {Wish::Travel, u32(at)};
             break;
         case Actions: slot = at, close(); break;
+        case Gear:
+            if (piece(at).bit == Slots && battle.fighting()) return say("Not in the middle of a fight.", Told);
+            settings.worn ^= 1u << piece(at).bit, changed = true, apply();
+            break;
+        case Party:
+            settings.party ^= 1, changed = true, apply();
+            say(std::string(Battle::Ally::first()) + (settings.party ? " walks with you." : " stays behind."), Told);
+            break;
+        case Offer:
+            close();
+            if (at == 0 && battle.leve.take()) say(print("You accept \"%s\".", Leve::title()), Green), say("Go to Cedarwood in Lower La Noscea and open your journal there.", Told);
+            break;
+        case Journal: {
+            const std::string &t = all[at].text;
+            if (t == "Return") close();
+            else if (t == "Abandon") close(), battle.leve.drop(), say(print("You give up \"%s\".", Leve::title()), Told);
+            else if (!walking || people.away || !battle.nearLeve()) say("You can only begin it near Cedarwood in Lower La Noscea.", Told);
+            else open(Hard);
+            break;
+        }
+        case Hard: if (!battle.begin(at)) say("You cannot begin it now.", Told); closeAll(); break;
+        case Reward: close(); if (at == 1) say("Returning to Cedarwood...", Told), wish = {Wish::Back}; break;
         case Places: say("Teleporting...", Told), closeAll(), wish = {Wish::Go, spots[at]}; break;
         case Return: close(); if (at == 0) closeAll(), say(print("Returning to %s...", title()), Told), wish = {Wish::Back}; break;
         case Quit: close(); if (at == 0) wish = {Wish::End}; break;
         case Config:
             if (at < 2) { change(page, at, 1); break; }
-            if (at == 12) { const Settings old = settings; settings = Settings(), settings.me = old.me, settings.level = old.level, settings.exp = old.exp; }
+            if (at == 13) { const Settings old = settings; settings = Settings(); u32 n; const Settings::His *mine = Settings::his(n); for (u32 i = 0; i < n; i++) settings.*mine[i].what = old.*mine[i].what; }
             else { u32 n; bool &is = settings.*Settings::entries(n)[at - 2].what; is = !is; } // They stand in the same order.
             changed = true, apply();
             break;
@@ -228,7 +296,8 @@ struct Play {
         if (page == Config && at < 2) {
             u32 &value = at == 0 ? settings.shade : settings.scenery;
             value = (value + 3 + by) % 3, changed = true, flash = 0, apply();
-        } else if (page == Config && at < 12) choose(page, at);
+        } else if (page == Config && at < 13) choose(page, at);
+        if (page == Gear || page == Party) return choose(page, at);
         if (page != Support) return;
         if (at == 0) wish = {Wish::Land};
         if (at == 1 && sky) sky.turn(by * .25f);
@@ -255,15 +324,20 @@ struct Play {
         }
         turnTo(0);
     }
-    void turnTo(u32 page) { talk.page = page, talk.shown = 0, say(std::string(Folk::name(talk.who)) + ": " + talk.words[page], Said, true); }
+    void turnTo(u32 page) { talk.page = page, talk.shown = 0, say(std::string(called(talk.who)) + ": " + talk.words[page], Said, true); }
     void begin(s32 i) {
         const Crowd::Mind &m = crowd.minds[i];
-        talk.who = i, talk.at = 0, glide[Asking] = 0, talk.face = crowd.people[i].yaw, talk.group = m.many > 1, talk.asks = Folk::asks(i, m.group, m.many);
+        talk.who = i, talk.at = 0, glide[Asking] = 0, talk.face = crowd.people[i].yaw, talk.group = m.many > 1, talk.clerk = m.part == Crowd::Clerk, talk.asks = talk.clerk || (m.part == Crowd::Folk && Folk::asks(i, m.group, m.many));
         crowd.busy = i, turn(i, atan2f(hero.at[0] - crowd.people[i].at[0], hero.at[2] - crowd.people[i].at[2]));
+        if (m.part == Crowd::Friend) crowd.people[i].turnTo(crowd.minds[i].face);
         hero.turnTo(atan2f(crowd.people[i].at[0] - hero.at[0], crowd.people[i].at[2] - hero.at[2]));
         closeAll(), talk.age = 0, battle.draw(false);
-        speak(talk.asks ? Folk::greeting() : Folk::word(key.c_str(), i));
+        speak(talk.clerk ? Folk::clerkGreeting() : talk.asks ? Folk::greeting() : m.part == Crowd::Friend ? Folk::friendly(chats++) : Folk::word(key.c_str(), i));
     }
+    u32 chats = 0;
+    s32 questions() const { return talk.clerk ? s32(Folk::ClerkQuestions) : s32(Folk::Questions); }
+    const char *question(u32 q) const { return talk.clerk ? Folk::clerkQuestion(q) : Folk::question(q); }
+    const char *answer(u32 q) const { return talk.clerk ? Folk::clerkAnswer(q) : Folk::answer(key.c_str(), q); }
     static void turn(s32 i, f32 face) { crowd.minds[i].face = face, crowd.minds[i].turns = true; }
     void end() {
         if (!talking()) return;
@@ -331,9 +405,10 @@ struct Play {
             const bool all = talk.shown >= letters();
             if (choosing()) {
                 if (fresh & Yes) flash = 0;
-                if (fresh & (Up | Down)) talk.at = (talk.at + (fresh & Down ? 1 : Folk::Questions - 1)) % Folk::Questions;
-                if (fresh & No) talk.asks = false, speak(Folk::answer(key.c_str(), Folk::Questions - 1));
-                else if (fresh & Yes) { if (talk.at == Folk::Questions - 1) talk.asks = false; speak(Folk::answer(key.c_str(), talk.at)); }
+                if (fresh & (Up | Down)) talk.at = (talk.at + (fresh & Down ? 1 : questions() - 1)) % questions();
+                if (fresh & No) talk.asks = false, speak(answer(questions() - 1));
+                else if (fresh & Yes && talk.clerk && talk.at == 0 && battle.leve.state == Leve::None) end(), open(Offer);
+                else if (fresh & Yes) { if (talk.at == questions() - 1) talk.asks = false; speak(answer(talk.at)); }
             } else if (fresh & (Yes | No)) {
                 if (!all) talk.shown = 1e6f;
                 else if (talk.page + 1 < talk.pages.size()) turnTo(talk.page + 1);
@@ -362,7 +437,7 @@ struct Play {
         if (fresh & Fly) wish = {Wish::Land};
         if (fresh & No) { if (battle.engaged >= 0) battle.engaged = -1; else if (target >= 0) letGo(); else if (battle.drawn && !battle.fighting()) battle.draw(false); }
         if (!walking) { if (fresh & Yes && ::map.head.spots) spot = (spot + 1) % ::map.head.spots, wish = {Wish::Go, spot}; return; }
-        if (fresh & Arm) { if (!battle.can()) say("You have no weapon.", Told); else { battle.draw(!battle.drawn); if (battle.drawn && there(target) && !beast(target)) letGo(); } }
+        if (fresh & Arm) { if (!battle.can()) say(battle.armed ? "You have no weapon." : "You carry no weapon. Put one on under Gear.", Told); else { battle.draw(!battle.drawn); if (battle.drawn && there(target) && !beast(target)) letGo(); } }
         if (battle.drawn) { // Left and right go through the skills then, and up and down through the enemies.
             if (fresh & (Left | Right)) slot = (slot + (fresh & Right ? 1 : Battle::Skills - 1)) % Battle::Skills, tip = 0;
             if (fresh & (Up | Down)) { if (there(target)) aim(fresh & Up ? 1 : -1); else aim(0); if (battle.engaged >= 0 && beast(target)) battle.engage(Battle::of(target)); }
@@ -375,7 +450,7 @@ struct Play {
     }
     void meet() {
         if (beast(target)) {
-            if (!battle.can()) return say("You have no weapon.", Told);
+            if (!battle.can()) return say(battle.armed ? "You have no weapon." : "You carry no weapon. Put one on under Gear.", Told);
             closeAll();
             return battle.engage(Battle::of(target));
         }
@@ -436,13 +511,16 @@ struct Play {
             const f32 much = fminf(1, (Sight + 6 - far) / 6) * (i == target || !talking() ? 1 : .35f) * (him ? 1 : plate[i]);
             const char *name = him ? self.name : called(i);
             const Battle::Foe *foe = wild ? &battle.foes[Battle::of(i)] : nullptr;
-            const Colour own = him ? White : wild ? foe->state == Battle::Angry ? Foul : Beast : Green;
+            const bool mate = !him && part(i) == Crowd::Friend, signed_ = him || wild ? battle.leve.state == Leve::Running && (him || Battle::marked(*foe)) : part(i) == Crowd::Clerk;
+            const Colour own = him ? White : mate ? 0xa4dcffffu : wild ? foe->state == Battle::Angry ? Foul : Beast : Green;
             ui.deepness = i == target ? 0 : z, ui.grown = fmaxf(.62f, fminf(1, 1.12f - far * .022f));
             const U::Size size = ui.grown > .92f ? U::Middle : U::Small;
             ui.grown = size == U::Middle ? 1 : fminf(1, ui.grown * 1.19f);
             if (i == target && i >= 0) ui.grown *= 1 + .22f * (1 - soft(aimed_ / .25f)); // It jumps when he is aimed at.
             x = floorf(x + .5f), y = floorf(y);
             ui.centred(size, x, y - (him ? 7 : 0), name, faded(i == target && !him && !wild ? 0xb4ffc4ffu : own, much), Slant, 1);
+            if (signed_) { const f32 s = 17 * ui.grown; ui.put(U::Leve, x - ui.wide(size, name, 1) * .5f - s - 5, y - (him ? 7 : 0) - s + 3, s, s, faded(~0u, much)); }
+            if (mate) thin(x - 38, y + 7, 76, f32(battle.ally.hp) / battle.ally.most, 0xf0a4acffu, much);
             if (him) thin(x - 38, y, 76, f32(self.hp) / self.mostHp, 0xf0a4acffu, much);
             if (wild && (i == target || foe->hp < foe->most || foe->state == Battle::Angry)) thin(x - 34, y + 7, 68, f32(foe->hp) / foe->most, 0xe85a64ffu, much);
             ui.deepness = 0, ui.grown = 1;
@@ -516,18 +594,91 @@ struct Play {
             if (much > .01f) ui.text(U::Small, 44 + log[i].in - 12 * (1 - in), y, log[i].text.c_str(), faded(log[i].colour, much));
         }
     }
+    void guild() { // The guildleve that runs, on the left above: its plate, how much time there is, and what is still to do
+        const Leve &l = battle.leve;
+        if (l.state != Leve::Running) return;
+        const f32 in = soft((l.since - .4f) / .5f), x = 30, y = 36;
+        ui.way.much = in, ui.way.right = -60 * (1 - in);
+        ui.across(x + 20, y + 4, 330, 66, 0x08080c90u, 0x08080c00u);
+        ui.put(U::Plaque, x, y);
+        ui.put(U::Star, x + 54, y + 1), ui.text(U::Small, x + 72, y + 13, Leve::title(), Gold, Slant, 1);
+        ui.text(U::Small, x + 56, y + 31, "Fell the dodos that eat the eggs.", 0xf4a860ffu);
+        const u32 left = u32(ceilf(l.left));
+        ui.put(U::Clock, x + 54, y + 35, 18, 18), ui.text(U::Small, x + 76, y + 49, print("%u:%02u", left / 60, left % 60).c_str(), left < 60 ? Red : White, Slant, 1);
+        ui.put(U::Lance, x + 54, y + 53, 18, 18), ui.text(U::Small, x + 76, y + 67, Battle::kind(Battle::Marked).name, White), ui.right(U::Small, x + 262, y + 67, print("%u/%d", l.done, int(Leve::Goal)).c_str(), White, Slant, 1);
+        thin(x + 76, y + 73, 186, f32(l.done) / Leve::Goal, 0xf0c060ffu);
+        ui.way = {};
+    }
+    // The light where a guildleve has begun, and the plate over his head. At the end it stands there until the reward is taken.
+    void light() {
+        const Leve &l = battle.leve;
+        const f32 stays = l.state == Leve::Won ? fminf(1, battle.lit / .5f) : l.state == Leve::Running && l.since < 2.4f ? fminf(1, fminf(l.since / .3f, (2.4f - l.since) / .8f)) : 0;
+        if (stays <= 0 || people.away) return;
+        for (int k = 0; k < 3; k++) {
+            const f32 half = (k == 0 ? .7f : k == 1 ? .4f : .14f) * (1 + .06f * sinf(clock * 3 + k)), tall = k == 2 ? 9 : 7;
+            const Colour c = faded(k == 2 ? 0xc8ecffffu : 0x3c8cffffu, stays * (k == 2 ? .55f : .3f));
+            f32 q[3][3][3]; // Above, a little over the ground, and on it. It fades out at both ends.
+            bool there_ = true;
+            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) {
+                const f32 at[3] = {battle.node[0] + camera.right[0] * half * (i - 1), battle.node[1] + (j == 0 ? tall : j == 1 ? .7f : 0), battle.node[2] + camera.right[2] * half * (i - 1)};
+                there_ = there_ && inWorld(at, q[i][j][0], q[i][j][1], q[i][j][2]);
+            }
+            if (!there_) return;
+            for (int i = 0; i < 2; i++) for (int row = 0; row < 2; row++) {
+                f32 p[4][3];
+                Colour of[4];
+                for (int j = 0; j < 4; j++) { const int k = i ? 2 - (j & 1) : j & 1, down = row + (j >> 1); memcpy(p[j], q[k][down], 12), of[j] = k == 1 && down == 1 ? c : faded(c, 0); } // The right half is the left one mirrored, or its foot leans.
+                ui.lit(p, of);
+            }
+        }
+        if (l.state != Leve::Running || hidden) return;
+        const f32 over[3] = {hero.at[0], hero.at[1] + hero.body->tall * hero.size + .75f, hero.at[2]};
+        f32 x, y, z;
+        if (!inWorld(over, x, y, z)) return;
+        const f32 s = .5f * (.7f + .3f * soft(l.since / .35f)), w = 109 * s, h = 170 * s;
+        ui.disc(x, y, 80, 60, faded(0xffe8a0ffu, .35f * stays));
+        ui.put(U::Plate, x - w / 2, y - h / 2 - 8 * soft(l.since / 2.4f), w, h, faded(~0u, stays));
+    }
+    void ended() { // How it went, where the name of a place stands otherwise
+        const Leve &l = battle.leve;
+        if (l.state != Leve::Won && l.state != Leve::Lost) return;
+        const f32 much = fminf(1, fminf(l.since / .4f, (3.6f - l.since) / .6f)), out = soft(l.since / .9f);
+        if (much <= 0) return;
+        const std::string s = print(l.state == Leve::Won ? "\"%s\" complete!" : "\"%s\" has failed", Leve::title());
+        const f32 w = ui.wide(U::Large, s.c_str(), 1) + 120;
+        ui.framed(U::Soft, 640 - w / 2 - 40, 112, w + 80, 92, 60, 30, 60, 30, faded(0xffffffb0u, much));
+        ui.centred(U::Large, 640, 166, s.c_str(), faded(l.state == Leve::Won ? 0xffe9a8ffu : 0xd8b0b0ffu, much), Slant, 1);
+        ui.across(640 - w / 2 * out, 180, w / 2 * out, 1, faded(Gold, 0), faded(Gold, much)), ui.across(640, 180, w / 2 * out, 1, faded(Gold, much), faded(Gold, 0));
+    }
+    void mates() { // Those who walk together, on the right below
+        const Person *p = battle.friend_();
+        if (!p || !battle.ally.with || !walking || people.away) return;
+        const struct { const char *name; s32 hp, most, mp; bool down; } all[] = {{self.name, self.hp, self.mostHp, self.mp, battle.fallen}, {Battle::Ally::name(), battle.ally.hp, battle.ally.most, battle.ally.mp, battle.ally.fallen}};
+        ui.across(996, 556, 258, 90, 0x08080c20u, 0x08080ca0u);
+        for (int i = 0; i < 2; i++) {
+            const f32 b = 576 + 42 * i;
+            ui.text(U::Small, 1010, b, all[i].name, all[i].down ? Red : White, Slant, 1);
+            thin(1010, b + 8, 120, f32(all[i].hp) / all[i].most, 0xf0a4acffu), thin(1144, b + 8, 96, 1, 0x9cc4f4ffu);
+            ui.right(U::Small, 1130, b + 25, print("%d", all[i].hp).c_str(), Pale, Slant), ui.right(U::Small, 1240, b + 25, print("%d", all[i].mp).c_str(), Pale, Slant);
+        }
+    }
     void around() { // The round map, on the right above
         const f32 x = 1150, y = 172, r = 98, scale = .5f, *me = walking ? hero.at : camera.eye, facing = walking ? hero.yaw : camera.yaw;
         ui.disc(x, y, r + 5, 22, 0x00000070u);
         if (ui.chart.at) ui.round(x, y, r, 26, 0xfffffff0u, true, me[0], me[2], scale);
+        const bool runs = battle.here == Leve::map() && battle.leve.state == Leve::Running;
+        const f32 lx = (Leve::X - me[0]) / scale, ly = (Leve::Z - me[2]) / scale, far = sqrtf(lx * lx + ly * ly);
+        if (runs && far * scale < Leve::Around + 8) ui.disc(x, y, r, 26, 0xc8d83058u); // He is in the area.
         auto turned = [](f32 yaw) { return 3.1415927f - yaw; }; // North is up, and at yaw 0 one looks south.
         ui.view(x, y, turned(camera.yaw), .62f, 70, 0xffffffc0u);
         if (!people.away) for (u32 i = 0; i < crowd.people.size(); i++) {
             const Person &p = crowd.people[i];
+            if (p.shown < .01f) continue;
             const f32 dx = (p.at[0] - me[0]) / scale, dy = (p.at[2] - me[2]) / scale, d = sqrtf(dx * dx + dy * dy);
-            if (d < r - 14) { const f32 s = s32(i) == target ? 9 : 7; ui.put(U::Dot, x + dx - s / 2, y + dy - s / 2, s, s, faded(s32(i) == target ? 0xffffa0ffu : beast(i) ? dead(i) ? 0 : 0xff8060ffu : 0x68f08cffu, (r - 14 - d) / 12)); }
+            if (d < r - 14) { const f32 s = s32(i) == target ? 9 : 7; ui.put(U::Dot, x + dx - s / 2, y + dy - s / 2, s, s, faded(s32(i) == target ? 0xffffa0ffu : beast(i) ? dead(i) ? 0 : Battle::marked(battle.foes[Battle::of(i)]) ? 0xffd040ffu : 0xff8060ffu : part(i) == Crowd::Friend ? 0x9cd8ffffu : 0x68f08cffu, (r - 14 - d) / 12)); if (part(i) == Crowd::Clerk) ui.put(U::Leve, x + dx - 7, y + dy - 7, 14, 14); }
         }
         ui.turned(U::Me, x, y, turned(facing));
+        if (runs && far * scale >= Leve::Around + 8) { const f32 k = fminf(1, (r - 10) / far); ui.put(U::Leve, x + lx * k - 9, y + ly * k - 9, 18, 18); }
         ui.centred(U::Middle, x, y - r + 12, "N", 0xc8503cffu, Slant);
         if (!sky) return;
         const bool day = sky.hour >= 6 && sky.hour < 18;
@@ -558,7 +709,7 @@ struct Play {
             if (f.flash < .25f) ui.fill(981, 451, 212 * full_, 6, faded(~0u, 1 - f.flash / .25f));
             if (walking) {
                 const char *what = f.dazed > 0 ? "Dazed" : striking > 0 ? near ? "Fighting" : "Go nearer" : "Attack";
-                ui.text(U::Small, 1012, 478, print("Level %u   %s", Battle::kind(f.kind).level, what).c_str(), Pale, Slant);
+                ui.text(U::Small, 1012, 478, print("Level %u   %s", f.level, what).c_str(), Pale, Slant);
                 if (battle.engaged < 0) ui.put(U::Cross, 980, 464, 18, 18, faded(~0u, .75f + .25f * sinf(clock * 6)));
             }
             ui.way = {};
@@ -585,7 +736,12 @@ struct Play {
         static const Colour tones[] = {Did, Suffered, Green, White, Gold};
         for (const Battle::Word &w : battle.words) say(w.text, tones[w.tone]);
         battle.words.clear();
-        if (battle.fresh) battle.fresh = false, settings.level = self.level, settings.exp = self.exp, settings.save(settingsPath.c_str());
+        const Leve &l = battle.leve;
+        const u32 carries = l.state == Leve::Taken || l.state == Leve::Running || l.state == Leve::Lost;
+        if (battle.paid) settings.gil += battle.paid, settings.leves++, battle.paid = 0, battle.fresh = true;
+        if (battle.fresh || carries != settings.leve) battle.fresh = false, settings.leve = carries, settings.level = self.level, settings.exp = self.exp, keep();
+        if (l.state == Leve::Lost && l.since > 4) battle.leve.again();
+        if (l.state == Leve::Won && l.since > 4 && !talking() && opened.empty() && !battle.fallen) open(Reward);
         if (const Battle::Foe *f = battle.foe()) aimAt(f->who);
         tip += step, response += step;
         slide += (slot - slide) * (1 - expf(-26 * step));
@@ -603,51 +759,23 @@ struct Play {
             cooldown[i] = battle.again[action(i)];
         }
     }
-    void blade() { // The light that follows it, and the sparks where it lands
-        // A narrow bright edge also reads when a thrust travels along the shaft.
-        auto streak = [&](const float *a, const float *b, float width, Colour tail, Colour head) {
-            const float dx = b[0] - a[0], dy = b[1] - a[1], length = sqrtf(dx * dx + dy * dy);
-            if (length < .1f) return;
-            const float x = width * dy / length, y = -width * dx / length;
-            const float strip[4][3] = {{a[0] - x, a[1] - y, a[2]}, {a[0] + x, a[1] + y, a[2]},
-                                       {b[0] - x, b[1] - y, b[2]}, {b[0] + x, b[1] + y, b[2]}};
-            ui.hung(strip, {tail, tail, head, head});
-        };
-        const std::vector<Battle::Edge> &t = battle.trail;
-        for (size_t i = 0; i + 1 < t.size(); i++) {
-            f32 q[4][3];
-            const f32 *all[4] = {t[i].in, t[i].out, t[i + 1].in, t[i + 1].out};
-            bool can = true;
-            for (int k = 0; k < 4; k++) can = can && inWorld(all[k], q[k][0], q[k][1], q[k][2]);
-            if (!can) continue;
-            const f32 a = 1 - t[i].age / Battle::trailLife, b = 1 - t[i + 1].age / Battle::trailLife;
-            const Colour light = t[i].skill ? 0xffcf78ffu : 0xa8daffffu;
-            ui.hung(q, {faded(light, 0), faded(light, .46f * a * a), faded(light, 0), faded(light, .46f * b * b)});
-            streak(q[1], q[3], (t[i].skill ? 1.6f : 1.f) * b, faded(0xffffffffu, .7f * a * a), faded(0xffffffffu, .7f * b * b));
-        }
-        const Battle::Impact &hit = battle.impact;
+    void lights() { // Those of the skills, and those of the hits
         f32 x, y, z;
-        if (hit.skill == Battle::Skills && hit.age < .1875f && inWorld(hit.at, x, y, z)) {
-            const f32 t = hit.age / .45f, fade = 1 - t * 2.4f;
-            const f32 radius = fminf(230, 1800 * camera.tall * (1 - z)) * .87f * (1 + t);
-            z = 1 - .2f / fmaxf(.4f, .2f / fmaxf(.00001f, 1 - z) - .85f);
-            ui.glowing(x, y, z, radius, faded(0xffdf91ffu, fade), Ui::Pierce);
-            ui.glowing(x, y, z, radius * .44f, faded(0xfffbe0ffu, fade));
-        }
-        for (const Ui::Layer &layer : ui.layers) {
-            const Battle::Light &light = battle.light[layer.skill];
+        for (const Hits::Layer &layer : ui.layers) {
+            if (layer.set >= Battle::Skills) continue;
+            const Battle::Light &light = battle.light[layer.set];
             const f32 frame = (light.frame - layer.start) * 2;
-            if (frame < 0 || frame >= layer.count - 1 || (layer.target && !light.landed)) continue;
+            if (frame < 0 || frame >= layer.count - 1 || (layer.where && !light.landed)) continue;
             const f32 chest[] = {hero.at[0], hero.at[1] + hero.body->tall * hero.size * .52f, hero.at[2]};
-            if (!inWorld(layer.target ? light.at : chest, x, y, z)) continue;
-            const Ui::Sample &a = ui.samples[layer.first + u32(frame)], &b = ui.samples[layer.first + u32(frame) + 1];
+            if (!inWorld(layer.where ? light.at : chest, x, y, z)) continue;
+            const Hits::Sample &a = ui.samples[layer.first + u32(frame)], &b = ui.samples[layer.first + u32(frame) + 1];
             const f32 blend = frame - floorf(frame);
             auto between = [blend](f32 x, f32 y) { return x + (y - x) * blend; };
             const f32 unit = fminf(230, 1800 * camera.tall * (1 - z));
             const f32 wide = unit * .5f * fabsf(between(a.width, b.width)), high = unit * .5f * fabsf(between(a.height, b.height));
             if (wide < .5f || high < .5f) continue;
             // Test the near side of the light so that the dodo does not hide the whole burst.
-            z = 1 - .2f / fmaxf(.4f, .2f / fmaxf(.00001f, 1 - z) - (layer.target ? .85f : .42f));
+            z = 1 - .2f / fmaxf(.4f, .2f / fmaxf(.00001f, 1 - z) - (layer.where ? .85f : .42f));
             const f32 opacity = between(a.rgba[3], b.rgba[3]);
             // The sheet uses eight bits per channel. Extra additive passes carry values above one.
             for (int pass = 0; pass < 4; pass++) {
@@ -660,32 +788,44 @@ struct Play {
                 ui.glowing(x, y, z, wide, (colour << 8) | 255, Ui::Sprite(layer.sprite), high);
             }
         }
-        for (const Battle::Spark &s : battle.sparks) {
-            f32 x, y, z;
-            if (!inWorld(s.at, x, y, z)) continue;
-            const f32 left = 1 - s.age / s.last, w = 2 / (1 - z), size = fminf(60, s.size * 360 * camera.tall / fmaxf(.5f, .1f * w));
-            const Colour core = s.red ? 0xffd0c0ffu : 0xfffbe0ffu;
-            ui.glowing(x, y, z, size * 2.6f, faded(s.red ? 0xff5030ffu : 0xffb040ffu, .5f * left));
-            // Follow the spark back at most two frames of the motion, even at a low picture rate.
-            const f32 time = fminf(s.age, 2.f / 30);
-            f32 tail[3], u, v, depth;
-            for (int a = 0; a < 3; a++) tail[a] = s.at[a] - time * s.way[a];
-            tail[1] -= 4.5f * time * time;
-            if (inWorld(tail, u, v, depth)) {
-                const f32 dx = x - u, dy = y - v, length = sqrtf(dx * dx + dy * dy);
-                if (length > 1) {
-                    const f32 width = .18f * size * left / length, across = -dy * width, up = dx * width;
-                    ui.hung({{u, v, depth}, {u, v, depth}, {x - across, y - up, z}, {x + across, y + up, z}},
-                            {faded(core, 0), faded(core, 0), faded(core, left), faded(core, left)});
+        // The near side counts, so that whoever was hit does not hide it.
+        auto see = [](const f32 *at, f32 *to) {
+            if (!inWorld(at, to[0], to[1], to[2])) return false;
+            to[2] = 1 - .2f / fmaxf(.4f, .2f / fmaxf(.00001f, 1 - to[2]) - .85f);
+            return true;
+        };
+        auto shade = [](f32 r, f32 g, f32 b) {
+            Colour c = 0;
+            for (f32 v : {r, g, b}) c = (c << 8) | u32(.5f + 255 * fmaxf(0, fminf(1, v)));
+            return (c << 8) | 255;
+        };
+        for (const Hits::Strike &hit : battle.strikes) {
+            Hits::pictures(hit, ui.layers.data(), ui.layers.size(), ui.samples.data(), camera.right, camera.up, [&](const f32 (&at)[4][3], u32 sprite, f32 r, f32 g, f32 b) {
+                f32 q[4][3];
+                for (int k = 0; k < 4; k++) if (!see(at[k], q[k])) return;
+                // The sheet uses eight bits per channel. Another pass carries what is above one.
+                for (int pass = 0; pass < 2 && fmaxf(r, fmaxf(g, b)) > pass + .004f; pass++) ui.hung(q, shade(r - pass, g - pass, b - pass), Ui::Sprite(sprite));
+            });
+            Hits::lines(hit, ui.sprays.data(), ui.sprays.size(), camera.eye, [&](const f32 *tail, const f32 *head, const f32 *a, const f32 *b, const f32 *c, bool ray) {
+                // Bright along the middle and nothing at the sides. A ray fades outwards, a spark backwards.
+                const Colour full = shade(c[0], c[1], c[2]), tailed = faded(full, ray ? 1 : .15f), headed = faded(full, ray ? .1f : 1);
+                f32 m[2][3], s[4][3];
+                if (!see(tail, m[0]) || !see(head, m[1])) return;
+                for (int side = 0; side < 2; side++) {
+                    f32 p[2][3];
+                    for (int k = 0; k < 3; k++) p[0][k] = tail[k] + (side ? a[k] : -a[k]), p[1][k] = head[k] + (side ? b[k] : -b[k]);
+                    if (!see(p[0], s[0]) || !see(p[1], s[1])) return;
+                    ui.lit({{s[0][0], s[0][1], s[0][2]}, {m[0][0], m[0][1], m[0][2]}, {s[1][0], s[1][1], s[1][2]}, {m[1][0], m[1][1], m[1][2]}},
+                           {faded(full, 0), tailed, faded(full, 0), headed});
                 }
-            }
-            ui.glowing(x, y, z, size, faded(core, left));
+            });
         }
     }
     void numbers() {
         for (const Battle::Number &n : battle.numbers) {
             f32 x, y, z;
             if (!inWorld(n.at, x, y, z)) continue;
+            if (n.age < 0) continue;
             const bool damage = n.look != Battle::Miss && n.look != Battle::Exp;
             const f32 fade = soft((n.age - .78f) / .22f);
             if (damage && n.age >= 1) continue;
@@ -815,7 +955,8 @@ struct Play {
             const Row &r = all[i];
             const f32 b = y + i * gap;
             if (page == Actions) ui.put(U::Sprite(U::True + i), x + 6, b - 18, 24, 24);
-            ui.text(U::Small, x + (page == Actions ? 36 : 8), b, r.text.c_str(), r.later ? Grey : White);
+            if (page == Gear) ui.put(piece(i).sign, x + 8, b - 15, 20, 20, r.on ? ~0u : 0xffffff60u), ui.text(U::Small, x + 148, b, r.value.c_str(), r.on ? White : Grey);
+            ui.text(U::Small, x + (page == Actions || page == Gear ? 36 : 8), b, r.text.c_str(), r.later ? Grey : White);
             if (r.on >= 0) ui.middle(r.on ? U::Checked : U::Unchecked, x + w - 18, b - 5);
             else if (!r.value.empty()) ui.right(U::Small, x + w - 10, b, r.value.c_str(), i == at ? White : Pale);
         }
@@ -851,17 +992,52 @@ struct Play {
         }
     }
     void attributes() {
-        const f32 x = 90, y = 92, w = 360, h = 322;
+        const f32 x = 90, y = 92, w = 360, h = 374;
         window(x, y, w, h, "Attributes");
         ui.text(U::Middle, x + 18, y + 32, self.name, White, 0, 1);
         const f32 *me = walking ? hero.at : camera.eye;
         const struct { const char *what; std::string is; } all[] = {{"People", hero.body ? Folk::people(settings.me) : "-"}, {"Class", print("%s, level %u", self.work, self.level)}, {"Experience", print("%u of %u", self.exp, self.next)}, {"HP", print("%d / %d", self.hp, self.mostHp)}, {"MP", print("%d / %d", self.mp, self.mp)},
-                                                                    {"TP", print("%u / %u", self.tp, self.mostTp)}, {"Where", title() + (ui.chart.at ? " " + square(me[0], me[2]) : std::string())}};
+                                                                    {"TP", print("%u / %u", self.tp, self.mostTp)}, {"Defense", hero.body ? print("%u", Battle::defense(hero)) : "-"}, {"Gil", print("%u", settings.gil)}, {"Where", title() + (ui.chart.at ? " " + square(me[0], me[2]) : std::string())}};
         ui.put(U::Line, x + 14, y + 40, w - 24, 14);
         f32 b = y + 74;
         for (const auto &r : all) ui.text(U::Small, x + 20, b, r.what, Gold, Slant), ui.text(U::Small, x + 140, b, r.is.c_str(), White), b += 26;
         b += 2;
-        for (const std::string &l : ui.lines(U::Small, "Level, experience and HP grow with your fights and are kept here, not on your server.", w - 40)) ui.text(U::Small, x + 20, b, l.c_str(), Grey), b += 19;
+        for (const std::string &l : ui.lines(U::Small, "Level, experience and gil grow with your fights and guildleves, and are kept on this PS3.", w - 40)) ui.text(U::Small, x + 20, b, l.c_str(), Grey), b += 19;
+    }
+    // A guildleve as the journal shows it, with its plate on the right. Below it what can be done with it.
+    void sheet(Page page, const std::vector<Row> &all, s32 at, bool front) {
+        const f32 x = 90, y = 92, w = 520, low = y + 368, h = 384 + 26 * all.size();
+        const Leve &l = battle.leve;
+        window(x, y, w, h, page == Offer ? "Leve Selection" : "Regional Levequests");
+        if (page == Journal && l.state != Leve::Taken && l.state != Leve::Running) {
+            f32 b = y + 34;
+            for (const std::string &s : ui.lines(U::Small, print("You carry no guildleve. %s has one for you. She stands by the docks of Limsa Lominsa and in Cedarwood.\n\nGuildleves done: %u", Folk::clerk(), settings.leves), w - 40)) ui.text(U::Small, x + 20, b, s.c_str(), Pale), b += 20;
+            return list(page, all, at, x + 12, low + 14, w - 24, 26, front);
+        }
+        ui.text(U::Middle, x + 18, y + 30, Leve::title(), White, 0, 1), ui.text(U::Small, x + 18, y + 52, Leve::client(), Pale, Slant);
+        ui.put(U::Line, x + 14, y + 57, w - 24, 14), ui.put(U::Plate, x + w - 129, y + 78);
+        f32 b = y + 92;
+        for (const std::string &s : ui.lines(U::Small, Leve::about(), w - 170)) ui.text(U::Small, x + 18, b, s.c_str(), White), b += 19;
+        b += 8;
+        const struct { const char *what; std::string is; } facts[] = {{"Reward", "240 to 480 gil"}, {"For", "Disciples of War"}, {"Issued by", "Limsa Lominsa"}, {"Time", print("%.0f minutes", Leve::Time / 60)}, {"Where", "Cedarwood, Lower La Noscea"}, {"Fell", print("%s x %d", Battle::kind(Battle::Marked).name, int(Leve::Goal))}};
+        for (const auto &f : facts) ui.text(U::Small, x + 18, b, f.what, Gold, Slant), ui.text(U::Small, x + 110, b, f.is.c_str(), White), b += 23;
+        if (l.state == Leve::Running) ui.text(U::Small, x + 18, b, print("%u of %d are done.", l.done, int(Leve::Goal)).c_str(), Green);
+        else if (page == Journal) ui.text(U::Small, x + 18, b, battle.nearLeve() ? "You are there. You can begin." : "Go there to begin.", battle.nearLeve() ? Green : Grey);
+        list(page, all, at, x + 12, low + 14, w - 24, 26, front);
+    }
+    void reward(const std::vector<Row> &all, s32 at, bool front) {
+        const f32 x = 440, y = 180, w = 400, h = 250 + 26 * all.size();
+        const Leve &l = battle.leve;
+        window(x, y, w, h, "Guildleve Complete");
+        ui.text(U::Middle, x + 18, y + 30, Leve::title(), White, 0, 1), ui.put(U::Line, x + 14, y + 38, w - 24, 14), ui.put(U::Plate, x + w - 126, y + 54);
+        f32 b = y + 78;
+        auto gil = [&](const char *what, u32 n) { ui.text(U::Small, x + 18, b, what, Gold, Slant), ui.put(U::Gil, x + 18, b + 8), ui.text(U::Small, x + 48, b + 24, print("%u gil", n).c_str(), White), b += 50; };
+        gil("Reward", l.gil());
+        if (l.bonus()) gil("For being quick", l.bonus());
+        ui.text(U::Small, x + 18, b, "Experience", Gold, Slant), ui.text(U::Small, x + 130, b, print("%u", l.exp()).c_str(), White), b += 24;
+        const u32 t = u32(l.took());
+        ui.put(U::Clock, x + 18, b - 15, 20, 20), ui.text(U::Small, x + 48, b, print("%u:%02u", t / 60, t % 60).c_str(), White, Slant, 1);
+        list(Reward, all, at, x + 12, y + 266, w - 24, 26, front);
     }
     void large() { // The map, all over the screen
         const f32 side = ui.chart.metres * ui.chart.side, k = 1 / view.scale;
@@ -876,6 +1052,7 @@ struct Play {
         const f32 rim = 10 * k;
         ui.across(l, t, rim, b - t, x(ui.chart.x) < 0 ? none : all, none), ui.across(r - rim, t, rim, b - t, none, x(ui.chart.x + side) > 1280 ? none : all);
         ui.fill(l, t, r - l, rim, y(ui.chart.z) < 0 ? none : all, none), ui.fill(l, b - rim, r - l, rim, none, y(ui.chart.z + side) > 720 ? none : all);
+        if (battle.here == Leve::map() && (battle.leve.state == Leve::Taken || battle.leve.state == Leve::Running)) { const f32 r = Leve::Around * 1.35f * k; ui.put(U::Area, x(Leve::X) - r, y(Leve::Z) - r, 2 * r, 2 * r, 0xffffffc0u); }
         for (int i = 0; i * 50 <= side; i++) { // Squares of 50 m with their numbers
             const f32 sx = floorf(x(ui.chart.x + i * 50)), sy = floorf(y(ui.chart.z + i * 50));
             if (sx > 0 && sx < 1280) ui.fill(sx, 0, 1, 720, 0xfff4d030u);
@@ -884,7 +1061,7 @@ struct Play {
             if (sx + 25 * k > 0 && sx + 25 * k < 1280 && k > .4f) ui.centred(U::Small, sx + 25 * k, 20, n.c_str(), 0xf0e4c0c0u);
             if (sy + 25 * k > 0 && sy + 25 * k < 720 && k > .4f) ui.text(U::Small, 6, sy + 25 * k + 5, n.c_str(), 0xf0e4c0c0u);
         }
-        if (!people.away) for (u32 i = 0; i < crowd.people.size(); i++) { const Person &p = crowd.people[i]; if (!dead(i)) ui.put(U::Dot, x(p.at[0]) - 4, y(p.at[2]) - 4, 8, 8, beast(i) ? 0xff8060ffu : 0x68f08cffu); }
+        if (!people.away) for (u32 i = 0; i < crowd.people.size(); i++) { const Person &p = crowd.people[i]; if (!dead(i) && p.shown > .01f) ui.put(U::Dot, x(p.at[0]) - 4, y(p.at[2]) - 4, 8, 8, beast(i) ? Battle::marked(battle.foes[Battle::of(i)]) ? 0xffd040ffu : 0xff8060ffu : part(i) == Crowd::Friend ? 0x9cd8ffffu : 0x68f08cffu); if (part(i) == Crowd::Clerk) ui.put(U::Leve, x(p.at[0]) - 9, y(p.at[2]) - 9, 18, 18); }
         const f32 *me = walking ? hero.at : camera.eye;
         ui.view(x(me[0]), y(me[2]), 3.1415927f - camera.yaw, .55f, 90, 0xfffbe080u);
         ui.turned(U::Me, x(me[0]), y(me[2]), 3.1415927f - (walking ? hero.yaw : camera.yaw), 1.2f);
@@ -900,14 +1077,14 @@ struct Play {
         ui.framed(U::Soft, x - 26, y - 10, w + 60, h + 26, 46, 24, 46, 24);
         ui.fill(x + 14, y + 8, w - 28, h - 14, 0x04040660u);
         ui.framed(U::Strip, x, y - 24, 320, 40, 40, 0, 60, 0);
-        ui.text(U::Middle, x + 24, y, Folk::name(talk.who), White, Slant, 1);
+        ui.text(U::Middle, x + 24, y, called(talk.who), White, Slant, 1);
         const std::vector<std::string> &page = talk.pages[talk.page];
         s32 left = s32(fminf(talk.shown, 1e5f));
         f32 b = y + 42;
         for (const std::string &l : page) { if (left <= 0) break; ui.text(U::Middle, x + 26, b, l.substr(0, left).c_str(), White), left -= l.size(), b += 24; }
         if (choosing()) {
             std::vector<std::string> all;
-            for (u32 q = 0; q < Folk::Questions; q++) all.push_back(Folk::question(q));
+            for (s32 q = 0; q < questions(); q++) all.push_back(question(q));
             opening(asking, 640, 400), question(Asking, "What do you want to know?", all, talk.at, 640, 464, 340, true);
         } else if (talk.shown >= letters()) ui.middle(U::More, x + w - 22, y + h - 14 + 2.5f * sinf(clock * 6));
         ui.way = {};
@@ -935,7 +1112,7 @@ struct Play {
         const std::vector<Row> all = rows(o.page);
         const f32 tall = 40 + 26 * all.size();
         if (closing) { const f32 k = 1 - o.age / .14f; ui.way = {}, ui.way.much = k, ui.way.zoom = .97f + .03f * k, ui.way.x = 640, ui.way.y = 300; }
-        else opening(o.age, o.page == Attributes || o.page == Actions || o.page == Config || o.page == Support ? 270 : 640, 250);
+        else opening(o.age, o.page == Attributes || o.page == Actions || o.page == Config || o.page == Support || o.page == Gear || o.page == Party || o.page == Journal || o.page == Offer ? 270 : 640, 250);
         switch (o.page) {
         case Main:
             ui.way = {};
@@ -953,6 +1130,20 @@ struct Play {
             for (const std::string &l : ui.lines(U::Small, a.what, 366)) ui.text(U::Small, 112, b, l.c_str(), Pale), b += 19;
             break;
         }
+        case Gear:
+            window(90, 92, 400, tall + 50, "Gear"), list(o.page, all, o.at, 102, 120, 376, 26, front);
+            if (hero.body) ui.text(U::Small, 112, 128 + 26 * all.size(), print("Defense %u", Battle::defense(hero)).c_str(), Gold, Slant, 1);
+            ui.text(U::Small, 112, 150 + 26 * all.size(), "Cross puts it on or takes it off.", Grey, Slant);
+            break;
+        case Party: {
+            window(90, 92, 400, tall + 90, "Party"), list(o.page, all, o.at, 102, 120, 376, 26, front);
+            f32 b = 132 + 26 * all.size();
+            for (const std::string &l : ui.lines(U::Small, "She walks with you and helps in every fight that you begin. If she falls she gets up again when it is over.", 366)) ui.text(U::Small, 112, b, l.c_str(), Pale), b += 19;
+            break;
+        }
+        case Journal: case Offer: sheet(o.page, all, o.at, front); break;
+        case Hard: window(470, 200, 340, tall + 26, "Difficulty"), list(o.page, all, o.at, 482, 228, 316, 26, front), ui.text(U::Small, 492, 232 + 26 * all.size(), print("You are of level %u.", self.level).c_str(), Grey, Slant); break;
+        case Reward: reward(all, o.at, front); break;
         case Teleport: window(470, 150, 340, tall, "Teleport"), list(o.page, all, o.at, 482, 178, 316, 26, front); break;
         case Places: window(540, 236, 330, tall, title()), list(o.page, all, o.at, 552, 264, 306, 26, front); break;
         case Config: window(90, 92, 400, tall, "Configuration"), list(o.page, all, o.at, 102, 120, 376, 26, front); break;
@@ -984,7 +1175,7 @@ struct Play {
         ui.begin();
         shine.who = nullptr;
         if (!ui) return;
-        flames(), blade();
+        flames(), lights(), light();
         const bool chart = charting();
         if (!hidden && !chart) aimedAt();
         if (!hidden && !(chart && opened.back().age > .16f)) {
@@ -992,13 +1183,14 @@ struct Play {
             if (settings.log) written();
             about();
             if (settings.chart) around();
-            if (!talking() && opened.empty()) aimed(), skills();
+            if (!talking() && opened.empty()) aimed(), skills(), mates();
+            if (!talking()) guild();
             numbers();
-            banner();
+            banner(), ended();
             if (talking()) dialogue();
             gone();
         }
-        if (settings.rate) ui.text(U::Middle, 40, 52, print("%.0f", rate).c_str(), rate > 57 ? Green : rate > 29 ? Gold : Red);
+        if (settings.rate) ui.text(U::Middle, 40, battle.leve.state == Leve::Running ? 146 : 52, print("%.0f", rate).c_str(), rate > (settings.half ? 28.5f : 57) ? Green : rate > (settings.half ? 24 : 29) ? Gold : Red);
         for (size_t i = 0; i < opened.size(); i++) page(opened[i], i + 1 == opened.size(), chart && i + 1 < opened.size(), false);
         for (const Opened &o : closed) page(o, false, false, true);
     }

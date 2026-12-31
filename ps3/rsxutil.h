@@ -47,6 +47,8 @@ void flip();
 // Which of the two waits for the other: whether the RSX has nothing left to do, and for how many millionths of a second flip() has
 // waited for it.
 bool rsxIdle();
+// For how many turns of the screen a picture stays at least: 1 is up to 60 pictures a second, 2 is up to 30.
+extern u32 eachFor;
 extern u32 waited;
 // The RSX's own help with what is hidden, and memory laid out in tiles, which it reads faster. On from the start. Can be
 // turned off to see what they are worth. Only between two pictures, after waitRsx().

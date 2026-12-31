@@ -61,20 +61,20 @@ def measure(game, race):
     else:
         base = os.path.join(game, chara.FOLDER % race)
         files = {}
-        skeleton, joint, _, _, _, rest = fight.carried(base, files)
+        skeleton, joint, _, _, _, _ = fight.carried(base, files)
         left = skeleton.names.index('n_buki_l')
         assert left == joint - 1
         stance = files['bid/base/0000']['cbbm_id0']
-        gaps = []
+        # The motions carry the spear on n_buki_l. The other hand has to lie on the shaft behind it by itself.
+        gaps, behind, right, joint = [], [], joint, left
         for frame in range(int(stance.length)):
             pose = skeleton.pose(stance, frame)
-            reach = pose[left][3, :3] - pose[joint][3, :3]
-            axis = pose[joint][1, :3]
-            assert reach @ axis > 0
-            gaps.append(np.linalg.norm(np.cross(reach, axis)))
-        print(race, 'stance frames', len(gaps), 'largest uncorrected gap in cm', round(max(gaps) * 100, 1))
+            reach, axis = pose[right][3, :3] - pose[joint][3, :3], pose[joint][1, :3]
+            gaps.append(np.linalg.norm(np.cross(reach, axis))), behind.append(-reach @ axis)
+        assert min(behind) > .3 and max(gaps) < .05
+        print(race, 'stance frames', len(gaps), 'rear hand off the shaft by at most', round(max(gaps) * 100, 1), 'cm,', round(np.mean(behind) * 100), 'cm behind the front one')
         folder = os.path.join(base, 'act/2sp_emp')
-        scale = rest[skeleton.names.index('j_kao'), 3, 1] * 1.13 * 1.17 / 2.81
+        scale = np.linalg.norm(skeleton.pose(stance, 0)[left][3, :3] - skeleton.pose(stance, 0)[right][3, :3]) / fight.SPAN
         cues = dict(hit1=13, hit2=13, hit3=11, slash=29, thrust=30)
     for name, parts in (fight.BITES if beast else fight.ACTS).items():
         points = []
@@ -113,7 +113,9 @@ def measure(game, race):
         point = np.asarray(points)
         reach = point[:, 3, 2].copy()
         if not beast:
-            reach += point[:, 1, 2] * scale * (-1.34 if name == 'hit2' else 1.42)
+            ends = [reach + point[:, 1, 2] * scale * end for end in (1.42, -1.34)]
+            print(race, name, 'furthest forward: tip %.2f m at %d, butt %.2f m at %d' % tuple(v for e in ends for v in (e.max(), e.argmax())))
+            reach = ends[0]
         print(race, name, 'frames', len(points), 'cue', cue, 'forward metres', reach[cue-4:cue+5].round(2))
 
 

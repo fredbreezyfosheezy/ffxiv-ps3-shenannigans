@@ -27,6 +27,8 @@ The programs: Python and C++ tools on the Mac turn the game's files into packs (
 | `ps3/hero.h` | Bodies, motions, bending, swinging, walking (`Ground`, `Person`, `Poses`, `Crowd`) |
 | `ps3/play.h` | Settings, menus, buttons, what the interface shows. Included in the middle of `main.cpp` |
 | `ps3/battle.h` | Rules of a fight. Draws nothing and says nothing. Included in `main.cpp` as well |
+| `ps3/leve.h` | Rules of a guildleve: taking, time, count, pay. `battle.h` includes it |
+| `ps3/smear.h` | Blur of what moves by itself. Included in `main.cpp` |
 | `ps3/ui.h` | Puts squares, letters and frames together for the interface |
 | `ps3/sky.h` `lamps.h` `walls.h` `hidden.h` `folk.h` | Sky and light, lamps, collision, what can be seen from where, who the people are and what they say |
 | `ps3/pack.h` `local.h` `rsxutil.*` | Format of a map, writing to video memory, the screen |
@@ -85,7 +87,8 @@ Change both, or it breaks in quiet ways.
 | `ACTS`, `BITES` in `tools/fight.py` | `Body::actName` in `hero.h` |
 | `THINGS` in `tools/fight.py` (order) | `gear.bodies[...]` in `main.cpp`, kinds in `battle.h` |
 | Structs in `pack.h`, `hero.h`, `sky.h`, `ui.h`, `walls.h`, `lamps.h`, `hidden.h` | The writer in `tools/`. `static_assert` says which one |
-| `SPRITES` in `tools/ui.py` (order) | `enum` of sprites in `ui.h` |
+| `SPRITES` and then `SIGNS` in `tools/ui.py` (order) | `enum` of sprites in `ui.h` |
+| `SLOTS` in `tools/chara.py` (order) | `enum Slot` in `hero.h`, the bits of `worn` in the settings, `guard` in `battle.h` |
 | `MAPS` in `tools/maps.py` | `work/maps.txt` (written by it), names of places in `play.h` |
 | Distances in `Shadows` (`main.cpp`) | `shade.fcg` |
 | Rows of Configuration in `play.h` | `Settings::entries`: the same order. Keys in `settings.txt` keep their names, or Fred loses what he chose |

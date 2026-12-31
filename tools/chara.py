@@ -15,17 +15,35 @@ FOLDER = 'client/chara/pc/%s/'
 WEARS = dict(body='c001', face='f001', hair='h001', top='e002', dwn='e002', glv='e002', sho='e002', met=None)
 
 
-def one(body, face, hair, clothes, hat=False):
+# Beards, painted noses, scars and earrings: every face has up to five of them and the game shows only what was chosen. All at once they look like hair that comes through the skin.
+FEATURES = tuple('atr_fv_' + v for v in 'abcde')
+
+
+def one(body, face, hair, clothes, hat=False, has=''):
     shoes = dict(e007='e005', e016='e004').get(clothes, clothes)  # These two come without.
-    return dict(body=body, face='f%03d' % face, hair='h%03d' % hair, top=clothes, dwn=clothes, glv=clothes, sho=shoes, met=clothes if hat else None)
+    return dict(body=body, face='f%03d' % face, hair='h%03d' % hair, top=clothes, dwn=clothes, glv=clothes, sho=shoes, met=clothes if hat else None,
+                without=dict(fac=tuple(v for v in FEATURES if v[-1] not in has), hir=('atr_kam',) if hat else ()))  # atr_kam is the hair a hat covers
 
 
+# Fred's own adventurer, Johnny Carbuncle: a Lalafell of the Plainsfolk, as he stands in the recording of December 30, 2026 (0:24, 0:40 and 3:50).
+# Read off the picture: which models, which of their colourings and which parts of them. The colours are by eye, and so is the face.
+# without: parts by the names the game has for them. bare: what he has on where a slot of his is empty, in the same make for every slot.
+# His body carries all of it, and the viewer draws what the slots say, see SLOTS. inside: parts of the first that show only while the second is empty.
+JOHNNY = dict(body='c005', face='f001', hair='h004', top='e013', dwn='e005', glv='e013', sho='e013', met='e013', pch='e006', looks=dict(top=6),
+              without=dict(hir=('atr_kam',), fac=FEATURES, met=tuple('atr_mv_' + v for v in 'abc'), top=tuple('atr_tv_' + v for v in 'abcd') + ('atr_kos',), pch=('atr_pcb',), sho=('atr_sv_a', 'atr_sv_b', 'atr_lpd')),
+              dyes=dict(met=((.78, .48, .27), (.44, .31, .25)), top=((.84, .69, .57), (.70, .63, .52)), mtc001e013tc_b=((.84, .69, .57), (1, .95, .82)), mtc005e001tc_a=((.62, .58, .50), (.50, .44, .36)), mtc005e001ds_a=((.52, .46, .38), (.44, .38, .30)), glv=((.36, .23, .18), (.36, .23, .18)),
+                        sho=((.64, .56, .46), (.32, .30, .29)), dwn=((.36, .32, .28), (.36, .32, .28)), pch=((.42, .42, .44), (.42, .42, .44))),
+              hairs=(.68, .55, .46), eyes=(.20, .38, .36), skin=(1, .94, .86),
+              bare='e001', inside=(('dwn', ('atr_sne', 'atr_hiz'), 'sho'), ('bare dwn', ('atr_sne', 'atr_hiz', 'atr_mom'), 'sho')))
+# What can be put on and taken off. A mesh says in six bits what has to be worn for it to show, and in six more what must not be.
+# The same order as enum Slot in ps3/hero.h.
+SLOTS = 'met', 'top', 'glv', 'dwn', 'sho', 'pch'
 # The first one is the one who is walked around with, the others make up the crowd. c001 and c002 are Hyur of the
 # Midlands, man and woman, c003 and c004 Elezen, c005 and c006 Lalafell, c007 Roegadyn, c008 Miqo'te, c009 Highlander.
-CAST = (one('c001', 1, 1, 'e002'), one('c002', 1, 1, 'e004'), one('c008', 1, 1, 'e005', True), one('c005', 1, 1, 'e006', True), one('c003', 1, 2, 'e006'),
-        one('c007', 1, 1, 'e002'), one('c002', 3, 4, 'e007', True), one('c009', 1, 2, 'e016'), one('c006', 2, 2, 'e007', True), one('c004', 2, 3, 'e005', True),
-        one('c001', 2, 3, 'e005'), one('c008', 3, 4, 'e010'), one('c007', 3, 3, 'e009'), one('c005', 3, 3, 'e004'), one('c004', 4, 6, 'e004'),
-        one('c003', 3, 5, 'e007'), one('c002', 5, 6, 'e010'), one('c006', 4, 4, 'e016'), one('c009', 3, 3, 'e013'), one('c008', 5, 7, 'e002'), one('c001', 5, 5, 'e016'))
+CAST = (one('c001', 1, 1, 'e002'), one('c002', 1, 1, 'e004'), one('c008', 1, 1, 'e005', True), JOHNNY, one('c003', 1, 2, 'e006', has='b'),
+        one('c007', 1, 1, 'e002', has='ab'), one('c002', 3, 4, 'e007', True), one('c009', 1, 2, 'e016', has='a'), one('c006', 2, 2, 'e007', True, 'e'), one('c004', 2, 3, 'e005', True),
+        one('c001', 2, 3, 'e005', has='a'), one('c008', 3, 4, 'e010'), one('c007', 3, 3, 'e009', has='a'), one('c005', 3, 3, 'e004', has='e'), one('c004', 4, 6, 'e004'),
+        one('c003', 3, 5, 'e007', has='b'), one('c002', 5, 6, 'e010'), one('c006', 4, 4, 'e016', has='e'), one('c009', 3, 3, 'e013', has='ab'), one('c008', 5, 7, 'e002'), one('c001', 5, 5, 'e016'))
 # The game keeps its dyes in a table that is not read yet, so these are chosen here: the cloth, and the part of it that
 # the blue of the normal map marks. The same for skin, which is nearly white in the pictures.
 DYES = dict(top=((.33, .42, .40), (.62, .52, .38)), dwn=((.46, .38, .29), (.38, .31, .24)), glv=((.55, .42, .30), (.5, .4, .3)), sho=((.75, .6, .48), (.7, .55, .42)), met=((.46, .38, .30), (.36, .40, .38)))
@@ -45,7 +63,7 @@ ROLES = (('j_kami_', 1), ('n_sippo_phx_', 2), ('j_ex_m', 3), ('j_ex_h', 1), ('j_
          ('n_root', 7), ('j_sebo_c', 8), ('j_kubi', 9), ('j_kao', 10), ('j_asi_d_l', 11), ('j_asi_d_r', 12))
 BLEND, TEST, TWOSIDED = 1, 2, 4
 # What can have a colour of its own in a crowd: 0 is skin, 1 hair.
-PARTS = dict(fac=0, hir=1, top=2, dwn=3, glv=4, sho=5, met=4)
+PARTS = dict(fac=0, hir=1, top=2, dwn=3, glv=4, sho=5, met=4, pch=5)
 # Three simpler bodies for the distance. How far they may be off in metres, how many joints may hold a corner, and which
 # joints they do without: what hangs on those then hangs on the next one up. The last two have one small picture for
 # everything, see atlas, and no bumps.
@@ -112,17 +130,73 @@ class Character:
         for kind, name in (('fac', wears['face']), ('hir', wears['hair'])):
             m = xivchar.CharacterModel(load('kao/%s/%s_mdl/0001' % (name, kind)))
             models.append((kind, m, self.borrowed(m, kind)))
-        for kind in ('top', 'dwn', 'glv', 'sho', 'met'):
-            if wears[kind]:
+        for kind in ('top', 'dwn', 'glv', 'sho', 'met', 'pch'):
+            if wears.get(kind):
                 m = xivchar.CharacterModel(load('equ/%s/%s_mdl/0001' % (wears[kind], kind)))
                 models.append((kind, m, self.borrowed(m, kind)))
         self.skeleton = xivchar.Skeleton(load('skl/0001')).joined([s for _, m, _ in models for s in m.skeletons if s.names])
         self.motions = xivchar.Motions(load('act/emp_emp/bid/base/0000'))
-        for kind, m, pictures in models:
-            for i, mesh in enumerate(m.meshes):
-                self.add(kind, m, i, mesh, pictures)
+        bare = [] if not wears.get('bare') else [(kind, m, self.borrowed(m, kind, 0)) for kind in SLOTS if os.path.exists(os.path.join(folder, FOLDER % wears['body'], 'equ/%s/%s_mdl/0001' % (wears['bare'], kind))) and kind in ('top', 'dwn', 'glv', 'sho')
+                                                  for m in [xivchar.CharacterModel(load('equ/%s/%s_mdl/0001' % (wears['bare'], kind)))]]
+        slot, without = lambda *kinds: sum(1 << SLOTS.index(k) for k in kinds), wears.get('without', {})
+        for kind, m, pictures, under in [v + (False,) for v in models] + [v + (True,) for v in bare]:
+            left = () if under else without.get(kind, ())
+            on, off = (0, slot(kind)) if under else (slot(kind) if bare and kind in SLOTS else 0, 0)
+            ways = [(left, (), on, off, kind == 'hir' and bool(wears.get('met')))]
+            for whose, parts, other in wears.get('inside', ()):
+                if whose == ('bare ' if under else '') + kind:
+                    ways = [(left + parts, (), on, off, False), (left, parts, on, off | slot(other), False)]
+            if bare and kind == 'hir':  # All of it again for when the cap is off.
+                ways = [ways[0][:2] + (slot('met'), 0, True), ((), (), 0, slot('met'), False)]
+            for left, only, on, off, tucked in ways:
+                for i, mesh in enumerate(m.meshes):
+                    self.add(kind, m, i, mesh, pictures, left, only, dict(on=on, off=off, tucked=tucked))
+        self.tuck()
 
-    def borrowed(self, model, kind):
+    def tuck(self):
+        """Hair under a hat. It is as thick as without one and would come through, so whatever lies outside the hat goes back in, on the line to
+        the middle of the head. What hangs out below stays as it is, and nothing is cut off: a strand that begins on the forehead shows its end."""
+        hat = [m for m in self.meshes if m['kind'] == 'met']
+        if not hat:
+            return
+        t = np.concatenate([m['places'][m['indices'].reshape(-1, 3)] for m in hat])
+        low, high = t.reshape(-1, 3).min(0), t.reshape(-1, 3).max(0)
+        middle = np.array([0, low[1] + (high[1] - low[1]) * .35, (low[2] + high[2]) / 2])
+        n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+        t = t[~((abs(n[:, 1]) > .7 * np.linalg.norm(n, axis=1)) & (t[..., 1].mean(1) < middle[1]))]  # A cap is closed below, inside the head.
+        a, e, f = t[:, 0], t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
+        for m in self.meshes:
+            if not m['tucked']:
+                continue
+            m['places'] = m['places'].copy()
+            for i, at in enumerate(m['places']):
+                way = at - middle
+                far = np.linalg.norm(way)
+                way = way / max(far, 1e-6)
+                side = np.cross(way, f)
+                with np.errstate(all='ignore'):
+                    k = 1 / (side * e).sum(1)
+                    u = (side * (middle - a)).sum(1) * k
+                    q = np.cross(middle - a, e)
+                    v, d = (q @ way) * k, (q * f).sum(1) * k
+                hit = d[(u >= -.01) & (v >= -.01) & (u + v <= 1.01) & (d > .02)]
+                if len(hit) and far > hit.min() - .008:
+                    m['places'][i] = middle + way * (hit.min() - .008)
+        # What is the same with a hat and without one is there once.
+        with_, without = ([m for m in self.meshes if m['kind'] == 'hir' and m[k]] for k in ('on', 'off'))
+        def triangles(m):
+            corners = [c.tobytes() for c in np.concatenate([m['places'], m['uv'], m['normals']], 1)]
+            return [tuple(corners[i] for i in t) for t in m['indices'].reshape(-1, 3)]
+        def part(m, stays, on, off):
+            used, indices = np.unique(m['indices'].reshape(-1, 3)[stays], return_inverse=True)
+            return dict({k: v[used] if isinstance(v, np.ndarray) and k != 'indices' else v for k, v in m.items()}, indices=indices.reshape(-1), on=on, off=off)
+        for m, w in zip(with_, without):
+            a, b = triangles(m), triangles(w)
+            same = set(a) & set(b)
+            both, bare = np.array([t in same for t in b]), np.array([t in same for t in a])
+            self.meshes = [v for v in self.meshes if v is not m and v is not w] + [part(*v) for v in ((w, both, 0, 0), (w, ~both, 0, w['off']), (m, ~bare, m['on'], 0)) if v[1].any()]
+
+    def borrowed(self, model, kind, look=None):
         """The pictures a model asks for. Not every body has its own: c001e002t_d lies with body c001 and clothes e002."""
         found, seen = {}, set()
         for a in model.materials:
@@ -132,12 +206,12 @@ class Character:
                     continue
                 seen.add(m.groups())
                 at = os.path.join(self.folder, FOLDER % m[1], 'equ' if m[2][0] == 'e' else 'kao', m[2], kind + '_tex2')
-                for f in sorted(os.listdir(at)) if os.path.isdir(at) else ():  # The first one is as it was made, the others have other colours.
-                    found.update(xivchar.pictures(open(os.path.join(at, f), 'rb').read()))
-                    break
+                files = sorted(os.listdir(at)) if os.path.isdir(at) else ()
+                if files:  # The first one is as it was made, the others have other colours.
+                    found.update(xivchar.pictures(open(os.path.join(at, files[self.wears.get('looks', {}).get(kind, 0) if look is None else look]), 'rb').read()))
         return found
 
-    def add(self, kind, model, i, mesh, pictures):
+    def add(self, kind, model, i, mesh, pictures, left=(), only=(), worn={}):
         box = np.array(model.boxes[i]).reshape(2, 3)
         places = xiv1.element(mesh, 0)[:, :3] / 32767 * (box[1] - box[0]) / 2 + box.mean(0)
         normals = xiv1.element(mesh, 2)[:, :3] / 127.5 - 1
@@ -150,8 +224,24 @@ class Character:
         a = model.materials[mesh.material]
         flags = (BLEND if a.mode & 1 else 0) | (TEST if a.mode & 2 else 0) | (0 if a.mode & 0x10 else TWOSIDED)
         family = mesh.name.rsplit('_', 1)[0][-2:]
+        indices = mesh.indices.astype(int)
+        if left or only:  # What the game leaves out: hair under a cap, a beard he has not got, the other makes of a coat
+            stays, picked = np.ones(len(indices) // 3, bool), np.zeros(len(indices) // 3, bool)
+            for g in model.groups[i]:
+                count, first, called = struct.unpack_from('>3I', g)
+                if xiv1.text(g, called) in left:
+                    stays[np.frombuffer(g, '>u2', count, first)] = False
+                if xiv1.text(g, called) in only:
+                    picked[np.frombuffer(g, '>u2', count, first)] = True
+            if only:
+                stays &= picked
+            if not stays.any():
+                return
+            used, indices = np.unique(indices.reshape(-1, 3)[stays], return_inverse=True)
+            indices = indices.reshape(-1)
+            places, normals, colours, uv, ups, joints, weights = (v[used] for v in (places, normals, colours, uv, ups, joints, weights))
         whole = dict(name=mesh.name, kind=kind, part=1 if family[1] == 'h' else 0 if family[1] == 's' or family == 'fi' else PARTS[kind], small=family == 'fi', brows=False, places=places, normals=normals,
-                     colours=colours, uv=uv, ups=ups, joints=joints, weights=weights, indices=mesh.indices.astype(int), picture=self.paint(kind, mesh.name, a, pictures), flags=flags, limit=a.alpha)
+                     colours=colours, uv=uv, ups=ups, joints=joints, weights=weights, indices=indices, picture=self.paint(kind, mesh.name, a, pictures), flags=flags, limit=a.alpha, **worn)
         if kind != 'fac' or family[1] != 'h':
             self.meshes.append(whole)
             return
@@ -167,15 +257,16 @@ class Character:
         """What the game mixes in its shaders, mixed once here: colour, tint and how much one sees through it."""
         family = name.rsplit('_', 1)[0][-2:]
         maps = {v[0].split('.')[0].rsplit('_', 1)[1]: v[0].split('.')[0] for k, v in a.samplers.items() if k.startswith('_sampler')}
-        cloth, skin = family[1] == 'c' and kind in DYES, family[1] == 's'
-        dyes = OUTFITS.get(self.wears.get(kind), {}).get(kind) or DYES.get(kind)
-        key = maps.get('d', maps['s']), cloth, skin
+        cloth, skin = family[1] == 'c' and (kind in DYES or kind in self.wears.get('dyes', ())), family[1] == 's'
+        own = self.wears.get('dyes', {})
+        dyes = own.get(name) or own.get(kind) or OUTFITS.get(self.wears.get(kind), {}).get(kind) or DYES.get(kind)
+        key = maps.get('d', maps['s']), cloth, skin, name if name in own else ''
         if key not in self.pictures:
             shine = picture(pictures[maps['s']])
             if family[1] == 'h':    # Hair and brows: grey, the colour comes from outside.
-                out = np.concatenate([shine[..., :1] * np.array(HAIR) * 1.5, shine[..., 1:2]], -1)
+                out = np.concatenate([shine[..., :1] * np.array(self.wears.get('hairs', HAIR)) * 1.5, shine[..., 1:2]], -1)
             elif family == 'fi':
-                out = np.concatenate([shine[..., :1] * np.array(EYES) * 1.4, np.ones_like(shine[..., :1])], -1)
+                out = np.concatenate([shine[..., :1] * np.array(self.wears.get('eyes', EYES)) * 1.4, np.ones_like(shine[..., :1])], -1)
             else:
                 out = picture(pictures[maps['d']]).copy()
                 out[..., 3] = fit(shine[..., 3:], out)[..., 0]
@@ -189,7 +280,7 @@ class Character:
                     tone = np.median(light[(bright > np.percentile(bright, 40)) & (bright < np.percentile(bright, 97))], 0)
                     if kind == 'fac':
                         self.tone = tone
-                    out[..., :3] *= SKINS[self.wears['body']] * np.clip(self.tone / np.maximum(tone, .01), .7, 1.3)
+                    out[..., :3] *= np.array(self.wears.get('skin', SKINS[self.wears['body']])) * np.clip(self.tone / np.maximum(tone, .01), .7, 1.3)
             self.pictures[key] = np.clip(out, 0, 1)
             # The normalized highlight washes out cheeks at close range. Keep the eyes separate.
             much = dict(h=shine[..., 0] * .22, i=np.full(shine.shape[:2], .8)).get(family[1] if family != 'fi' else 'i', shine[..., 1])
@@ -307,12 +398,45 @@ def apart(places, normals):
     return out
 
 
+def dressed(c):
+    """The meshes that show while he wears everything. The bodies for the distance are made of these."""
+    return [m for m in c.meshes if not m.get('off')]
+
+
+def covered(c, m):
+    """Which corners of the skin of the head have hair or a hat over them, at most 6 cm away. Not the ears: fur grows on some of them."""
+    hidden = np.zeros(len(m['places']), bool)
+    way = m['normals'] / np.maximum(np.linalg.norm(m['normals'], axis=1, keepdims=True), 1e-6)
+    for over in dressed(c):
+        if over['kind'] not in ('hir', 'met'):
+            continue
+        t, clear = over['indices'].reshape(-1, 3), c.pictures[over['picture']][..., 3]
+        clear = clear.reshape(clear.shape[0] // 8, 8, -1, 8).mean((1, 3))  # Cropped hair is all dots.
+        a, b, d = (over['places'][t[:, i]] for i in range(3))
+        for i, (at, up) in enumerate(zip(m['places'], way)):
+            side = np.cross(up, d - a)
+            with np.errstate(all='ignore'):
+                k = 1 / (side * (b - a)).sum(1)
+                u = (side * (at - a)).sum(1) * k
+                q = np.cross(at - a, b - a)
+                v, far = (q @ up) * k, (q * (d - a)).sum(1) * k
+                hit = np.nonzero((u >= 0) & (v >= 0) & (u + v <= 1) & (far > -.004) & (far < .06))[0]
+            if len(hit):
+                uv = over['uv'][t[hit]]
+                uv = (uv[:, 0] + (uv[:, 1] - uv[:, 0]) * u[hit, None] + (uv[:, 2] - uv[:, 0]) * v[hit, None]) % 1
+                hidden[i] |= (clear[(uv[:, 1] * clear.shape[0]).astype(int) % clear.shape[0], (uv[:, 0] * clear.shape[1]).astype(int) % clear.shape[1]] > .3).any()
+    ears = [j for j, n in enumerate(c.skeleton.names) if 'mim' in n]
+    return hidden & ~(np.isin(m['joints'], ears) & (m['weights'] > 0)).any(1)
+
+
 def simpler(c, slim):
     """The three bodies for the distance, as lists of meshes."""
     s = c.skeleton
-    solid = [m for m in c.meshes if not m['brows']]
+    meshes = dressed(c)
+    solid = [m for m in meshes if not m['brows']]
     small, place = atlas(c, solid)
     c.pictures['atlas'] = small
+    under = {id(m): covered(c, m) for m in meshes if m.get('kind') == 'fac' and 'fs_' in m['name']}
     for may, holds, without, one in LEVELS:
         def carried(j):
             while any(s.names[j].startswith(w) for w in without):
@@ -320,13 +444,15 @@ def simpler(c, slim):
             return j
         takes = np.array([carried(j) for j in range(len(s.names))])
         level = []
-        for part in sorted(set(PARTS.values())) if one else range(len(c.meshes)):
-            of = [m for m in solid if m['part'] == part] if one else [c.meshes[part]]
+        for part in sorted(set(PARTS.values())) if one else range(len(meshes)):
+            of = [m for m in solid if m['part'] == part] if one else [meshes[part]]
             if not of:
                 continue
             got, starts = {}, np.cumsum([0] + [len(m['places']) for m in of])
             for k in ('places', 'normals', 'colours', 'ups', 'joints', 'weights'):
                 got[k] = np.concatenate([m[k] for m in of])
+            # Simpler skin and simpler hair do not lie on each other as they did, and the scalp came through. So it lies deeper where nobody sees it.
+            got['places'] = got['places'] - np.concatenate([(m['normals'] * under[id(m)][:, None] if id(m) in under else np.zeros_like(m['places'])) for m in of]) * min(may * 2, .03)
             got['uv'] = np.concatenate([place(m) if one else m['uv'] for m in of])
             indices = np.concatenate([m['indices'] + n for m, n in zip(of, starts)])
             # Pruning drops whole groups of a dodo's feathers. They form the breast itself.
@@ -396,7 +522,7 @@ def body(c, slim, pixels, known, names=MOTIONS):
       joint     48 bytes  parent (s32), moved (3 f32), turn (4 f32), scale (3 f32), what it is for, see ROLES
       back      48 bytes  for every joint 3 columns of 4: takes a corner from where it was made to the joint
       texture   16 bytes  as in a map; always three together: colour, bumps, shine. The last one stands alone, for the bodies without bumps
-      mesh      16 bytes  flags, alpha limit x 255, texture, which part of the character it is, see PARTS (u16 each), first index, indices
+      mesh      16 bytes  flags (4 bits, then 6 for the SLOTS that have to be worn and 6 for those that must not be), alpha limit x 255, texture, which part of the character it is, see PARTS (u16 each), first index, indices
       corner    28 bytes  place (3 f32), normal (4 x s8), joints (4 x u8), weights (4 x u8, sum 255),
                           the way up the picture (3 x s8) and on which side its width lies (s8)
       look      12 bytes  for every corner: colour (4 x u8), texture place (4 x half)
@@ -446,7 +572,7 @@ def body(c, slim, pixels, known, names=MOTIONS):
             k = np.zeros((n, 12), 'u1')
             k[:, :4] = np.round(m['colours'] * 255)
             k[:, 4:12] = np.concatenate([m['uv'], m['uv']], 1).astype('>f2').view('u1').reshape(n, 8)
-            meshes.append(struct.pack('>4H2I', flags, round(m['limit'] * 255), pictures(m['picture']), m['part'], len(indices) // 2, len(m['indices'])))
+            meshes.append(struct.pack('>4H2I', flags | m.get('on', 0) << 4 | m.get('off', 0) << 10, round(m['limit'] * 255), pictures(m['picture']), m['part'], len(indices) // 2, len(m['indices'])))
             corners.append(v.tobytes()), looks.append(k.tobytes())
             indices += (m['indices'] + count - begin).astype('>u2').tobytes()
             count += n

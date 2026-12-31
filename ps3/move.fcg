@@ -4,7 +4,7 @@ void main(float4 at:TEXCOORD0,float4 far:TEXCOORD1,float4 way:TEXCOORD2,uniform 
  half4 t=tex2D(base,at.xy);
  half4 b=tex2D(mask,at.xy);
  half f=saturate(t.w*1.02h-0.02h)*far.z;
- float2 soft=at.zw*saturate(f*2.0h);
+ float2 soft=at.zw*saturate(f*3.3333h);
  half3 m=tex2D(second,at.xy-way.xy*0.5+soft*float2(-0.5,-1.5)).xyz;
  m=m+tex2D(second,at.xy-way.xy*0.3+soft*float2(1.5,-0.5)).xyz;
  m=m+tex2D(second,at.xy-way.xy*0.1).xyz;
@@ -12,5 +12,5 @@ void main(float4 at:TEXCOORD0,float4 far:TEXCOORD1,float4 way:TEXCOORD2,uniform 
  m=m+tex2D(second,at.xy+way.xy*0.3+soft*float2(0.5,1.5)).xyz;
  m=m+tex2D(second,at.xy+way.xy*0.5+soft*float2(-1.5,0.5)).xyz;
  half3 wide=b.xyz/max(b.w,0.02h);
- color=half4(lerp(m*0.1667h,wide,saturate(f*2.0h-1.0h)),1.0);
+ color=half4(lerp(m*0.1667h,wide,saturate(f*1.4286h-0.4286h)),1.0);
 }

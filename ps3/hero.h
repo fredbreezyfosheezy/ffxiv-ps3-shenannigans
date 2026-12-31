@@ -209,10 +209,17 @@ static inline void turned(float (&rows)[3][3], const float *axis, float angle) {
         r[0] = x * c + (axis[1] * z - axis[2] * y) * s + axis[0] * along, r[1] = y * c + (axis[2] * x - axis[0] * z) * s + axis[1] * along, r[2] = z * c + (axis[0] * y - axis[1] * x) * s + axis[2] * along;
     }
 }
+// What one can put on and take off. The same order as SLOTS in tools/chara.py.
+enum Slot { Cap, Coat, Gloves, Trousers, Boots, Belt, Slots, Dressed = (1 << Slots) - 1 };
 struct Body {
     struct Head { char magic[4]; u32 joints, textures, meshes, corners, indices, motions, levels, at[10], size; u32 spare[13]; } head;
     struct Joint { s32 parent; f32 moved[3], turn[4], scale[3]; u32 role; };
-    struct Mesh { u16 flags, limit, texture, part; u32 first, indices; }; // Bumps and shine follow the texture, if the level has them.
+    struct Mesh { // Bumps and shine follow the texture, if the level has them.
+        u16 flags, limit, texture, part; u32 first, indices;
+        u32 with() const { return flags >> 4 & Dressed; }     // Only there while all of these are worn,
+        u32 without() const { return flags >> 10 & Dressed; } // and while none of those is.
+        bool shows(u32 worn) const { return !(with() & ~worn) && !(without() & worn); }
+    };
     struct Corner { f32 at[3]; s8 normal[4]; u8 joint[4], weight[4]; s8 up[4]; }; // up: up the picture, and the side of its width
     struct Motion { char name[24]; u32 at, size; };
     struct Level { u32 mesh, meshes, corner, corners; f32 off; u32 bumps, spare[2]; }; // The full body, and simpler ones for the distance
@@ -262,7 +269,7 @@ struct Body {
     }
     } manners[Manners];
     Move acts[2 * Acts];
-    s32 hand = -1, support = -1, back_ = -1;      // The joints a weapon is held by, and hangs on. None without a second manner.
+    s32 hand = -1, support = -1, back_ = -1;      // The joints of the hand behind, of the one that carries the weapon, and of the back. None without a second manner.
     Grip gripFrames;
     float hung[4][3] = {}, long_ = 1; // How it hangs there, as rows, and how large it is for these people
     std::vector<u8> arms;           // Of a joint: whether it belongs to the arms, the chest or the head
@@ -278,6 +285,7 @@ struct Body {
     V4 (*back)[4] = nullptr;
     u32 lookAt[Levels] = {}, indexAt = 0, pixelsAt = 0;
     float tall = 1.76f, wide = .65f; // Metres
+    u32 wardrobe = 0;                // What he can take off, one bit a slot. Most people in hero.chr are made in one piece.
     // To work with, the same for all: the joints as they are now, and the bent corners on their way to the RSX.
     struct Bench { V4 bend[Joints][4], share[256], *stage; u32 room; unsigned long long spent[4]; }; // spent: ticks for motions, joints, corners and sending, 79.8 million a second
     static Bench bench;
@@ -307,6 +315,7 @@ struct Body {
             for (u32 i = l.mesh; i < l.mesh + l.meshes; i++) if (meshes[i].texture + (l.bumps ? 2u : 0u) >= head.textures || meshes[i].first > head.indices || meshes[i].indices > head.indices - meshes[i].first || meshes[i].part >= Parts) return "is damaged";
             most = std::max(most, l.corners);
         }
+        for (const Mesh &m : meshes) wardrobe |= m.with() | m.without();
         std::vector<u8> clip(head.at[9] - head.at[8]);
         if (!read(f, 8, clip.data(), clip.size())) return "ends too early";
         made = (Made *)memalign(16, sizeof(Made) * head.corners);
@@ -586,6 +595,17 @@ struct Cast {
     }
 };
 
+// Some of the corners of a body: how it is bent now, and where they were in the world one picture ago. For the blur, see smear.h.
+struct Trail {
+    enum { Points = 48 };
+    float bent[Points][3], world[Points][3];
+    s32 level = -1;    // Whose corners they are,
+    u32 picture = 0;   // and in which picture `world` was right
+    void take(const V4 *corners, u32 parts, u32 count, s32 of) {
+        if (of != level) level = of, picture = 0;
+        for (u32 i = 0; i < Points; i++) { const V4 &c = corners[parts * ((i * 2 + 1) * count / (2 * Points))]; for (int k = 0; k < 3; k++) bent[i][k] = c[k]; }
+    }
+};
 struct Strand { float at[3], was[3]; }; // Where the end of something that swings is in the world, and where it was
 struct Person {
     enum { Clips = Body::Clips };
@@ -621,48 +641,13 @@ struct Person {
     int holds = 1;                      // which of the two holds it
     float shown = 1;                    // Below 1 one sees through him.
     float girth = 0;                    // Half of how wide a beast is
+    u32 worn = Dressed;                 // One bit for each Slot. Only the finest body can go without something.
     bool ghost = false;                 // Whether one walks through him, as he lies there
+    Trail trail;
     s32 level = -1; // Of the pose that is there, see Poses. None yet.
     u32 slot = 0, bentAt = 0;
     Person(Body *b = nullptr) : body(b) { for (auto &t : tint) t[0] = t[1] = t[2] = 1; }
     float reach() const { return body->wide * .77f; } // Of the shadow
-    // Rotate the shaft about the rear hand. Keep the roll of the wrist and let the front hand slide.
-    void steady(const V4 &front) {
-        auto &g = grip[0];
-        float axis[3], line[3], a = 0, b = 0, along = 0;
-        for (int i = 0; i < 3; i++) {
-            axis[i] = g[1][i], line[i] = front[i] - g[3][i];
-            a += axis[i] * axis[i], b += line[i] * line[i], along += axis[i] * line[i];
-        }
-        if (a < .0001f || b < .01f) return;
-        // In the second plain attack he leads with the butt.
-        if (along < 0) {
-            along = -along;
-            for (float &v : line) v = -v;
-        }
-        // Ease off as he lets go. A free hand must never turn the spear around.
-        const float cosine = along / sqrtf(a * b);
-        float weight = fminf(1, fmaxf(0, (cosine - .35f) / .4f));
-        weight *= weight * (3 - 2 * weight);
-        float length = 0;
-        for (int i = 0; i < 3; i++) {
-            axis[i] /= sqrtf(a);
-            line[i] = axis[i] * (1 - weight) + line[i] * weight / sqrtf(b);
-            length += line[i] * line[i];
-        }
-        float sum[3], square = 0;
-        for (int i = 0; i < 3; i++) {
-            sum[i] = axis[i] + line[i] / sqrtf(length);
-            square += sum[i] * sum[i];
-        }
-        // Two reflections give the shortest rotation from the old direction to the new one.
-        for (int r = 0; r < 3; r++) {
-            float first = 0, second = 0;
-            for (int i = 0; i < 3; i++) first += axis[i] * g[r][i];
-            for (int i = 0; i < 3; i++) g[r][i] -= 2 * first * axis[i], second += sum[i] * g[r][i];
-            for (int i = 0; i < 3; i++) g[r][i] -= 2 * second * sum[i] / square;
-        }
-    }
     // Where his body is in the world, as three rows. A weapon is where the hand or the back of its holder has it.
     void frame(float (&w)[3][4]) const {
         const Person &who = holder ? *holder : *this;
@@ -1067,12 +1052,13 @@ inline void Body::shape(Person &who, u32 level, u8 *to) {
     lap(0);
     joined(k, p, now, &who);
     who.waited = 0;
+    // The motions carry the spear on the joint of the left hand: at first it lies on the back, and drawing brings it into the hand. The
+    // joint of the right hand never moves, and that hand lies on the shaft behind the other by itself. See docs/battle.md.
+    const int holding = support > 0 ? support : hand;
     if (hand >= 0) for (int r = 0; r < 4; r++) for (int i = 0; i < 3; i++) {
         const V4 (&b)[4] = now[back_];
-        who.grip[0][r][i] = now[hand][r][i], who.grip[1][r][i] = hung[r][0] * b[0][i] + hung[r][1] * b[1][i] + hung[r][2] * b[2][i] + (r == 3 ? b[3][i] : 0);
+        who.grip[0][r][i] = now[holding][r][i], who.grip[1][r][i] = hung[r][0] * b[0][i] + hung[r][1] * b[1][i] + hung[r][2] * b[2][i] + (r == 3 ? b[3][i] : 0);
     }
-    if (!level && support > 0 && who.manner == Battle && (who.act.which < 0 || (who.act.which >= Hit1 && who.act.which <= Thrust)))
-        who.steady(now[support][3]);
     for (u32 j : k.joints) for (int r = 0; r < 4; r++) {
         const V4 b = back[j][r];
         bench.bend[j][r] = all(b, 0) * now[j][0] + all(b, 1) * now[j][1] + all(b, 2) * now[j][2];
@@ -1087,6 +1073,7 @@ inline void Body::shape(Person &who, u32 level, u8 *to) {
         s[0] = (V4){i & 1 ? out : -out, who.ground[i], i & 2 ? out : -out, 1}, s[1] = (V4){.5f, 1, .5f, 0};
         if (parts > 2) s[2] = (V4){.5f, .5f, 1, 1};
     }
+    who.trail.take(bench.stage, parts, l.corners, level);
     lap(2);
     toLocal(to, bench.stage, room(level));
     lap(3);
@@ -1137,8 +1124,9 @@ struct Poses {
 
 // People who stand and talk or walk about, somewhere they can reach from the place where a map begins.
 struct Crowd {
+    enum { Folk, Friend, Clerk }; // Most go where they like. His companion is led by battle.h, and whoever has the guildleves stays where she is.
     // Where to, for how many seconds, and since when without getting on. Those of a group stand and talk. And which way to turn, if so.
-    struct Mind { float to[2], left, stuck; int how; u32 group, many; float face; bool turns; float glance; s32 at; s32 foe = -1; }; // glance: for how long they look at somebody, at: him (-1), one of the crowd, or nobody (-2). foe: which one of the beasts it is, see battle.h
+    struct Mind { float to[2], left, stuck; int how; u32 group, many; float face; bool turns; float glance; s32 at; s32 foe = -1; int part = Folk; }; // glance: for how long they look at somebody, at: him (-1), one of the crowd, or nobody (-2). foe: which one of the beasts it is, see battle.h
     std::vector<Person> people;
     std::vector<Mind> minds;
     std::vector<u32> cells; // That can be reached, not every one of them.
@@ -1237,7 +1225,7 @@ struct Crowd {
         const float x = him.at[0] - centre[0], z = him.at[2] - centre[1];
         if (x * x + z * z > 400) reach(g, him.at[0], him.at[2], 55);
         for (u32 i = 0; i < people.size(); i += minds[i].many) {
-            bool gone = minds[i].foe < 0;
+            bool gone = minds[i].foe < 0 && minds[i].part == Folk;
             for (u32 k = i; k < i + minds[i].many; k++) {
                 const float dx = people[k].at[0] - him.at[0], dz = people[k].at[2] - him.at[2];
                 gone = gone && people[k].level < 0 && dx * dx + dz * dz > 62 * 62;
@@ -1268,7 +1256,7 @@ struct Crowd {
         for (u32 i = 0; i < people.size(); i++) {
             Person &p = people[i];
             Mind &m = minds[i];
-            if (m.foe >= 0) continue;
+            if (m.foe >= 0 || m.part == Friend) continue;
             if (m.turns) m.turns = false, p.turnTo(m.face);
             notice(i, him, seconds);
             if (s32(i) == busy) { p.step(g, 0, 0, 0, seconds); continue; }
@@ -1277,7 +1265,7 @@ struct Crowd {
             m.left -= seconds;
             if (m.how) {
                 if (left < .5f || m.stuck > .6f || m.left < 0) m.how = 0, m.stuck = 0, m.left = 1 + 6 * chance() * chance();
-            } else if (m.left < 0 && m.many == 1 && !cells.empty()) for (int k = 0; k < 8; k++) {
+            } else if (m.left < 0 && m.many == 1 && m.part == Folk && !cells.empty()) for (int k = 0; k < 8; k++) {
                 middle(g, cells[int(chance() * cells.size())], x, z);
                 const float far = sqrtf((x - p.at[0]) * (x - p.at[0]) + (z - p.at[2]) * (z - p.at[2]));
                 if (far < 5 || far > 26) continue;

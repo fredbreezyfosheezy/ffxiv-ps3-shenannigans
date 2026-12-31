@@ -73,11 +73,12 @@ s32 ioPadGetData(u32, padData *d) {
         "T2222O" "Q..XX..Q" "XXXXXXXOOOO" "E..E" // The large map; flying, to the next spots, landing; talking; everything away
         "SDDDDDDDDXDX....X...XX.OO" // Teleport, to the next map; whoever is near
         "SDDDDDDDDXXDX....SDDDDDDDDDXUX...." "SDDDDDDDDDDDXXDXDXXOO" // Teleport, to another place of it; back to where one comes in; Configuration
-        "SDDDDDDDDDDDDXUX......"; // Exit Game
+        "OOOOOO" "SDDDDDDDDDDDDXUX......"; // Out of any talk, for the levemete asks something; Exit Game
     // Another one can be given: DESK_SCRIPT. There h lets go of the stick, f pushes it forward again, and A is R1.
     static const char *const script = getenv("DESK_SCRIPT") ? getenv("DESK_SCRIPT") : usual; static const int long_ = strlen(script); static bool halt = false;
     const int step = call / 4; char key = step < long_ && call % 4 < 2 ? script[step] : '.'; if (key == 'h' || key == 'f') halt = key == 'h', key = '.'; if (halt) d->ANA_L_V = 128;
     if (key != '.' && call % 4 == 0) printf("DESK %d: %c\n", call, key);
+    if (step > long_ + 300) { printf("DESK wrong: the buttons are used up and it still runs\n"); fflush(stdout); _Exit(1); }
     (key == 'U' ? d->BTN_UP : key == 'D' ? d->BTN_DOWN : key == 'L' ? d->BTN_LEFT : key == 'R' ? d->BTN_RIGHT : key == 'X' ? d->BTN_CROSS : key == 'O' ? d->BTN_CIRCLE : key == 'S' ? d->BTN_START : key == 'T' ? d->BTN_TRIANGLE : key == 'Q' ? d->BTN_SQUARE : key == 'E' ? d->BTN_SELECT : key == 'A' ? d->BTN_R1 : d->BTN_R2) = key != '.';
     return 0;
 #else
@@ -91,7 +92,7 @@ extern "C" s64 sysGetSystemTime() { static const bool real = getenv("DESK_REAL")
 void init_screen(void *, u32) { for (int i = 0; i < FRAME_BUFFER_COUNT; i++) color_buffer[i] = (u32 *)rsxMemalign(65536, 1280 * 768 * 4), gcmAddressToOffset(color_buffer[i], &color_offset[i]); gcmAddressToOffset(rsxMemalign(65536, 1280 * 768 * 4), &scene_offset); gcmAddressToOffset(rsxMemalign(65536, 1280 * 768 * 4), &depth_offset); }
 void setRenderTarget(u32 i) { target = {color_offset[i], color_pitch, 1280, 720, false, true, false}; } void setSceneTarget() { target = {scene_offset, color_pitch, 1280, 720, false, true, true}; }
 void setPictureTarget(u32 at, u32 pitch, u32 w, u32 h) { target = {at, pitch, int(w), int(h), false, false, true}; check(!(at & 63) && !(pitch & 63), "a picture to draw into"); } void setDepthTarget(u32 at, u32 pitch, u32 w, u32 h) { target = {at, pitch, int(w), int(h), true, false, false}; check(!(at & 63) && !(pitch & 63), "depth to draw into"); }
-u32 waited = 0; bool rsxIdle() { return false; } long flips = 0; void flip() { curr_fb = (curr_fb + 1) % FRAME_BUFFER_COUNT, flips++; setRenderTarget(curr_fb); }
+u32 waited = 0, eachFor = 1; bool rsxIdle() { return false; } long flips = 0; void flip() { curr_fb = (curr_fb + 1) % FRAME_BUFFER_COUNT, flips++; setRenderTarget(curr_fb); }
 void setTiles(bool, bool) {}
 static void read(const Attribute &a, u32 i, V out) {
 	const u8 *p = &pool[a.at + i * a.stride];
@@ -226,16 +227,16 @@ static void raster(const Corner *c) {
 			}
 			else if (p == moveFragmentShader) {
 				static const float w[6][3] = {{-.5f, -.5f, -1.5f}, {-.3f, 1.5f, -.5f}, {-.1f, 0, 0}, {.1f, 0, 0}, {.3f, .5f, 1.5f}, {.5f, -1.5f, .5f}}; V m = {}; check(isMove(), "move with move");
-				pic(0, 0, 0, false, a), pic(2, 0, 0, true, b); const float f = clamp1(a[3] * 1.02f - .02f) * s_[2], soft = clamp1(2 * f); for (auto &g : w) { V q; point(unit[1], U + v[3][0] * g[0] + s_[0] * soft * g[1], T + v[3][1] * g[0] + s_[1] * soft * g[2], true, q); for (int k = 0; k < 3; k++) m[k] += q[k] / 6; }
-				for (int k = 0; k < 3; k++) o[k] = m[k] + (b[k] / fmaxf(b[3], .02f) - m[k]) * clamp1(2 * f - 1); o[3] = 1;
+				pic(0, 0, 0, false, a), pic(2, 0, 0, true, b); const float f = clamp1(a[3] * 1.02f - .02f) * s_[2], soft = clamp1(3.3333f * f); for (auto &g : w) { V q; point(unit[1], U + v[3][0] * g[0] + s_[0] * soft * g[1], T + v[3][1] * g[0] + s_[1] * soft * g[2], true, q); for (int k = 0; k < 3; k++) m[k] += q[k] / 6; }
+				for (int k = 0; k < 3; k++) o[k] = m[k] + (b[k] / fmaxf(b[3], .02f) - m[k]) * clamp1(1.4286f * f - .4286f); o[3] = 1;
 			}
-			else { check(p == lensFragmentShader, "which program works on a picture"); V m = {}; static const float w[4][2] = {{-.5f, -1.5f}, {1.5f, -.5f}, {.5f, 1.5f}, {-1.5f, .5f}}; for (auto &g : w) { pic(1, g[0] * 2, g[1] * 2, true, a); for (int k = 0; k < 4; k++) m[k] += a[k] * .25f; } pic(0, 0, 0, false, a), pic(2, 0, 0, true, b); const float f = clamp1(a[3] * 1.02f - .02f) * s_[2]; for (int k = 0; k < 3; k++) { const float c = a[k] + (m[k] - a[k]) * clamp1(2 * f); o[k] = c + (b[k] / fmaxf(b[3], .02f) - c) * clamp1(2 * f - 1); } o[3] = 1; }
+			else { check(p == lensFragmentShader, "which program works on a picture"); V m = {}; static const float w[4][2] = {{-.5f, -1.5f}, {1.5f, -.5f}, {.5f, 1.5f}, {-1.5f, .5f}}; for (auto &g : w) { pic(1, g[0], g[1], true, a); for (int k = 0; k < 4; k++) m[k] += a[k] * .2f; } pic(0, 0, 0, false, a), pic(2, 0, 0, true, b); const float f = clamp1(a[3] * 1.02f - .02f) * s_[2]; for (int k = 0; k < 3; k++) { const float c = a[k] + (m[k] + a[k] * .2f - a[k]) * clamp1(3.3333f * f); o[k] = c + (b[k] / fmaxf(b[3], .02f) - c) * clamp1(1.4286f * f - .4286f); } o[3] = 1; }
 			to = put(o); continue;
 		}
 		if (isOver()) { check(p == uiFragmentShader && !state.write && state.blend, "what lies over the picture"); const gcmTexture &pic = unit[0]; if ((pic.format & 0x1f) == GCM_TEXTURE_FORMAT_A8R8G8B8) mixed(pic, v[1][0], v[1][1], t); else texel(pic, v[1][0], v[1][1], 0, t); for (int k = 0; k < 4; k++) o[k] = t[k] * v[2][k]; to = put(o); continue; } // ui.fcg
 		if (isGlow()) { check(p == glowFragmentShader && !state.write && state.blend && state.dfc == GCM_ONE, "the shine is laid over"); at0(0, t); for (int k = 0; k < 3; k++) o[k] = (t[k] + .35f) * v[2][k]; o[3] = t[3]; if (state.test && !(o[3] * 255 > state.ref)) continue; to = put(o); continue; } // glow.fcg
 		if (isDome() || isCloud()) { // dome.fcg, cloud.fcg
-			if (isDome()) { const float *H = haloNow, l = 1 / sqrtf(v[3][0] * v[3][0] + v[3][1] * v[3][1] + v[3][2] * v[3][2]), g = powf(clamp1((v[3][0] * v[4][0] + v[3][1] * v[4][1] + v[3][2] * v[4][2]) * l), H[3]); for (int k = 0; k < 3; k++) o[k] = v[2][k] + H[k] * g; o[3] = .15f; }
+			if (isDome()) { const float *H = haloNow, l = 1 / sqrtf(v[3][0] * v[3][0] + v[3][1] * v[3][1] + v[3][2] * v[3][2]), g = powf(clamp1((v[3][0] * v[4][0] + v[3][1] * v[4][1] + v[3][2] * v[4][2]) * l), H[3]); for (int k = 0; k < 3; k++) o[k] = v[2][k] + H[k] * g; o[3] = .5f; }
 			else { at0(0, t); texel(unit[3], v[1][2], v[1][3], turn1 * w3, m); const float n0 = m[0] - .5f + (t[0] - .5f) * v[3][3], n1 = m[1] - .5f + (t[1] - .5f) * v[3][3], g = clamp1((n0 * v[4][0] + n1 * v[4][1]) * 1.6f + .55f); for (int k = 0; k < 3; k++) o[k] = v[3][k] + v[2][k] * g; o[3] = clamp1(t[3] * v[2][3]); }
 			to = put(o); if (state.write) zb = z; continue;
 		}
@@ -292,7 +293,7 @@ extern "C" void rsxDrawIndexArray(gcmContextData *, u8, u32 at, u32 n, u8 type, 
 				if (caster) { for (int x = 0; x < 3; x++) o.v[0][x] = L[x][0] * p[0] + L[x][1] * p[1] + L[x][2] * p[2] + L[x][3]; o.v[0][3] = 1, o.v[1][0] = a[0], o.v[1][1] = a[1]; t[j] = done.emplace(k, o).first->second; continue; } // cast.vcg
 				if (over) { for (int x = 0; x < 3; x++) o.v[0][x] = p[x]; o.v[0][3] = 1; for (int x = 0; x < 4; x++) o.v[1][x] = a[x], o.v[2][x] = c[x]; t[j] = done.emplace(k, o).first->second; continue; } // ui.vcg
 				if (shimmer) { V q = {0, 0, 0, 1}; for (int x = 0; x < 3; x++) q[x] = p[x] + (nn[x] * 2 - 1) * G[3]; for (int x = 0; x < 4; x++) o.v[0][x] = r[x][0] * q[0] + r[x][1] * q[1] + r[x][2] * q[2] + r[x][3]; float e[3] = {eyeNow[0] - p[0], eyeNow[1] - p[1], eyeNow[2] - p[2]}; const float l = 1 / sqrtf(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]), edge = 1 - fabsf(((nn[0] * 2 - 1) * e[0] + (nn[1] * 2 - 1) * e[1] + (nn[2] * 2 - 1) * e[2]) * l); o.v[1][0] = a[0], o.v[1][1] = a[1]; for (int x = 0; x < 3; x++) o.v[2][x] = G[x] * (kind[0] + kind[1] * edge * edge); t[j] = done.emplace(k, o).first->second; continue; } // glow.vcg
-				if (post) { o.v[0][0] = p[0], o.v[0][1] = p[1], o.v[0][3] = 1, o.v[1][0] = p[0] * .5f + .5f, o.v[1][1] = .5f - .5f * p[1]; for (int x = 0; x < 4; x++) o.v[2][x] = st[x], o.v[3][x] = moving ? a[x] : 0; t[j] = done.emplace(k, o).first->second; continue; } // post.vcg
+				if (post) { o.v[0][0] = p[0], o.v[0][1] = p[1], o.v[0][2] = moving ? p[2] : 0, o.v[0][3] = 1, o.v[1][0] = p[0] * .5f + .5f, o.v[1][1] = .5f - .5f * p[1]; for (int x = 0; x < 4; x++) o.v[2][x] = st[x], o.v[3][x] = moving ? a[x] : 0; t[j] = done.emplace(k, o).first->second; continue; } // post.vcg
 				for (int x = 0; x < 4; x++) o.v[0][x] = r[x][0] * p[0] + r[x][1] * p[1] + r[x][2] * p[2] + r[x][3];
 				if (dome) { for (int x = 0; x < 4; x++) o.v[2][x] = c[x], o.v[3][x] = p[x], o.v[4][x] = sun[x]; t[j] = done.emplace(k, o).first->second; continue; } // dome.vcg
 				if (cloud) { // cloud.vcg

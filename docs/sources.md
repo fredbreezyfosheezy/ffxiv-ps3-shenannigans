@@ -9,11 +9,12 @@
 | Scenery texture quality | Our own | Three choices of mip bias and anisotropic filtering. The local PSL1GHT `rsxTextureFilter` writes the low 13 bits of the bias |
 | Fred’s install and recording, Bahamut actions table | Local files and AGPL facts only | Both weapon joints, motion and effect numbers, seven pictures in client/vfx. The guard and plain hit at 5:47–5:49. See battle.md. |
 | Fred’s local 1.23b effect files | Local only | SCB clip starts, leaf and model links, layer times, RGBA and scale curves in wsc/1030, 1032, 0039, 1031 and abl/0689. Read from data with tools/particles.py. Five more glow textures. |
-| Battle timing and light | Our own | Plain contact frames, trail colours and spark streaks. The clips come from Fred’s install (see battle.md). |
+| Battle timing and light | Our own | Plain contact frames, how fast and wide the lines of a hit are. The clips come from Fred’s install (see battle.md). |
+| Blur in the distance | Fred's install | Blend and default distances read in ffxivgame.exe, strength measured on his recording. The shader is written anew (see shadows.md) |
 | Fred's 1.23b install, recording and La Noscea reference picture | Local only | `data/1C` skill and class icons, `data/75` parchment, `common/default.win32.gtex` target and selection sprites, terrain coordinates from the meshes. Marker movement at 5:30–5:35 and framing at 6:05–6:29 measured by eye. Only the readers and coordinates belong in Git |
 | Fred’s 1.23b install and recording | Local only | Sound headers, music loops, skill schedules, steps and menu comparisons |
 | Bahamut zones.sql and music.yaml | AGPL 3 or later | Zone and battle music numbers and fade modes only |
-| Local 1.23b data/15/D9/00/00.DAT, client/vfx/btl and mgc | Private local assets | Names, timing and curves of the shared hit effects, read for the audit in retail.md. Nothing drawn from them yet |
+| Local 1.23b data/15/D9/00/00.DAT, client/vfx/btl and mgc | Private local assets | Pictures, meshes, timing and curves of the shared hit effects, drawn by hits.h |
 | Xiph libogg, libvorbis and libvorbisfile from the installed PS3 toolchain | BSD | Streaming playback in sound.h |
 | [Seventh Umbral](https://github.com/jpd002/SeventhUmbral), Jean-Philip Desjardins | BSD, 2 clauses | The formats of chunks, textures and layouts. Read, then written anew |
 | [XIVLegacy decomp](https://github.com/XIVLegacy/xivl-decomp) | AGPL 3 or later | Facts: the order of the angles, the layout of skeletons and motions, which picture is what. No text or code taken |
@@ -39,3 +40,9 @@ In `~/Documents/Codex/2026-12-20/the-bahamut-server-code-has-been`, run in Docke
 XIV on Anything 77f6df6 supplied function locations. Fred’s local 1.23b action records, top_snd tables, voice tables, MS ADPCM effects and recording supplied the comparisons in docs/retail.md. Only the pack builder and playback code belong in git.
 
 The follow-up uses the same XIV on Anything index and local recording for menu and target observations. The four synthesized feedback tones it added have been taken out again. No assets were added.
+
+Johnny's looks, the grip and size of the spear and the parts of faces come from Fred's install and his recording alone. That Bone Harpoon is w161/e001 was checked against the numbers in the Bahamut server's item tables.
+
+## The first guildleve, December 31
+
+The plate, its frame and the signs are icons of Fred's install, picked at build time. The order of events, the windows and the places on the screen come from his recording. The text, the people's names, the rules of the companion, the pay and defense are our own.

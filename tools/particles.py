@@ -1,4 +1,4 @@
-"""Read 1.23b skill schedules and their drawing curves. Run with GAME to inspect the five packs."""
+"""Read 1.23b skill schedules, the hits all fights share and their drawing curves. Run with GAME to inspect the packs."""
 from pathlib import Path
 import math
 import re
@@ -6,6 +6,9 @@ import struct
 import sys
 
 PACKS = ('wsc/1030', 'wsc/1032', 'wsc/0039', 'wsc/1031', 'abl/0689')
+# The client plays one strength, one kind of attack and one result for every hit (0x7a19e1). The order is Hits::Set in ps3/hits.h.
+SHARED = 'data/15/D9/00/00.DAT'
+HITS = ('dkpv_l', 'dkpv_crit', 'dkdt_norm', 'dkdt_kill', 'dkpa_totu', 'dkpa_da', 'dmt_sway')
 
 
 def word(data, at):
@@ -80,13 +83,23 @@ def scene(data, models):
         part = parts + 56*word(data, entry)
         label = string(data, word(data, entry+28))
         ids, number = struct.unpack_from('<II', data, part)
-        model, children = None, []
+        model, children, facing, spray = None, [], True, {}
         for k in struct.unpack_from('<%dH' % number, data, ids):
             control = controls + 36*word(data, labels+28*k+20)
             resource, kind = struct.unpack_from('<II', data, control+24)
             name = string(data, word(data, types+24*kind+16))
             if name.endswith('/DrawResource'):
                 model = string(data, resource+16)
+            elif name.endswith(':MatrixRoot'):
+                facing = data[resource+1] == 4  # 5 keeps its place in the world.
+            elif name.endswith('/ManyGenerateFormSphere'):
+                spray['up'] = data[resource+22] == 2
+            elif name.endswith('/ManyGenerateMotionEmission'):
+                f = struct.unpack_from('<12f', data, resource)
+                spray.update(speed=f[3], vary=f[7], fall=f[9], drag=f[11])
+            elif name.endswith('/ManyGenerateDrawLine'):
+                spray.update(life=word(data, resource+44), colours=struct.unpack_from('<8f', data, resource+48),
+                             trail=word(data, resource+80), wide=tuple(data[resource+84:resource+86]))
             elif name.endswith('/GenerateMaster'):
                 master = word(data, resource)
                 at, many = struct.unpack_from('<II', data, master+28)
@@ -102,27 +115,47 @@ def scene(data, models):
             for lane in range(lanes):
                 curves[group, lane] = curve(data, at+12*lane)
         yield dict(id=word(data, entry), children=children, name=label, start=tick/10000, length=word(data, part+40)/10000,
-                   texture=models[model] if model else None, model=model, curves=curves)
+                   texture=models[model] if model else None, model=model, curves=curves, facing=facing, spray=spray)
 
 
-def read(game, path):
-    raw = (Path(game) / 'client/vfx' / path).read_bytes()
-    data = raw[:struct.unpack_from('>I', raw, 12)[0]]
-    calls, target = schedules(data)
+def pictures(data):
     models = {}
     for block in sections(data, b'vmdl'):
         h = word(block, 24)
         if word(block, h+36):
             models[string(block, h)] = string(block, word(block, h+32))[6:]
+    return models
+
+
+def bound(data):
     # A leaf ties the scene to the action. Heavy Thrust stores its target before its caster.
     paths = data.split(b'\0')
     bindings = {paths[i-1].split(b'\\')[-1]: item.split(b'\\')[-4].decode()
                 for i, item in enumerate(paths) if b'\\VLeafIns\\bin\\' in item}
     leaves = {}
     for leaf in sections(data, b'leaf'):
-        action = bindings[string(leaf, word(leaf, 24)+32).encode()]
+        action = bindings.get(string(leaf, word(leaf, 24)+32).encode())
         marker = leaf.index(b'ffev')
         leaves[string(leaf, marker-16)] = action
+    return leaves
+
+
+def shared(game):
+    data = (Path(game) / SHARED).read_bytes()
+    leaves, models, found = bound(data), pictures(data), {}
+    models = {name: 'ring_' + picture if 'ring' in name or 'sonic' in name else picture for name, picture in models.items()}
+    for block in sections(data, b'veff'):
+        action = leaves.get(string(block, word(block, 24)+4))
+        if action in HITS:
+            found[action] = list(scene(block, models))
+    return [found[name] for name in HITS]
+
+
+def read(game, path):
+    raw = (Path(game) / 'client/vfx' / path).read_bytes()
+    data = raw[:struct.unpack_from('>I', raw, 12)[0]]
+    calls, target = schedules(data)
+    models, leaves = pictures(data), bound(data)
     for block in sections(data, b'veff'):
         action = leaves[string(block, word(block, 24)+4)]
         start, duration = calls.pop(action)
@@ -154,31 +187,43 @@ def sample(keys, frame):
 
 def pack(game, names):
     """After the UI pixels. One pair of samples per motion frame, in main memory only."""
-    layers, points, hits = [], [], [0.] * len(PACKS)
+    layers, points, sprays, hits = [], [], [], [0.] * len(PACKS)
+
+    def add(which, part, start, length, where):
+        texture = part['texture']
+        if texture not in names or '減算' in part['name'] or '_sub' in part['name']:
+            return
+        colour, size, turn = part['curves'][52, 0], part['curves'][51, 1], part['curves'].get((65587, 0))
+        count = math.ceil(length * 2) + 1
+        layers.append(struct.pack('>4I5f', which, names.index(texture), len(points), count, start + part['start'], where,
+                                  *(v[0] for v in turn[0][1])) if where == 2 else
+                      struct.pack('>4I5f', which, names.index(texture), len(points), count, start + part['start'], where, 0, 0, 0))
+        for i in range(count):
+            time = i * .5
+            rgba, xy = sample(colour, time), sample(size, time)[:2]
+            if not all(math.isfinite(x) for x in rgba+xy):
+                raise ValueError(texture)
+            points.append(struct.pack('>6f', *rgba, *xy))
+
     for skill, path in enumerate(PACKS):
         for action, target, start, duration, parts in read(game, path):
             if target:
                 hits[skill] = start
             for part in parts:
-                texture = part['texture']
-                if texture not in names or '減算' in part['name'] or '_sub' in part['name']:
-                    continue
-                colour, size = part['curves'][52, 0], part['curves'][51, 1]
-                length = min(part['length'], duration - part['start'])
-                count = math.ceil(length * 2) + 1
-                layers.append(struct.pack('>4I2f', skill, names.index(texture), len(points), count,
-                                          start + part['start'], float(target)))
-                for i in range(count):
-                    time = i * .5
-                    rgba = sample(colour, time)
-                    xy = sample(size, time)[:2]
-                    if not all(math.isfinite(x) for x in rgba+xy):
-                        raise ValueError(action)
-                    points.append(struct.pack('>6f', *rgba, *xy))
+                add(skill, part, start, min(part['length'], duration - part['start']), float(target))
+    for i, parts in enumerate(shared(game)):
+        for part in parts:
+            if part['texture']:
+                add(len(PACKS) + i, part, 0, part['length'], 1. if part['facing'] else 2.)
+            elif 'trail' in part['spray']:
+                f, tint = part['spray'], sample(part['curves'][52, 0], 0)
+                colours = [c * tint[k % 4] for k, c in enumerate(f['colours'])]
+                sprays.append(struct.pack('>3I16f', len(PACKS) + i, int(sample(part['curves'][53, 0], 0)[0]), f['up'], part['start'],
+                                          f['life'], f['speed'], f['vary'], f['fall'], f['drag'], f['trail'], *f['wide'], *colours[:3], colours[3], *colours[4:7]))
     if not all(0 < t < 65 for t in hits[:4]):
         raise ValueError('missing skill contact')
-    print('skills: %d layers, %d samples, target frames %s' % (len(layers), len(points), hits[:4]))
-    return struct.pack('>4sII5f', b'VFX1', len(layers), len(points), *hits) + b''.join(layers + points)
+    print('effects: %d layers, %d samples, %d sprays, target frames %s' % (len(layers), len(points), len(sprays), hits[:4]))
+    return struct.pack('>4s3I5f', b'VFX2', len(layers), len(points), len(sprays), *hits) + b''.join(layers + points + sprays)
 
 
 if __name__ == '__main__':
@@ -192,3 +237,7 @@ if __name__ == '__main__':
                 for key, label in [((54, 0), 'generator'), ((52, 0), 'RGBA'), ((51, 1), 'scale')]:
                     for time, values in layer['curves'].get(key, []):
                         print('   ', label, '%g' % (start+layer['start']+time), *(round(v[0], 5) for v in values))
+    for name, layers in zip(HITS, shared(sys.argv[1])):
+        print(name)
+        for layer in layers:
+            print(' ', layer['id'], layer['start'], layer['length'], layer['texture'], layer['name'], 'faces the eye' if layer['facing'] else 'stands', layer['spray'] or '')

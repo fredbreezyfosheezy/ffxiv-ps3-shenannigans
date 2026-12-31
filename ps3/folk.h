@@ -7,7 +7,7 @@
 struct Folk {
     // In the order of CAST in tools/chara.py, him first.
     static const char *people(u32 cast) {
-        static const char *const all[] = {"Midlander, man", "Midlander, woman", "Miqo'te, woman", "Lalafell, man", "Elezen, man", "Roegadyn, man", "Midlander, woman", "Highlander, man", "Lalafell, woman", "Elezen, woman",
+        static const char *const all[] = {"Midlander, man", "Midlander, woman", "Miqo'te, woman", "Johnny Carbuncle", "Elezen, man", "Roegadyn, man", "Midlander, woman", "Highlander, man", "Lalafell, woman", "Elezen, woman",
                                           "Midlander, man", "Miqo'te, woman", "Roegadyn, man", "Lalafell, man", "Elezen, woman", "Elezen, man", "Midlander, woman", "Lalafell, woman", "Highlander, man", "Miqo'te, woman", "Midlander, man"};
         return cast < sizeof all / sizeof *all ? all[cast] : "Somebody";
     }
@@ -94,7 +94,24 @@ struct Folk {
         if (q == 0) return !strcmp(map, "uldah") ? "In Ul'dah, the jewel of the desert, as those call it who own a part of it. The rest of us call it home.\n\nIf you lose your way, follow the ring. It brings everybody back in the end." :
                            !strcmp(map, "mine") ? "Under Thanalan, and deeper than I like. The way out is up. Whenever you are not sure, go up." : "In Central Thanalan, half a day from the city if your boots are good. Keep the walls in sight and you will not go astray.";
         if (q == 1) return "Whatever nobody else cares to do. You carry things, you guard things, and now and then you hit things.\n\nIt is not a bad life. You meet people. You are meeting me, for one.";
-        if (q == 2) return "A plate of glass and lead, with a saint on it and a promise in it: somebody needs a hand, and somebody else will pay for that.\n\nAsk again when you have settled in. There will be some here before long, and stranger ones than the guilds would sign.";
+        if (q == 2) return "A plate of glass and lead, with a saint on it and a promise in it: somebody needs a hand, and somebody else will pay for that.\n\nIdrielle keeps the plates. You find her by the docks of Limsa Lominsa, and in Cedarwood. Look for the sign beside her name.";
         return "Then fare you well. Mind the steps.";
+    }
+
+    // Whoever has the guildleves, and what one can ask her
+    static const char *clerk() { return "Idrielle"; }
+    enum { ClerkQuestions = 3 };
+    static const char *clerkGreeting() { return "Plates, glass and promises. What can I do for you, adventurer?"; }
+    static const char *clerkQuestion(u32 q) { static const char *const all[ClerkQuestions] = {"Show me a guildleve.", "How does this work?", "Nothing, thank you."}; return all[q]; }
+    static const char *clerkAnswer(u32 q) {
+        if (q == 0) return "You still carry one. One plate at a time: they are made of glass, and so are most promises.";
+        if (q == 1) return "You take a plate and go where it says. Open your journal there and begin. Then the clock runs, and what you are after shows itself.\n\nBe done in time and you are paid on the spot. If not, the plate goes dark for a moment, and you may try again.\n\nAnd do not go alone. K'rhesa has been looking for somebody to walk with.";
+        return "Come back when you feel brave. Or poor. Most people come when they are poor.";
+    }
+    // His companion, when there is nothing to do
+    static const char *friendly(u32 i) {
+        static const char *const all[] = {"I hit what you hit. That is the whole of my plan, and it has worked so far.", "You go first. You have the better hat.", "If one of them turns to me, stab it in the back. I will do the same for you.",
+                                          "Dodo again tonight? I do not mind. I only ask.", "My mother wanted me to mend nets. I told her that nets do not pay by the plate."};
+        return all[i % (sizeof all / sizeof *all)];
     }
 };

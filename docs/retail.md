@@ -86,7 +86,7 @@ The small test in `ps3/desk/travel.cpp` checks the isolated curves and stick tra
 
 Using the XIV on Anything index and the local 1.23b client, I traced RapturePhysicsIgnoreLookAtClip (type at 0x10160a4). Its two handlers at 0x822320 and 0x822400 switch the same setting at 0x65e880 on and off. WeaponAutoConst has its type at 0x10267e4. The frame numbers come from the local MCB command blocks.
 
-Run `python3 tools/contacts.py "$HOME/Games/FINAL FANTASY XIV"` with the map tools' Python environment. It checks command windows and clip rates for nine lancer bodies and the dodo, skipping the cheer. It prints forward reach around each proposed hit. The second spear blow leads with the butt. Head position is only a rough guide for bites, particularly the dodo skills. Neither the retail playback multiplier nor the server's hit time is known.
+Run `python3 tools/contacts.py "$HOME/Games/FINAL FANTASY XIV"` with the map tools' Python environment. It checks command windows and clip rates for nine lancer bodies and the dodo, skipping the cheer. It prints forward reach around each proposed hit. Measured from `n_buki_l`, all three plain blows lead with the blade. Head position is only a rough guide for bites, particularly the dodo skills. Neither the retail playback multiplier nor the server's hit time is known.
 
 ## Battle movement dispatch
 
@@ -128,7 +128,20 @@ Made on the combined tree. The recording was compared frame by frame around 346.
 
 ### The game's own hit effects
 
-`data/15/D9/00/00.DAT` holds the effects all fights share: 248 schedules, 197 scenes. `normal_dam` in it is the schedule every plain attack of the spear calls. It holds only an ActionSelectDamageMcc clip. The names below suggest what it picks from. The rule itself is not read yet.
+`data/15/D9/00/00.DAT` holds the effects all fights share: 248 schedules, 197 scenes. `normal_dam` in it is the schedule every plain attack of the spear calls. It holds only an ActionSelectDamageMcc clip.
+
+What that picks was read in the client at 0x7a1810 with llvm-objdump. One word of the result decides. Bits 27 to 30 say what sort of result it is, 1 for damage. Then:
+
+| Bits | Picks | Values |
+| --- | --- | --- |
+| 0 and 1 | Strength | 0 dkpv_s, 1 dkpv_m, 2 dkpv_l, 3 dkpv_crit |
+| 2 to 5 | Attack | 1 dkpa_zan, 2 dkpa_totu, 3 dkpa_da, 4 dkpa_sya, 5 dkpa_mu |
+| 6 to 8 | One more, 1 to 3 | Not followed |
+| 9 to 14 | Result | 1 dkdt_sway and nothing else, 3 dkdt_norm, 4 dkdt_kill, 6 dkdt_pier, 7 to 10 shields and magic shields, 11 to 20 knocked back, 24 dkdt_blin |
+
+All of them play together. The word came from the server, so the files do not say when a hit is large.
+
+Lines without a picture (line_middle, rline) are ManyGenerateDrawLine: sprays of lines with their number, life, two colours, speed, drag, fall, length and widths. The second byte of MatrixRoot is 4 for what faces the eye and 5 for what stands in the world. That is a reading of ours: it fits every scene that has angles.
 
 | Group in the pack | Names | Length in frames | What it says |
 | --- | --- | ---: | --- |
@@ -138,7 +151,7 @@ Made on the combined tree. The recording was compared frame by frame around 346.
 | | dmt_sway, dkbl_prot, dkdt_blin | 22 to 28 | Evaded, protected, blind |
 | | comb_lv1 to comb_lv4 | 36 to 42 | Probably combos, with sounds 8BE0004D to 50 |
 
-dkpv_m is a glow of glo_4_0: warm white for 2.5 frames, twice as wide by 4.5, pink-brown and gone by 15. dkdt_norm is a ring of hit_sonic over 22 frames. dkpa_totu is three layers of kona1 over 9 to 12. The recording shows the same at 348.2 to 348.5 s: white-gold, then a pink-brown haze. There is no trail behind the spear and no flying sparks in these frames. `particles.scene` reads these scenes unchanged. The lines in dkpv and the ring need their meshes or a flat stand-in.
+dkpv_m is a glow of glo_4_0: warm white for 2.5 frames, twice as wide by 4.5, pink-brown and gone by 15. dkdt_norm is a ring of hit_sonic over 22 frames. dkpa_totu is three layers of kona1 over 9 to 12. The recording shows the same at 348.2 to 348.5 s: white-gold, then a pink-brown haze. There is no trail behind the spear. Rays and thin sparks do fly: an earlier version of this page said they do not, which was wrong. They are the sprays above.
 
 The target schedules of the skills hold ActionSelectDamageMcc 1, 2, 0 and 6 frames after they begin (True, Vorpal, Feint, Heavy). Ours shows the number at 0 for all.
 
@@ -148,9 +161,9 @@ client/vfx/btl/0001 and 0002 are named shoot_at and belong to bows, though their
 
 | Part | From the game | Ours |
 | --- | --- | --- |
-| Plain hit | Motion, voice and swing frames, swing and hit sounds | Flash borrowed from True Thrust, sparks, trail, contact frame (measured from the motion) |
-| Skills | Motions, schedules, sounds, 23 of 81 effect units | Flat drawing, placement, no meshes, no distortion. Trail |
-| Hurt | Four directions, motions | Red sparks. Angle limits. How much a light hit shows |
+| Plain hit | Motion, voice and swing frames, swing and hit sounds, the light of the hit | Contact frame (measured from the motion). How fast and wide the lines are |
+| Skills | Motions, schedules, sounds, 23 of 81 effect units | Flat drawing, placement, no meshes, no distortion |
+| Hurt | Four directions, motions | Angle limits. How much a light hit shows |
 | Dodo | Body, motions, calls, spacing by eye | When it bites, reach, wandering, levels 9 to 14, a named one |
 | Numbers | Font, hop timed from the recording | Large gold ones for skills and critical hits. No picture of those in the recording |
 | Rules | Costs, recasts, about a third of a thousand TP a hit | Damage, hit, critical, daze, experience, healing, automatic turning to the enemy |
@@ -172,7 +185,27 @@ The small light at the left of the target gauge is green for near and red for fa
 
 ### Order of work
 
-1. Plain hits, critical hits and killing blows from 15/D9, in place of our flash, sparks and trail.
+1. Done on December 31: hits, critical hits and killing blows from 15/D9. See [battle](battle.md).
 2. Words, two log windows, row frame and target panel as in the recording. Remove what is only for tests from the player's menu.
 3. Drawing the spear, ground under the feet, ambience.
 4. The leve window, party list and status icons, together with the first leve and companion.
+
+## Fred's console, December 31, 2026
+
+Log of 10:49 to 10:51 (`work/results/console/view.log`), the build with the retail hits and the blur of 0.45. The self test ended with 0 errors.
+
+| Where | Pictures a second while playing |
+| --- | --- |
+| Limsa Lominsa, deep shadows | 30 to 35 |
+| Lower La Noscea, light shadows | 58 to 60 |
+| Lower La Noscea, deep shadows and creases | mostly 49 to 60, down to 43 |
+
+The blur in the distance costs 1.7 ms in the mine. Outside, leaving it out changes little, because far models are then drawn finer. Creases cost 3 to 4 ms. The heaviest view is the sky of Ul'dah at 18 o'clock: 6077 draws, 33.8 ms.
+
+## A guildleve in the recording, December 31, 2026
+
+What the recording shows, in order: levemete's menu, "Leve Selection", a window with title, client, text, reward, duration 30 minutes, place and objective with the plate on the right, then a window for the difficulty. The plate glows over him for about two seconds. Title, objective, clock and count stand on the left above, the target's name with a sign. At the end a line across the picture and a blue column of light, then a window with gil, bonus and the time taken, and a choice where to go.
+
+Ours follows that order. Different on purpose: no allowances, a failed plate can be begun again at once, and only one leve exists. Not done: aetheryte nodes, the game's own light for beginning and end, its jingles, and items as reward.
+
+Console, log of 12:55 on December 31: 30.0 pictures a second with the setting of 30, and the test ended with 0 errors. That is the build before this one.

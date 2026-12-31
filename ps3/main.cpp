@@ -704,6 +704,7 @@ struct Shadows {
             rsxBindVertexArrayAttrib(context, GCM_VERTEX_ATTRIB_TEX0, 0, body.lookAt[who.level] + 4, Body::Look, 4, F16, GCM_LOCATION_RSX);
             for (u32 i = l.mesh; i < l.mesh + l.meshes; i++) {
                 const Body::Mesh &m = body.meshes[i];
+                if (!m.shows(who.worn)) continue;
                 const bool holes = m.flags & (Test | Blend);
                 rsxSetAlphaTestEnable(context, holes ? GCM_TRUE : GCM_FALSE);
                 if (holes) setPicture(f.unit[Programs::Base], &body.textures[m.texture], body.pixelsAt + body.textures[m.texture].at), rsxSetAlphaFunc(context, GCM_GREATER, 100);
@@ -730,15 +731,18 @@ static bool deepShade() { return shadows.wanted() && shadows.deep; }
 //
 // The last step also draws out what goes by while the view turns, as long as the shutter of a camera would. How far something has
 // gone is worked out for the corners of 32 x 18 squares, as if everything stood on the ground he stands on, or 40 m away where
-// there is none. He himself stays sharp.
+// there is none. He himself does not go by. What he and others do with their arms and legs is added by smear.h.
+#include "smear.h"
 struct Focus {
-    static constexpr f32 Begin = 26, Full = 220, Most = .18f; // Metres: where it begins and where it is at its worst. And how bad that is.
+    static constexpr f32 Begin = 25, Full = 195, Most = .45f; // Metres: where it begins and where it is at its worst, as the client has them before a
+    // map says otherwise. And how bad that is, measured on the ridges of the recording. See docs/shadows.md.
     enum { Shrink = 4, Wide = 32, High = 18, Corners = (Wide + 1) * (High + 1), Turns = 3 };
     u32 at[2] = {}, wide = 0, high = 0, cornersAt = 0, indexAt = 0;
     bool on = true, moves = true, room = false;
     // For what goes by: where each corner is, and how far it has gone in shares of the screen.
     struct Going { f32 x, y, u, v; } going[Corners];
     Camera before;
+    Smears smears;
     bool known = false; // Whether `before` is where the eye was one picture ago
     f32 most = 0;       // How far anything has gone
     u32 goingAt[Turns] = {}, squaresAt = 0, turn = 0;
@@ -764,7 +768,7 @@ struct Focus {
         rsxAddressToOffset(local, &goingAt[0]);
         for (int i = 0; i < Turns; i++) goingLocal[i] = local + bytes * i, goingAt[i] = goingAt[0] + bytes * i;
         toLocal(local + bytes * Turns, squares.data(), squares.size() * 2), squaresAt = goingAt[0] + bytes * Turns;
-        return room = true;
+        return room = smears.open();
     }
     u32 pitch() const { return (wide * 4 + 63) & ~63u; }
     bool wanted() const { return (on || moves) && room; }
@@ -780,15 +784,16 @@ struct Focus {
         const f32 share = fmaxf(.32f, fminf(.6f, .009f / fmaxf(passed, .001f))); // How much of the time between two pictures the shutter is open: 1/110 of a second, or a third of it
         const Camera was = before;
         before = now, known = true, most = 0;
-        if (jump || !moves) return;
+        smears.many = smears.count = 0;
+        if (!moves) { smears.picture++; return; }
         f32 middle[3] = {9, 9, 1}; // Him on the screen, and how large
         if (him) {
             const f32 d[3] = {him[0] - now.eye[0], him[1] - now.eye[1], him[2] - now.eye[2]}, w = dot(d, now.forward);
             if (w > .2f) middle[0] = now.across * dot(d, now.right) / w, middle[1] = now.tall * dot(d, now.up) / w, middle[2] = w / (now.tall * size);
         }
-        Going *g = going;
-        for (int j = 0; j <= High; j++) for (int i = 0; i <= Wide; i++, g++) {
-            const f32 x = 2.f * i / Wide - 1, y = 1 - 2.f * j / High, a = x / now.across, b = y / now.tall;
+        // How far what stands still has gone at a place of the screen. Gives back the length of that.
+        auto scenery = [&](f32 x, f32 y, f32 &goesU, f32 &goesV) {
+            const f32 a = x / now.across, b = y / now.tall;
             f32 way[3], q[3];
             for (int k = 0; k < 3; k++) way[k] = now.forward[k] + now.right[k] * a + now.up[k] * b;
             const f32 down = floor - now.eye[1], w = way[1] < -1e-3f && down < 0 ? fminf(Far, down / way[1]) : Far;
@@ -796,8 +801,12 @@ struct Focus {
             const f32 deep = fmaxf(.1f, dot(q, was.forward));
             f32 u = (x - was.across * dot(q, was.right) / deep) * .5f * share, v = (was.tall * dot(q, was.up) / deep - y) * .5f * share;
             const f32 dx = (x - middle[0]) * now.tall / now.across, dy = y - middle[1], off = sqrtf(dx * dx + dy * dy) * middle[2], soft = fmaxf(0, fminf(1, (off - .8f) / .9f)), long_ = sqrtf(u * u + v * v), k = soft * soft * (3 - 2 * soft) * (long_ > Longest ? Longest / long_ : 1);
-            *g = {x, y, u * k, v * k}, most = fmaxf(most, long_ * k);
-        }
+            goesU = u * k, goesV = v * k;
+            return long_ * k;
+        };
+        Going *g = going;
+        if (!jump) for (int j = 0; j <= High; j++) for (int i = 0; i <= Wide; i++, g++) g->x = 2.f * i / Wide - 1, g->y = 1 - 2.f * j / High, most = fmaxf(most, scenery(g->x, g->y, g->u, g->v));
+        smears.gather(seen, now, was, share, Longest, !jump, scenery);
     }
 
     static void look(s32 unit, u32 offset, u32 w, u32 h, u32 rows, bool mix) {
@@ -838,13 +847,27 @@ struct Focus {
         look(f->unit[Programs::Base], scene_offset, display_width, display_height, color_pitch, false);
         look(f->unit[Programs::Second], scene_offset, display_width, display_height, color_pitch, true);
         look(f->unit[Programs::Mask], at[0], wide, high, pitch(), true);
-        if (!goes) return fill();
+        auto bodies = [&]() { // Over that, whoever moves by himself
+            if (!smears.count) return;
+            if (!goes) {
+                programs.begin(Programs::Move);
+                const Programs::Fragment &m = programs.use(Programs::Plain);
+                const f32 step[4] = {w, h, on ? Most : 0, 0};
+                programs.set(Programs::Step, step);
+                look(m.unit[Programs::Base], scene_offset, display_width, display_height, color_pitch, false);
+                look(m.unit[Programs::Second], scene_offset, display_width, display_height, color_pitch, true);
+                look(m.unit[Programs::Mask], at[0], wide, high, pitch(), true);
+            }
+            smears.lay();
+        };
+        if (!goes) { fill(); return bodies(); }
         turn = (turn + 1) % Turns;
         toLocal(goingLocal[turn], going, sizeof going);
         rsxInvalidateVertexCache(context);
         rsxBindVertexArrayAttrib(context, GCM_VERTEX_ATTRIB_POS, 0, goingAt[turn], sizeof(Going), 2, GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
         rsxBindVertexArrayAttrib(context, GCM_VERTEX_ATTRIB_TEX0, 0, goingAt[turn] + 8, sizeof(Going), 2, GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
         rsxDrawIndexArray(context, GCM_TYPE_TRIANGLES, squaresAt, Wide * High * 6, GCM_INDEX_TYPE_16B, GCM_LOCATION_RSX);
+        bodies();
     }
 };
 static Focus focus;
@@ -955,16 +978,22 @@ static void pose() {
         if (p.level != s32(level) || (poses.picture + turn) % every == 0) poses.renew(p, level);
         if (p.level >= 0) seen.push_back({&p, away});
     };
+    auto carry = [&](Person &lance, Person &who, bool inHand, bool has) { // A spear, wherever its owner has it now
+        if (!has || who.level < 0) return poses.drop(lance);
+        lance.holder = &who, lance.holds = inHand ? 0 : 1, lance.size = who.body->long_, lance.shown = who.shown;
+        memcpy(lance.at, who.at, sizeof lance.at);
+        if (lance.level < 0) poses.renew(lance, 0); // It does not bend.
+        if (lance.level >= 0) seen.push_back({&lance, &who == &hero ? 0 : seen.back().away});
+    };
     if (walking) look(hero, 0, true);
-    if (walking && battle.can() && hero.level >= 0) { // His spear, wherever he has it now
-        spear.holder = &hero, spear.holds = battle.inHand ? 0 : 1, spear.size = hero.body->long_;
-        memcpy(spear.at, hero.at, sizeof spear.at);
-        if (spear.level < 0) poses.renew(spear, 0); // It does not bend.
-        if (spear.level >= 0) seen.push_back({&spear, 0});
-    } else poses.drop(spear);
+    carry(spear, hero, battle.inHand, walking && battle.can());
+    // His companion always has the finest body. Only that one knows how to fight.
+    Person *const friend_ = people.away ? nullptr : battle.friend_();
+    if (friend_) look(*friend_, 1, true), carry(battle.ally.lance, *friend_, battle.ally.inHand, friend_->body->hand >= 0);
+    else poses.drop(battle.ally.lance);
     static std::vector<std::pair<f32, u32>> near; // The nearest first, as the finest bodies go to whoever comes first.
     near.clear();
-    if (!people.away) for (u32 i = 0; i < crowd.people.size(); i++) { const f32 *at = crowd.people[i].at, x = at[0] - camera.eye[0], z = at[2] - camera.eye[2]; near.push_back({x * x + z * z, i}); }
+    if (!people.away) for (u32 i = 0; i < crowd.people.size(); i++) if (&crowd.people[i] != friend_) { const f32 *at = crowd.people[i].at, x = at[0] - camera.eye[0], z = at[2] - camera.eye[2]; near.push_back({x * x + z * z, i}); }
     std::sort(near.begin(), near.end());
     for (const auto &n : near) look(crowd.people[n.second], n.second, false);
     std::sort(seen.begin(), seen.end(), [](const Seen &a, const Seen &b) { return a.away < b.away; });
@@ -1002,7 +1031,7 @@ static void drawShine(Counts &count) {
         rsxSetCullFace(context, halo ? GCM_CULL_FRONT : GCM_CULL_BACK);
         for (u32 i = l.mesh; i < l.mesh + l.meshes; i++) {
             const Body::Mesh &m = body.meshes[i];
-            if (m.flags & Blend) continue;
+            if (m.flags & Blend || !m.shows(p.worn)) continue;
             setPicture(f.unit[Programs::Base], &body.textures[m.texture], body.pixelsAt + body.textures[m.texture].at);
             rsxDrawIndexArray(context, GCM_TYPE_TRIANGLES, body.indexAt + 2 * m.first, m.indices, GCM_INDEX_TYPE_16B, GCM_LOCATION_RSX);
             count.draws++, count.triangles += m.indices / 3;
@@ -1084,6 +1113,7 @@ static void drawPeople(Counts &count) {
             stand(p, near);
             for (u32 i = l.mesh; i < l.mesh + l.meshes; i++) {
                 const Body::Mesh &m = body.meshes[i];
+                if (!m.shows(p.worn)) continue;
                 const PackTexture *t = &body.textures[m.texture];
                 const u64 which = u64(t[0].at) << 32 | (near ? t[1].at : ~0u);
                 if (which != last) {
@@ -1519,7 +1549,7 @@ static bool open(u32 n) {
     if (map.head.spots) camera.stand(map.head.spot[0]);
     if (map.head.open) sky.over(map.head.open - 1);
     walking = false;
-    crowd.leave(poses), seen.clear(), shadows.forget(), focus.known = false;
+    poses.drop(battle.ally.lance), crowd.leave(poses), seen.clear(), shadows.forget(), focus.known = false;
     if (hidden.open((std::string(ASSETS) + names[n] + ".seen").c_str(), map.head.places)) printf("VIEW what can be seen from where: %.1f MB\n", hidden.data.size() / 1048576.);
     ground.cells.clear(), ground.walls.close(), camera.free = 0;
     if (hero.body && ground.open((std::string(ASSETS) + names[n] + ".ground").c_str())) {
@@ -1548,7 +1578,7 @@ static void __attribute__((unused)) go(u32 spot) {
     const float *s = map.head.spot[spot], *home = ground.head.stand;
     if (!hero.put(ground, back ? home[0] : s[0], back ? home[2] : s[2])) return;
     hero.yaw = camera.yaw = (back ? home[3] : s[3]) * .0174533f, hero.speed = 0;
-    crowd.leave(poses), gathered();
+    poses.drop(battle.ally.lance), crowd.leave(poses), gathered();
     play.arrive(play.key, false);
 }
 static void __attribute__((unused)) wear(u32 who) { // Turns him into another one of the cast.
@@ -1559,6 +1589,7 @@ static void __attribute__((unused)) wear(u32 who) { // Turns him into another on
     for (int c = 0; c < Body::Clips; c++) hero.time[c] = fmodf(hero.time[c], fmaxf(1, hero.how().length(c)));
     battle.drawn = battle.inHand = false, battle.engaged = battle.blow = -1;
     if (gear.bodies.size() > 3 && !gear.teach(*hero.body, play.settings.me)) printf("VIEW he cannot learn to fight\n");
+    if (gear.bodies.size() > 3) battle.learn();
 }
 // While a map is being read there is nothing else to see. Every one of the buffers for the screen gets this picture.
 static void __attribute__((unused)) curtain(u32 n, const char *says = "One moment...") {
@@ -1826,7 +1857,7 @@ int main() {
         for (const auto &l : lanterns) {
             if (names[n] != l.name || !lamps.head.bricks || !hero.put(ground, l.x, l.z)) continue;
             if (sky) sky.hour = 21.5f, sky.weather = sky.before = 0, sky.live(0, false);
-            hero.yaw = l.yaw, crowd.leave(poses), gathered();
+            hero.yaw = l.yaw, poses.drop(battle.ally.lance), crowd.leave(poses), gathered();
             static const char *const how[] = {"with the lamps", "without them", "while the view turns", "the same without blur"};
             for (int way = 0; way < 4 && running; way++) {
                 lamps.on = way != 1, focus.moves = way != 3;
@@ -1881,7 +1912,7 @@ int main() {
                 if (!contact && !peak && i % 30 != 29 && i > 90) continue; // Pictures of the beginning, and later one a second
                 polled(), camera.yaw = hero.yaw + .8f, camera.pitch = -.15f, camera.follow(hero.at, far, hero.body->tall * hero.size * .96f);
                 const s64 b = sysGetSystemTime();
-                pose(), battle.watch(spear), play.show(1 / 30.f), draw(), waitRsx();
+                pose(), play.show(1 / 30.f), draw(), waitRsx();
                 all += sysGetSystemTime() - b;
                 if (contact && !save("test-" + names[n] + "-skill-" + std::to_string(battle.impact.skill) + ".ppm", 1)) failed = 4;
                 if (peak && !save("test-" + names[n] + "-light-" + std::to_string(battle.impact.skill) + ".ppm", 1)) failed = 4;
@@ -1890,7 +1921,39 @@ int main() {
             }
             printf("VIEW   a fight: %.1f seconds, %s, he has %d of %d HP and %u experience, %.3f ms a step for all %u beasts\n", i / 30., battle.fallen ? "he fell" : battle.foes[0].state == Battle::Dead ? "he won" : "nobody won", battle.self.hp, battle.self.mostHp, battle.self.exp, thinking / 1000. / std::max(1, i), u32(battle.foes.size()));
             if (i >= 1800) failed = 5;
-            battle.fresh = false, battle.grow(11, 4859), battle.rise(), battle.enter(), play.log.clear(), play.rolled = 0, play.letGo(), play.ui.begin(), shine.who = nullptr;
+            // A whole guildleve with his companion, without pictures, and then one that nobody finishes. The first is won, the second is not.
+            if (names[n] == Leve::map()) {
+                battle.fallen = false, battle.grow(11, 4859), battle.self.hp = battle.self.mostHp, battle.ally.with = true, battle.leve = {};
+                hero.put(ground, ground.head.stand[0], ground.head.stand[2]);
+                const bool begun = battle.leve.take() && battle.begin(1);
+                const s64 a = sysGetSystemTime();
+                int steps = 0;
+                for (; begun && steps < 20 * 60 * 30 && battle.leve.state == Leve::Running && !battle.fallen && running; steps++) {
+                    if (steps % 300 == 0) polled();
+                    if (battle.engaged < 0) for (u32 k = 0; k < battle.foes.size(); k++) { // On to the next one
+                        const Battle::Foe &f = battle.foes[k];
+                        if (!Battle::marked(f) || f.state == Battle::Dead) continue;
+                        const Person &p = battle.body(f);
+                        for (int j = 0; j < 16; j++) if (hero.put(ground, p.at[0] + 2 * sinf(j * .3926991f), p.at[2] + 2 * cosf(j * .3926991f))) break;
+                        battle.engage(k);
+                        break;
+                    }
+                    crowd.live(ground, &hero, 1 / 30.f), battle.live(1 / 30.f), hero.step(ground, 0, 0, 0, 1 / 30.f, &crowd.people);
+                    const Battle::Foe *f = battle.foe();
+                    if (f && battle.gap(*f) > 3) battle.engaged = -1; // It has gone where he does not follow here.
+                    for (u32 k = 0; k < Battle::Skills; k++) if (battle.drawn && !battle.wrong(k)) battle.use(k);
+                }
+                const bool won = battle.leve.state == Leve::Won;
+                printf("VIEW   a guildleve: %s after %.0f seconds, %u of %d, %u gil, he has %d HP and his companion %d, %.3f ms a step\n", won ? "won" : battle.fallen ? "he fell" : "NOT WON", steps / 30., battle.leve.done, int(Leve::Goal), battle.paid, battle.self.hp, battle.ally.hp, (sysGetSystemTime() - a) / 1000. / std::max(1, steps));
+                battle.leve = {}, battle.fallen = false, poses.drop(battle.ally.lance), crowd.leave(poses), gathered(), hero.put(ground, ground.head.stand[0], ground.head.stand[2]);
+                battle.leve.take();
+                const bool again = battle.begin(0);
+                battle.leve.left = .1f;
+                for (int j = 0; j < 10; j++) crowd.live(ground, &hero, 1 / 30.f), battle.live(1 / 30.f);
+                if (running && (!won || !again || battle.leve.state != Leve::Lost)) printf("VIEW   the guildleve does not do what it should\n"), failed = 5;
+                battle.leve = {}, battle.paid = 0;
+            }
+            battle.words.clear(), battle.fresh = false, battle.grow(11, 4859), battle.rise(), poses.drop(battle.ally.lance), crowd.leave(poses), gathered(), play.log.clear(), play.rolled = 0, play.letGo(), play.ui.begin(), shine.who = nullptr;
         }
         // The sky at four hours of a day, and what it costs.
         if (!sky || !map.head.open) continue;
@@ -1928,6 +1991,8 @@ int main() {
 #else
     play.settings.load(play.settingsPath.c_str()), play.apply(), wear(play.settings.me);
     battle.grow(play.settings.level, play.settings.exp), battle.self.hp = battle.self.mostHp;
+    battle.leve = {}, play.keeps = true;
+    if (play.settings.leve) battle.leve.take();
     u32 at = 0, tried = 0;
     for (u32 i = 0; i < names.size(); i++) if (names[i] == "limsa") { at = i; break; }
     for (; tried < names.size(); tried++) {
@@ -2035,7 +2100,6 @@ int main() {
         if (walking) camera.follow(hero.at, orbit.range(far), hero.body->tall * hero.size * .96f, seconds);
         if (sky) sky.live(seconds, true);
         pose();
-        if (walking) battle.watch(spear);
         const s64 b = sysGetSystemTime();
         bending += b - a, made += poses.made, inView += seen.size();
 #ifdef VIEW_AUDIO

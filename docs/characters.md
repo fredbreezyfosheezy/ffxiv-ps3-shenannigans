@@ -34,7 +34,8 @@ They are PWIB files: at 8 where the directory begins, at 12 where the pixels beg
 
 - As in the maps, but every MDL carries its own box: chunk AABB, in it COMP with the lowest and highest corner.
 - Usage 15 are four joints per corner, -1 for none. Usage 14 are their weights, 255 is one. A joint number counts the ENVD chunks of the mesh, whose first number leads to the joint's name.
-- PGRP chunks name parts that can be left out (`atr_...`). Everything is drawn for now.
+- PGRP chunks name parts that can be left out (`atr_...`): how many triangles, where their numbers begin (u16), where the name is, each u32. `without` in `tools/chara.py` leaves them out. `atr_fv_a` to `e` in a face are what a player can choose: beards, painted cheeks and noses, scars, earrings. Until December 31 all of them were drawn at once, which looked like hair coming through the skin. `has` in `one()` says which somebody has. `atr_kam` is the hair under a hat. `atr_mv_`, `atr_tv_`, `atr_sv_` are extra pieces of hats, coats and shoes, `atr_sne` and `atr_hiz` shins and knees of trousers.
+- **Simpler bodies** (from 6 m): skin and hair are made simpler one by one, so the scalp came through the hair. Now the scalp lies up to 3 cm deeper wherever hair or a hat covers it (`covered`), but not the ears.
 - Face and hair bring joints of their own. Their parent has the top bit set, the low 16 bits are a joint of the body (47, the head).
 
 ## Skeleton
@@ -100,3 +101,19 @@ The game's table of dyes (the colours are ours, in `tools/chara.py`), the parts 
 ## Face shine, December 31
 
 Fred saw plastic-looking faces. In tools/chara.py the fs material used the full green channel of the shine picture. Try 28% before compression. This is a visual choice. Eye highlights, brows, clothes and the world shader stay as they were. A fresh build with the old tool and one with this change differed in one shine texture per character across all 21. Check cheeks and forehead in sunlight and shade, with the targeting glow off.
+
+## Johnny Carbuncle
+
+`JOHNNY` in `tools/chara.py`, place 3 of `CAST`, who Fred walks around with. Read off the recording of December 30, 2026, at 0:24, 0:40 and 3:50. Nothing came from the server or its database.
+
+| | |
+| --- | --- |
+| Body, face, hair | c005, f001, h004 without the part under the cap, no beard |
+| Cap, coat, gloves, boots | e013, the coat in colouring 6, all without their extra pieces |
+| Trousers, belt | e005, `pch` e006 |
+
+The colours are by eye. **Not as in the recording:** his collar is dark here and light olive there, the skirt has diamonds in two tones and there it has one, and which of the faces f001 to f008 is his is a guess.
+
+**Hair and cap, December 31.** The hair through his face came from the cap, as Fred thought: hair that a cap covers was cut at the cap's rim, and pieces of it stuck out in front. `tuck()` in `tools/chara.py` now leaves out only what is really inside the cap. Without the cap he has all his hair.
+
+**What comes off.** A mesh says for each of the six `SLOTS` whether it needs it worn or bare (6 bits each in its flags, see `body()`). `Slot` in `hero.h` has the same order. Only Johnny has the bare parts, as they cost memory. All other people keep their clothes.

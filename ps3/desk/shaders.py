@@ -132,10 +132,10 @@ def main(folder):
                 elif n=='small': c4=[P('base',x,y) for x in(-1,1) for y in(-1,1)]; want=np.append(sum(c[:3]*c[3] for c in c4)/4,sum(c[3] for c in c4)/4)
                 elif n=='soft': want=P('base',0,0)*.227+(P('base',1.3846,1.3846)+P('base',-1.3846,-1.3846))*.3162+(P('base',3.2308,3.2308)+P('base',-3.2308,-3.2308))*.0703
                 elif n=='move':
-                    t,b=P('base',0,0),P('mask',0,0); f=sat(t[3]*1.02-.02)*step[2]; k=sat(2*f); w=b[:3]/max(b[3],.02)
-                    m=sum(pic('second',at[:2]+way[:2]*v+step[:2]*np.array([x,y])*k) for v,x,y in((-.5,-.5,-1.5),(-.3,1.5,-.5),(-.1,0,0),(.1,0,0),(.3,.5,1.5),(.5,-1.5,.5)))[:3]/6; want=np.append(m+(w-m)*sat(2*f-1),1.)
+                    t,b=P('base',0,0),P('mask',0,0); f=sat(t[3]*1.02-.02)*step[2]; k=sat(3.3333*f); w=b[:3]/max(b[3],.02)
+                    m=sum(pic('second',at[:2]+way[:2]*v+step[:2]*np.array([x,y])*k) for v,x,y in((-.5,-.5,-1.5),(-.3,1.5,-.5),(-.1,0,0),(.1,0,0),(.3,.5,1.5),(.5,-1.5,.5)))[:3]/6; want=np.append(m+(w-m)*sat(1.4286*f-.4286),1.)
                 else:
-                    t,b=P('base',0,0),P('mask',0,0); m=sum(P('second',x,y) for x,y in((-.5,-1.5),(1.5,-.5),(.5,1.5),(-1.5,.5)))/4; f=sat(t[3]*1.02-.02)*step[2]; w=b[:3]/max(b[3],.02); c=t[:3]+(m[:3]-t[:3])*sat(2*f); want=np.append(c+(w-c)*sat(2*f-1),1.)
+                    t,b=P('base',0,0),P('mask',0,0); m=sum(P('second',x,y) for x,y in((-.5,-1.5),(1.5,-.5),(.5,1.5),(-1.5,.5)))*.2+t*.2; f=sat(t[3]*1.02-.02)*step[2]; w=b[:3]/max(b[3],.02); c=t[:3]+(m[:3]-t[:3])*sat(3.3333*f); want=np.append(c+(w-c)*sat(1.4286*f-.4286),1.)
                 off=abs(out-want).max()/max(1,abs(want).max()); worst[n]=max(worst.get(n,(0,))[0],off),steps,reads; continue
             if n in('ui','glow'):
                 X=g.uniform(0,1,4)
@@ -144,7 +144,7 @@ def main(folder):
             if n=='dome':
                 way,sun=A[5],A[6]/np.linalg.norm(A[6][:3]); B={**A,6:sun,7:np.append(A[7][:3],g.uniform(1,256))}
                 if turn%2: B[5]=way=sun*3+g.uniform(-.2,.2,4)
-                out,steps,reads=fragment(p,B,None,{}); want=np.append(A[4][:3]+B[7][:3]*sat(dot(way,sun)/np.linalg.norm(way[:3]))**B[7][3],.15); off=abs(out-want).max(); worst[n]=max(worst.get(n,(0,))[0],off),steps,reads; continue
+                out,steps,reads=fragment(p,B,None,{}); want=np.append(A[4][:3]+B[7][:3]*sat(dot(way,sun)/np.linalg.norm(way[:3]))**B[7][3],.5); off=abs(out-want).max(); worst[n]=max(worst.get(n,(0,))[0],off),steps,reads; continue
             if n=='cloud':
                 X={k:g.uniform(0,1,4) for k in ('base','bump')}; B={**A,6:g.uniform(0,1,4)}
                 def look(u,c): k=q[u]; assert abs(c[:2]-(at[:2] if k=='base' else at[2:4])).max()<1e-3; return X[k]
@@ -211,7 +211,7 @@ def main(folder):
                 if lampy: W[13]=hang; W[14]=c_[:3]*un['tint'][:3]*un['lamp'][:3]*(1-sh)*(1-end)*(.78+.22*dot(N,un['up']))*sat(un['lamp'][3]-pos[3]*.05)
             elif n=='cast': W={0:where+[1],7:a_}
             elif n=='post': W={0:[p_[0],p_[1],0,1],7:[p_[0]*.5+.5,.5-.5*p_[1],un['step'][0],un['step'][1]],8:un['step']}
-            elif n=='move': W={0:[p_[0],p_[1],0,1],7:[p_[0]*.5+.5,.5-.5*p_[1],un['step'][0],un['step'][1]],8:un['step'],9:a_}
+            elif n=='move': W={0:[p_[0],p_[1],p_[2],1],7:[p_[0]*.5+.5,.5-.5*p_[1],un['step'][0],un['step'][1]],8:un['step'],9:a_}
             elif n=='ui': W={0:o,7:a_,8:c_}
             elif n=='glow': o2=np.append(p_[:3]+N*un['glow'][3],1); v=un['eye'][:3]-p_[:3]; e=1-abs(dot(N,v/np.linalg.norm(v))); W={0:[un['r%d'%k]@o2 for k in range(4)],7:a_,8:np.append(un['glow'][:3]*(un['kind'][0]+un['kind'][1]*e*e),1)}
             elif n=='dome': W={0:pos,7:c_,8:o[:3],9:un['sun'],10:un['glow']}

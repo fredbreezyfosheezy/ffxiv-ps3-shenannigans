@@ -33,7 +33,7 @@ December 30, 2026, evening. Five maps, 41 people, a day with weather, lamps, col
 **Known gaps**
 
 - Limsa's airship deck needs its lift. Aetherytes are not drawn. Limsa and La Noscea are not in the browser page (`mac/maps` has three maps).
-- His spear is a Bronze Spear, the one in Fred's recording is another.
+- Johnny's collar and skirt are not quite as in the recording. See [characters](characters.md).
 - Dodos: whether they are too easy or too hard is for Fred to say.
 - Creases: whether they look right on the console is for Fred to say.
 
@@ -45,17 +45,63 @@ Fred decides. The size says how much of the program one has to know for it.
 | --- | --- | --- |
 | Check the skill bar on PS3. The log of 18:33 has at most 1.32 ms for the interface. The combined bar draws the empty places again | small, `ui.h` | Fred and Codex |
 | Limsa and La Noscea in the browser page. `maps.py` makes a `.js` for a map that has none | small, `tools/maps.py`, `mac/` | Codex |
-| Hits from data/15/D9 in place of our flash, sparks and trail. See the audit in [retail](retail.md) | middle, `tools/particles.py`, `effects.py`, `battle.h`, `play.h` | either |
 | Sound: drawing the spear and surface choices, then town and sea ambience | middle, tools/sound.py and ps3/sound.h | either |
-| Companions who fight beside him, and the first leve: so many dodos in so much time, with the window of Fred's recording | large, `battle.h`, `play.h` | Claude, or by halves |
+| More guildleves, chosen from a list, and the game's own light and jingles for beginning and end | middle, `leve.h`, `battle.h` | either |
 | Feet that stand on steps and slopes (`asi_fix_ik` in the skeletons) | middle, `hero.h` | either |
 | Bending bodies on the SPUs: 3 to 5 ms of the main processor back | large, `hero.h` | later |
 | Rain and sandstorm, dyes, lifts and doors | middle each | either |
-| Local character save with journal and rewards | large | with the first leve |
+| Inventory, items as reward, and a second set of gear | large | after the first leve has been played |
 
 A good way to share: one makes the pack and its page in `docs/`, the other makes the PS3 use it. The page is the contract between both.
 
 ## Entries
+
+### December 31, 2026, the first guildleve, gear, motion of bodies (Claude)
+
+After Fred's console run ("everything worked great").
+
+- **Guildleve** "Eggs for Cedarwood" with a companion, K'rhesa Volh. New: `ps3/leve.h`, `ps3/desk/leve.cpp`, pages Journal, Party, Difficulty and Reward in `play.h`. See [battle](battle.md) and [interface](interface.md).
+- **Gear** in the main menu. Johnny's clothes and everybody's spear come off. Kept in `settings.txt`, as are gil, the plate and the party.
+- **Johnny's hair** through his face: the cap was the cause. See [characters](characters.md).
+- **Motion blur** follows bodies and spears as well, not only the camera. New: `ps3/smear.h`. See [shadows](shadows.md).
+
+Rebuilt `work/hero.chr` and `work/ui.ui`; an older program refuses the new `ui.ui`, so both have to go over together. The sheet takes 0.5 MB more video memory and `hero.chr` 1.2, the blur 0.13. The desk says 104.6 MB are left for a map, and Limsa needs 102.5.
+
+Checked on the Mac: three PS3 builds, signing, all shaders against their maths (at most 0.0027 off), hits, acts, travel, cues, contacts, leve, both desk patches. The rules and every page ran natively with the real packs turned to little-endian, also with the checks for memory errors: leves won and lost, both falling, settings kept and read, 19 pictures of the interface looked at.
+
+At the desk, in Docker: the self test and a play-through of all five maps, 0 things wrong, the guildleve won after 110 s with 6 of 6. Drawn and looked at: the beginning of the leve, a run, a fight, Johnny dressed, without cap and with nothing on, Limsa. **Not run in RPCS3 or on the console.** The desk found two things: the self test put beasts back without filling the crowd anew, so there was no room for a second leve, and the buttons of the play-through got stuck in Idrielle's question. Both mended, and the desk now stops when its buttons are used up. A body's own blur is held at 23 points, so that six looks do not show as six spears.
+
+Docker for the desk runs in a Colima machine of its own, so that the Bahamut server's stays off: `colima start -p ffxivdesk --activate=false --mount "$PWD:w"`, then `DOCKER_HOST=unix://$HOME/.colima/ffxivdesk/docker.sock bash ps3/desk/docker.sh quick`.
+
+Look first at: the blur around arms and legs (rims, tears), whether Limsa opens, and the time of a fight step with ten beasts and K'rhesa.
+
+### December 31, 2026, Johnny, the spear, hair, 30 or 60 (Claude)
+
+After Fred's console run ("it ran great"). Its numbers are in [retail](retail.md).
+
+- **Spear.** It hangs on `n_buki_l`, as the game's motions have it. Both hands are on the shaft without any correction. `steady()` is gone. New size and the Bone Harpoon. See [battle](battle.md).
+- **Johnny Carbuncle** takes the place of the Lalafell at 3. `tools/chara.py` can now give one person belts, colourings, dyes, hair, eyes, and leave parts out. See [characters](characters.md).
+- **Hair through skin.** Two causes: all beards, painted noses and scars were drawn at once, and from 6 m on the scalp came through the simpler hair. Both put right in `tools/chara.py`. Hair under hats is left out.
+- **Max frame rate**, 60 or 30, in Configuration. **Blur in the distance** is off unless chosen, and switched off once in older settings.
+
+Rebuilt `work/hero.chr` and `work/fight.chr`. The ones before are in `work/scratch/before-johnny`. Pictures take 0.5 MB more video memory; Limsa had 3.1 to spare.
+
+Checked on the Mac: three PS3 builds, console signing, all shaders against their maths, hits, acts, cues, travel, contacts and both desk patches. Hands, spear, Johnny and all 21 heads at three distances were drawn by a small program of our own, not by the viewer. **Not run in RPCS3 or on the console**, and the desk's drawing was not run (Docker is off). Look first at the 30 setting: its gate in front of the flip has never run on a chip.
+
+### December 31, 2026, blur in the distance (Claude)
+
+Compared with the recording, ours was too sharp far away. `lens.fcg` and `move.fcg` now mix as the client's shader does, at most 0.45 instead of 0.18, from 25 to 195 m. The sky counts as 0.5 instead of 0.15. The numbers and how they were measured are in [shadows](shadows.md).
+
+Checked on the Mac: three PS3 builds, all shaders against their maths (lens 0.0013 off, move 0.0027), both desk patches. Not drawn by the viewer yet, neither in RPCS3 nor on the console. The desk's drawing was changed to match but not run. `lens.fcg` has no more looks than before. See whether stars are still there at night.
+
+Ready for the console, but not sent. This folder lacked `work/ps3-address.txt` and `work/console/sent.txt`, so both were copied from `~/Games/ffxiv-ps3`. The console build and its signing were tried here. About 71 MB of packs differ from what was last sent. Send from this folder only: the other one would put the older version back. The packs sent last had no `effects.pcm` and no music, so this is the first time sound runs on the console. A run in RPCS3 at 08:26 loaded all 35 effect layers and ended cleanly at 60 pictures a second. How it looked is for Fred to say. The PS3 changes between two addresses, so `work/ps3-address.txt` may hold several, one to a line. `ps3/setup.sh` tries each and puts the one that answers first. Tried with stand-ins, not with the console.
+
+### December 31, 2026, the game's own hits (Claude)
+
+Our sparks, the trail behind the spear and the flash borrowed from True Thrust are gone. Hits, critical hits, killing blows and evading now play the scenes of data/15/D9/00/00.DAT, and which ones go together was read in the client. New: `ps3/hits.h` and `ps3/desk/hits.cpp`. `ui.ui` is VFX2 now with 66 sprites and was made anew: viewer and pack go together. The sheet had room, so no video memory was added. See [battle](battle.md) and [retail](retail.md).
+
+Checked on the Mac: the three PS3 builds (known warnings only), the hits check, acts, travel, the 49 sounds, both desk patches. Drew a plain hit over a frame of the recording and compared eight moments with it. Critical hits were drawn too, but there is nothing to compare them with. Not checked: not in RPCS3, not on the console, not in Docker. A hit is at most 103 squares, but the large glow covers much of the screen up close. Look at the pictures a second while several are hit.
+
 
 ### December 30, 2026, two versions into one, and an audit (Claude)
 

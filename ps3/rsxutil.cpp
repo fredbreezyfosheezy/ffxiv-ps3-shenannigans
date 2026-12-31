@@ -190,6 +190,22 @@ void setTiles(bool on, bool pressed)
 	}
 }
 
+// At most 30 pictures a second. Only waiting in the main processor would show some for one turn of the screen and some for three,
+// because the RSX does not take equally long for each. So a gate stands before the flip: the RSX goes through when it is 1 and
+// shuts it behind itself, and the screen opens it again one turn before the picture has been there long enough.
+#define GATE_LABEL_INDEX	252
+
+u32 eachFor = 1;
+static vu32 *gate = NULL;
+static vu32 turns = 0, shut = 0;
+
+static void turned(const u32 head)
+{
+	turns++;
+	if (*gate) shut = 0;
+	else if (++shut >= eachFor) shut = 0, *gate = 1;
+}
+
 void init_screen(void *host_addr,u32 size)
 {
     u32 zs_depth = 4;
@@ -202,6 +218,8 @@ void init_screen(void *host_addr,u32 size)
 	waitRSXIdle();
 
 	gcmSetFlipMode(GCM_FLIP_VSYNC);
+	gate = (vu32*)gcmGetLabelAddress(GATE_LABEL_INDEX), *gate = 1;
+	gcmSetVBlankHandler(turned);
 
 	// As in PSL1GHT's sample rsxtest_tile. The part that finds hidden points early looks after squares of 64 points, so
 	// there is room for whole ones.
@@ -242,6 +260,7 @@ void flip()
 {
 	if (first_fb) *(vu32*)gcmGetLabelAddress(FRAME_LABEL_INDEX) = 0;
 	else gcmSetWaitFlip(context);
+	if (eachFor > 1 && turns) rsxSetWaitLabel(context,GATE_LABEL_INDEX,1), rsxSetWriteCommandLabel(context,GATE_LABEL_INDEX,0); // Not before the screen has been heard of once, or nobody would open it.
 	gcmSetFlip(context,curr_fb);
 	rsxSetWriteBackendLabel(context,FRAME_LABEL_INDEX,++made);
 	rsxFlushBuffer(context);
