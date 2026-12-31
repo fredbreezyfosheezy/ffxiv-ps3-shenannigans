@@ -61,6 +61,8 @@ The three new hunts use the same clearing and level choices. Only the marked bea
 | Eight Legs Too Many | 4 yarzon scavengers | 285 | 21 | 200 | 230 | 800 | 120 s |
 | Death from Above | 6 nestling buzzards | 185 | 16 | 130 | 240 | 900 | 150 s |
 
+On the first hit a beast becomes angry. On its next step it changes stance. Neither the sea puk nor the yarzon has the pair of foot roles that `Body::feet` needs. Both the motion and standing foot samples are empty. `Manner::soled` now returns a zero pose in that case, before wrapping the frame by the sample count. The usual standing fallback still applies to bodies with feet.
+
 The new models use 512 px normals and gloss. From the Mac packs, pictures add 2,009,472 bytes. With indices and vertex colours and coordinates, the extra video memory comes to 2.21 MiB before allocator overhead. None increases the largest pose at any distance. Check Limsa on hardware.
 
 - When time is up, or he leaves the map, it has failed, and he may begin again with the same plate. If he falls, he keeps what he has done.

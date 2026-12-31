@@ -56,6 +56,10 @@ A good way to share: one makes the pack and its page in `docs/`, the other makes
 
 ## Entries
 
+### December 31, 2026, first hit on a sea puk (Codex)
+
+Fred reported a hard freeze on the first hit. The packed sea puk and yarzon lack both foot roles. A Mac harness extracted the stance and sampling code and used the packed roles with synthetic samples. UBSan caught division by zero before the fix. Returning empty soles when no samples exist passed 120 transitions under ASan and UBSan. Leve, hits, cues and three PPU syntax checks passed. Rebuilt and signed the console viewer with two existing unused function warnings. Package size checked. No console log here, no RPCS3 or console retest. Fred can send the new executable with the same packs. Check the first hit and return to calm on both beasts.
+
 ### December 31, 2026, sea puks, yarzons and buzzards (Codex)
 
 Appended three level 10 hunts after the four dodo plates. New beasts appear during their hunt only. Rebuild fight.chr and effects.pcm together. The Mac has a Lower La Noscea pack, effects only and Viewer.elf. Rules for all seven, 61 sound clips, 52 new motion clips and three PS3 syntax configurations checked. Viewer linked with unused code warnings. Extra video memory estimated at 2.21 MiB. Docker unavailable, no play-through, pictures, RPCS3 or PS3. Check the seven offers, wing edges, buzzard landing, sounds, hit timing and Limsa memory next.

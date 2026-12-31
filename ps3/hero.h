@@ -256,6 +256,7 @@ struct Body {
     float length(int c) const { return moves[c].clip.length; }
     Soles soled(int c, float frame) const {
         const std::vector<Soles> &all = soles[c].empty() ? soles[Stand] : soles[c];
+        if (all.empty()) return {}; // Sea puks and yarzons change stance on the first hit without any foot samples.
         const u32 n = all.size(), f = std::min(u32(fmaxf(0, frame)), n - 1), g = c < Loops ? (f + 1) % n : std::min(f + 1, n - 1);
         const float t = fmaxf(0, fminf(1, frame - f));
         Soles s = all[f];
