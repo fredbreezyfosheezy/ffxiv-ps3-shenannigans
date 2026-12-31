@@ -345,7 +345,14 @@ static struct { const Person *who = nullptr; float all = 0, edge = 0, halo = 0; 
 struct Seen { Person *p; float away; };
 static std::vector<Seen> seen;
 static Cast gear;    // Beasts and weapons, out of fight.chr
-static Person spear; // His
+struct Held {
+    Person item[Equipment::Slots];
+    void load() {
+        for (u32 i = 0; i < gear.equipment.count; ++i) item[i] = Person(gear.bodies[gear.equipment.items[i].model]);
+    }
+    void drop() { for (Person &p : item) poses.drop(p); }
+};
+static Held weapons;
 #include "cues.h"
 static Cues cues;
 #include "battle.h"
@@ -978,19 +985,26 @@ static void pose() {
         if (p.level != s32(level) || (poses.picture + turn) % every == 0) poses.renew(p, level);
         if (p.level >= 0) seen.push_back({&p, away});
     };
-    auto carry = [&](Person &lance, Person &who, bool inHand, bool has) { // A spear, wherever its owner has it now
-        if (!has || who.level < 0) return poses.drop(lance);
-        lance.holder = &who, lance.holds = inHand ? 0 : 1, lance.size = who.body->long_, lance.shown = who.shown;
-        memcpy(lance.at, who.at, sizeof lance.at);
-        if (lance.level < 0) poses.renew(lance, 0); // It does not bend.
-        if (lance.level >= 0) seen.push_back({&lance, &who == &hero ? 0 : seen.back().away});
+    auto carry = [&](Held &set, Person &who, bool inHand, bool has) {
+        if (!has || who.level < 0) return set.drop();
+        const float away = &who == &hero ? 0 : seen.back().away;
+        for (u32 i = 0; i < gear.equipment.count; ++i) {
+            Person &item = set.item[i];
+            const Equipment::Item &part = gear.equipment.items[i];
+            item.holds = part.mount(inHand);
+            if (item.holds == Equipment::Hidden) { poses.drop(item); continue; }
+            item.holder = &who, item.size = who.body->long_ * (part.percent / 100.f), item.shown = who.shown;
+            memcpy(item.at, who.at, sizeof item.at);
+            if (item.level < 0) poses.renew(item, 0);
+            if (item.level >= 0) seen.push_back({&item, away});
+        }
     };
     if (walking) look(hero, 0, true);
-    carry(spear, hero, battle.inHand, walking && battle.can());
+    carry(weapons, hero, battle.inHand, walking && battle.can());
     // His companion always has the finest body. Only that one knows how to fight.
     Person *const friend_ = people.away ? nullptr : battle.friend_();
-    if (friend_) look(*friend_, 1, true), carry(battle.ally.lance, *friend_, battle.ally.inHand, friend_->body->hand >= 0);
-    else poses.drop(battle.ally.lance);
+    if (friend_) look(*friend_, 1, true), carry(battle.ally.weapons, *friend_, battle.ally.inHand, friend_->body->hand >= 0);
+    else battle.ally.weapons.drop();
     static std::vector<std::pair<f32, u32>> near; // The nearest first, as the finest bodies go to whoever comes first.
     near.clear();
     if (!people.away) for (u32 i = 0; i < crowd.people.size(); i++) if (&crowd.people[i] != friend_) { const f32 *at = crowd.people[i].at, x = at[0] - camera.eye[0], z = at[2] - camera.eye[2]; near.push_back({x * x + z * z, i}); }
@@ -1549,7 +1563,7 @@ static bool open(u32 n) {
     if (map.head.spots) camera.stand(map.head.spot[0]);
     if (map.head.open) sky.over(map.head.open - 1);
     walking = false;
-    poses.drop(battle.ally.lance), crowd.leave(poses), seen.clear(), shadows.forget(), focus.known = false;
+    battle.ally.weapons.drop(), crowd.leave(poses), seen.clear(), shadows.forget(), focus.known = false;
     if (hidden.open((std::string(ASSETS) + names[n] + ".seen").c_str(), map.head.places)) printf("VIEW what can be seen from where: %.1f MB\n", hidden.data.size() / 1048576.);
     ground.cells.clear(), ground.walls.close(), camera.free = 0;
     if (hero.body && ground.open((std::string(ASSETS) + names[n] + ".ground").c_str())) {
@@ -1578,7 +1592,7 @@ static void __attribute__((unused)) go(u32 spot) {
     const float *s = map.head.spot[spot], *home = ground.head.stand;
     if (!hero.put(ground, back ? home[0] : s[0], back ? home[2] : s[2])) return;
     hero.yaw = camera.yaw = (back ? home[3] : s[3]) * .0174533f, hero.speed = 0;
-    poses.drop(battle.ally.lance), crowd.leave(poses), gathered();
+    battle.ally.weapons.drop(), crowd.leave(poses), gathered();
     play.arrive(play.key, false);
 }
 static void __attribute__((unused)) wear(u32 who) { // Turns him into another one of the cast.
@@ -1679,12 +1693,13 @@ int main() {
         printf("VIEW interface: %u x %u points, %u effect layers\n", play.ui.head.width, play.ui.head.height, play.ui.schedule.layers);
     }
     play.settingsPath = ASSETS "settings.txt";
+    seen.reserve(Most + 2 * Equipment::Slots);
     const s64 begun = sysGetSystemTime();
     if (const char *wrong = cast.open(ASSETS "hero.chr")) printf("VIEW " ASSETS "hero.chr %s\n", wrong);
-    else if (const char *wrong = gear.open(ASSETS "fight.chr")) { printf("VIEW " ASSETS "fight.chr %s\n", wrong); if (!poses.open({&cast}, Most)) printf("VIEW no room for poses\n"); }
+    else if (const char *wrong = gear.open(ASSETS "fight.chr", true)) { printf("VIEW " ASSETS "fight.chr %s\n", wrong); if (!poses.open({&cast}, Most)) printf("VIEW no room for poses\n"); }
     else if (!poses.open({&cast, &gear}, Most)) printf("VIEW no room for poses\n");
     if (!cast.bodies.empty() && !poses.of[0].empty()) {
-        if (gear.bodies.size() > 3) spear = Person(gear.bodies[3]), printf("VIEW for fights: %u bodies, %.1f MB of pictures\n", u32(gear.bodies.size()), gear.head.size / 1048576.);
+        if (gear.bodies.size() > 3) weapons.load(), printf("VIEW for fights: %u bodies, %.1f MB of pictures\n", u32(gear.bodies.size()), gear.head.size / 1048576.);
         hero = Person(cast.bodies[0]), hero.firm = true, hero.player = true;
         if (gear.bodies.size() > 3 && !gear.teach(*hero.body, 0)) printf("VIEW he cannot learn to fight\n");
         u32 corners[Body::Levels] = {}, rooms = 0;
@@ -1867,7 +1882,7 @@ int main() {
         for (const auto &l : lanterns) {
             if (names[n] != l.name || !lamps.head.bricks || !hero.put(ground, l.x, l.z)) continue;
             if (sky) sky.hour = 21.5f, sky.weather = sky.before = 0, sky.live(0, false);
-            hero.yaw = l.yaw, poses.drop(battle.ally.lance), crowd.leave(poses), gathered();
+            hero.yaw = l.yaw, battle.ally.weapons.drop(), crowd.leave(poses), gathered();
             static const char *const how[] = {"with the lamps", "without them", "while the view turns", "the same without blur"};
             for (int way = 0; way < 4 && running; way++) {
                 lamps.on = way != 1, focus.moves = way != 3;
@@ -1963,15 +1978,15 @@ int main() {
                 }
                 const bool won = battle.leve.state == Leve::Won;
                 printf("VIEW   a guildleve: %s, %s after %.0f seconds, %u of %u, %u gil, he has %d HP and his companion %d, %.3f ms a step\n", Leve::plate(w).title, won ? "won" : battle.fallen ? "he fell" : "NOT WON", steps / 30., battle.leve.done, Leve::plate(w).goal, battle.paid, battle.self.hp, battle.ally.hp, (sysGetSystemTime() - a) / 1000. / std::max(1, steps));
-                battle.leve = {}, battle.fallen = false, poses.drop(battle.ally.lance), crowd.leave(poses), gathered(), near(w);
+                battle.leve = {}, battle.fallen = false, battle.ally.weapons.drop(), crowd.leave(poses), gathered(), near(w);
                 battle.leve.take(w);
                 const bool again = battle.begin(0);
                 battle.leve.left = .1f;
                 for (int j = 0; j < 10; j++) crowd.live(ground, &hero, 1 / 30.f), battle.live(1 / 30.f);
                 if (running && (!won || !again || battle.leve.state != Leve::Lost)) printf("VIEW   the guildleve does not do what it should\n"), failed = 5;
-                battle.leve = {}, battle.paid = 0, poses.drop(battle.ally.lance), crowd.leave(poses), gathered();
+                battle.leve = {}, battle.paid = 0, battle.ally.weapons.drop(), crowd.leave(poses), gathered();
             }
-            battle.words.clear(), battle.fresh = false, battle.grow(11, 4859), battle.rise(), poses.drop(battle.ally.lance), crowd.leave(poses), gathered(), play.log.clear(), play.rolled = 0, play.letGo(), play.ui.begin(), shine.who = nullptr;
+            battle.words.clear(), battle.fresh = false, battle.grow(11, 4859), battle.rise(), battle.ally.weapons.drop(), crowd.leave(poses), gathered(), play.log.clear(), play.rolled = 0, play.letGo(), play.ui.begin(), shine.who = nullptr;
         }
         // The sky at four hours of a day, and what it costs.
         if (!sky || !map.head.open) continue;

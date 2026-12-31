@@ -56,6 +56,24 @@ A good way to share: one makes the pack and its page in `docs/`, the other makes
 
 ## Entries
 
+### December 31, 2026, one or two held items (Codex)
+
+Added the optional EQP1 header to the viewer and a writer for prepared packs. Both fighters use the same set with separate poses. The old pack keeps model 3 and the old timing. Blur now has room for both items. See [equipment](equipment.md) for inputs and limits. No new models, class, guard rules or effects bank. The live packs were left alone.
+
+All three PS3 syntax checks passed. The signed console preflight EBOOT is 715984 bytes. Two unused helper warnings remain. The 80 shader comparisons differed by at most 0.00270. Native equipment, acts, cues, notice and leve checks passed. Read the original Lancer header and a synthetic pair, checked missing models, invalid mounts and overwrite refusal. No two-item geometry test, Docker play-through, RPCS3, console run or transfer. Try Gear, drawing, three blows, stowing and blur on both fighters first.
+
+### December 31, 2026, Lower La Noscea console build (Codex)
+
+Removed the two invented classes, their skills and scaled weapons. Gear shows Bone Harpoon. Lancer still reads level and exp. The voice swap, timing and hunt changes remain. The installed executable matches the XIV on Anything index at 77f6df6.
+
+Built the console ELF and signed a 713088-byte EBOOT in work/console/preflight. Two unused helper warnings. Ran 80 shader comparisons, largest difference 0.00270. Native notice, leve and cue tests passed. Checked the send script syntax and the local map files. Only Lower La Noscea is listed. No RPCS3, transfer or hardware test. Fred’s send command builds again.
+
+### December 31, 2026, weapons and hunt targets (Codex)
+
+Left and right on Gear → Main Hand change class. Two new classes use the same spear rig. Check the back hand, attack timing and separate experience on reload. Johnny and K’rhesa traded voice banks. Removed swing sounds on draw and stow and corrected the second companion swing frame. Clip identities still need listening checks. Marked beasts show the existing leve sign and notice him within 7 m with a clear view. These are local rules.
+
+PS3 compiler syntax passed for all three builds and main.cpp compiled to a console object. Native armoury, leve and cue checks passed with the local effects pack for cues. A scratch test checked both voice migrations and three saved class records. Docker was unavailable. No play-through, picture, RPCS3 or console check.
+
 ### December 31, 2026, combat feedback (Codex)
 
 Fred confirmed the earlier first-hit fix. Added controller vibration, red target dots and warnings, Backflip, Tail Chase, Corrosive Spit and Wing Cutter. K'rhesa has footsteps, voice and attack sounds. Added cues for weapon handling, refused skills, rising, retry and rewards. No custom enemy moves. The animation assignments and combat numbers need comparison.

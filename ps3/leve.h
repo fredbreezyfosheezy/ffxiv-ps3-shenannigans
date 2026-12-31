@@ -119,6 +119,9 @@ struct Leve {
         left = fmaxf(0, left - seconds);
         if (left <= 0) be(Lost);
     }
+    bool notices(float distanceSquared, float height, float shown) const {
+        return state == Running && since >= 3 && shown >= .95f && fabsf(height) <= 3 && distanceSquared <= 49;
+    }
     void fail() { if (state == Running) be(Lost); }
     void drop() { if (state == Taken || state == Running) be(None); }
     void again() { if (state == Lost) be(Taken); } // The plate stays whole, and he can begin anew.

@@ -2,7 +2,7 @@
 // What moves by itself is drawn out along its way too: legs that run, an arm with a spear, a dodo that leaps. A part of main.cpp.
 //
 // Focus lays 32 x 18 squares over the picture that know how far the scenery goes by. Here everybody who is near gets some smaller
-// squares of his own on top of them. 48 corners of his body, and 48 of the weapon he carries, are compared with where they were on
+// squares of his own on top of them. 48 corners of his body, and 48 of each item he carries, are compared with where they were on
 // the screen one picture before, and what lies next to them goes the same way. Only squares where that says something else than
 // the scenery are drawn. They stand a little before the body in the depth, so a wall in front of somebody stays as it is.
 struct Smears {
@@ -48,7 +48,7 @@ struct Smears {
     template <class Scenery> void gather(std::vector<Seen> &seen, const Camera &now, const Camera &was, f32 share, f32 longest, bool draws, Scenery scenery) {
         many = count = 0, picture++;
         u32 bodies = 0;
-        Point points[2 * Trail::Points];
+        Point points[(1 + Equipment::Slots) * Trail::Points];
         // From near to far they are chosen, and from far to near they are drawn: the squares of the nearest come last.
         Person *chosen[Bodies];
         for (const Seen &s : seen) if (!s.p->holder && s.p->level >= 0 && s.p->level < 2 && s.away < Reach && bodies < Bodies) chosen[bodies++] = s.p;

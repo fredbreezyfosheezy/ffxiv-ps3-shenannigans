@@ -48,6 +48,10 @@ Still to identify are the ground under his feet, positional ambience, which voic
 
 ## Combat feedback, December 31
 
-K'rhesa uses the other voice bank for attacks and pain. Her own footsteps sound within 8 m. Her strong thrust uses the Vorpal cast and impact. Both lancers reuse spear sounds for drawing and putting away. A beast can cry out when she hits it. Specials use the beast’s call and strike.
+K'rhesa uses the other voice bank for attacks and pain. Her own footsteps sound within 8 m. Her strong thrust uses the Vorpal cast and impact. Drawing and putting away are silent. Both fighters use the same swing frames, including frame 10 on the second attack. A beast can cry out when she hits it. Specials use the beast’s call and strike.
 
 The extra SFX4 clips at 61 and 62 use UI bank 03/5B/00 slots 08 and 05 for refusal and leve payout. These assignments are provisional. Older 61-clip packs use Back and Accept instead. The pending mask has one unused bit left.
+
+Johnny now starts with voice 1 and K’rhesa with 2. An older saved voice choice reverses once. Saving writes voicePair 1 so it stays put on later loads. Check attacks and pain for both.
+
+The Bone Harpoon still uses the existing swing and impact clips. The pack builder selects 6, 5 and 3. The earlier notes in retail.md refer to 4, 5 and possibly 0 on e003. The correct recordings for the equipped model still need checking.

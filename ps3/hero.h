@@ -6,6 +6,7 @@
 // bodies, and a Crowd is people with a will of their own. Beasts and weapons are bodies like all others, out of fight.chr.
 #include "travel.h"
 #include "acts.h"
+#include "equipment.h"
 #include <malloc.h>
 #include <math.h>
 #include <stdio.h>
@@ -538,23 +539,25 @@ Body::Bench Body::bench;
 
 // Everybody there is, out of one file. Their pictures lie together, as several may wear the same.
 struct Cast {
+    Equipment equipment;
     struct Head { char magic[4]; u32 count, at, size, spare[28]; } head;
     struct Entry { u32 at, size; f32 tall, wide; };
     std::vector<Body *> bodies;
     std::string path; // For what is read of it later
     u32 shadowAt = 0;
-    const char *open(const char *path) {
+    const char *open(const char *path, bool fight = false) {
         FILE *f = fopen(path, "rb");
         if (!f) return "is missing";
-        const char *wrong = load(f);
+        const char *wrong = load(f, fight);
         fclose(f), this->path = path;
         if (wrong) bodies.clear();
         return wrong;
     }
-    const char *load(FILE *f) {
+    const char *load(FILE *f, bool fight) {
         static_assert(sizeof(Head) == 128 && sizeof(Entry) == 16, "chara.py says otherwise");
         if (fread(&head, sizeof head, 1, f) != 1 || memcmp(head.magic, "XCHP", 4)) return "is not a file of characters for this viewer (tools/maps.py makes it anew)";
         if (!head.count || head.count > 64 || head.size > 100u << 20) return "is damaged";
+        if (fight && !equipment.read(head.spare + 3, head.count)) return "has invalid equipment";
         std::vector<Entry> entries(head.count);
         if (fread(entries.data(), 16 * head.count, 1, f) != 1) return "ends too early";
         const u32 pixels = (head.size + 127) & ~127u, piece = 1 << 20;
@@ -589,8 +592,9 @@ struct Cast {
         u8 people = 0;
         Body::Arms arms;
         const u32 whom = head.spare[0], cast = head.spare[1], count = head.spare[2];
-        const bool can = who < count && !fseek(f, cast + who, SEEK_SET) && fread(&people, 1, 1, f) == 1 && !fseek(f, whom + 128 * people, SEEK_SET) && fread(&arms, sizeof arms, 1, f) == 1 && b.arm(f, arms);
-        if (can) b.gripFrames = Grip::forBody(people);
+        const bool can = who < count && !fseek(f, cast + who, SEEK_SET) && fread(&people, 1, 1, f) == 1 && !fseek(f, whom + 128 * people, SEEK_SET) && fread(&arms, sizeof arms, 1, f) == 1 &&
+                         equipment.fits(arms.hand, arms.support) && b.arm(f, arms);
+        if (can) b.gripFrames = equipment.custom ? Grip{int(equipment.draw), int(equipment.sheathe)} : Grip::forBody(people);
         fclose(f);
         return can;
     }
@@ -637,9 +641,9 @@ struct Person {
     float legs = 1;                     // Whether they take part in what he does. Not while he runs.
     std::vector<Pose> last, held;       // How he was a moment ago, for who can do more than walk, and how he was when something else began
     float fading = 0, fade = 1;         // For how long there will still be something of that
-    float grip[2][4][3] = {};           // What a weapon has to follow, as rows: his hand, and his back. As he sees it.
+    float grip[Equipment::Hidden][4][3] = {}; // One transform for each visible mount.
     const Person *holder = nullptr;     // Whose weapon this is, and
-    int holds = 1;                      // which of the two holds it
+    unsigned holds = Equipment::Back;  // which mount it follows
     float shown = 1;                    // Below 1 one sees through him.
     float girth = 0;                    // Half of how wide a beast is
     u32 worn = Dressed;                 // One bit for each Slot. Only the finest body can go without something.
@@ -1058,7 +1062,9 @@ inline void Body::shape(Person &who, u32 level, u8 *to) {
     const int holding = support > 0 ? support : hand;
     if (hand >= 0) for (int r = 0; r < 4; r++) for (int i = 0; i < 3; i++) {
         const V4 (&b)[4] = now[back_];
-        who.grip[0][r][i] = now[holding][r][i], who.grip[1][r][i] = hung[r][0] * b[0][i] + hung[r][1] * b[1][i] + hung[r][2] * b[2][i] + (r == 3 ? b[3][i] : 0);
+        who.grip[Equipment::Left][r][i] = now[holding][r][i];
+        who.grip[Equipment::Right][r][i] = now[hand][r][i];
+        who.grip[Equipment::Back][r][i] = hung[r][0] * b[0][i] + hung[r][1] * b[1][i] + hung[r][2] * b[2][i] + (r == 3 ? b[3][i] : 0);
     }
     for (u32 j : k.joints) for (int r = 0; r < 4; r++) {
         const V4 b = back[j][r];

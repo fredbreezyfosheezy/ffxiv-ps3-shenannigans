@@ -22,8 +22,9 @@ struct Battle {
         return all[i];
     }
     // One cue for damage and the hit reaction.
+    static const Equipment::Blow &timing(int act) { return gear.equipment.blows[act == Body::Hit1 ? 0 : act == Body::Hit2 ? 1 : 2]; }
     static float contact(int act) {
-        return act == Body::Slash ? 29 : act == Body::Thrust ? 30 : act == Body::Hit3 ? 11 : 13;
+        return act == Body::Slash ? 29 : act == Body::Thrust ? 30 : timing(act).hit;
     }
     struct Kind { const char *name, *plain; u32 body, level, hp, hits, exp; f32 size; };
     enum { Kinds = 8 };
@@ -69,7 +70,7 @@ struct Battle {
         u32 turn = 0;
         bool voiced = false, swung = false;
         int how = 0;
-        Person lance;
+        Held weapons;
     } ally;
     Person *friend_() { return ally.who >= 0 && ally.who < s32(crowd.people.size()) ? &crowd.people[ally.who] : nullptr; }
     bool helped() { return friend_() && ally.with && !ally.fallen && friend_()->shown > .5f; } // Whether she is there and on her feet
@@ -231,7 +232,7 @@ struct Battle {
         const s32 hp = ally.hp;
         ally = Ally(), ally.with = with, ally.hp = hp > 0 ? hp : ally.most;
         if (cast.bodies.size() < 12 || gear.bodies.size() < 4 || !hero.body || crowd.people.size() >= Most) return;
-        ally.who = crowd.people.size(), ally.lance = Person(gear.bodies[3]);
+        ally.who = crowd.people.size(), ally.weapons.load();
         Person p(cast.bodies[hero.body == cast.bodies[2] ? 11 : 2]);
         p.shown = 0, p.ghost = true, memcpy(p.at, hero.at, sizeof p.at), p.yaw = hero.yaw;
         crowd.people.push_back(p), crowd.minds.push_back({{}, 0, 0, 0, u32(ally.who), 1, 0, false, 0, -2, -1, Crowd::Friend});
@@ -291,12 +292,12 @@ struct Battle {
             Foe &f = foes[a.foe];
             Person &b = body(f);
             a.idle = 0;
-            if (!a.drawn) cues.play(Cues::Swing), a.drawn = true, a.next = 1.4f + chance(), p.perform(Body::Draw), p.become(Body::Battle);
+            if (!a.drawn) a.drawn = true, a.next = 1.4f + chance(), p.perform(Body::Draw), p.become(Body::Battle);
             if (a.blow >= 0) {
                 if (p.busy(a.blow) && a.blow != Body::Thrust) {
-                    const int voice = a.blow == Body::Hit1 ? 8 : a.blow == Body::Hit2 ? 6 : 5;
-                    if (!a.voiced && p.into() >= voice) a.voiced = true, cues.companion(a.blow != Body::Hit1);
-                    if (!a.swung && p.into() >= (a.blow == Body::Hit3 ? 9 : 11)) a.swung = true, cues.play(a.blow == Body::Hit1 ? Cues::Swing : Cues::Reverse);
+                    const auto &frames = timing(a.blow);
+                    if (!a.voiced && p.into() >= frames.voice) a.voiced = true, cues.companion(a.blow != Body::Hit1);
+                    if (!a.swung && p.into() >= frames.swing) a.swung = true, cues.play(a.blow == Body::Hit1 ? Cues::Swing : Cues::Reverse);
                 }
                 if (!p.busy(a.blow)) a.blow = -1;
                 else if (p.into() >= contact(a.blow)) { const int act = a.blow; a.blow = -1; if (f.state == Angry && gap(b, p) < Reach + 1.2f) hit(f, act); }
@@ -317,7 +318,7 @@ struct Battle {
                 }
             }
         } else {
-            if (a.drawn && a.idle > 2.5f && p.act.which < 0) cues.play(Cues::Reverse), a.drawn = false, p.perform(Body::Sheathe), p.become(Body::Peace);
+            if (a.drawn && a.idle > 2.5f && p.act.which < 0) a.drawn = false, p.perform(Body::Sheathe), p.become(Body::Peace);
             how = him > (a.how ? 2 : 3) ? him > (a.how == 2 ? 3 : 5) || (hero.speed > 3 && him > 3) ? 2 : 1 : 0;
         }
         p.gazing = a.foe >= 0 || him < 5;
@@ -382,7 +383,6 @@ struct Battle {
     void draw(bool on) {
         if (!can() || on == drawn || fallen) return;
         drawn = on, idle = 0;
-        cues.play(on ? Cues::Swing : Cues::Reverse);
         hero.perform(on ? Body::Draw : Body::Sheathe), hero.become(on ? Body::Battle : Body::Peace);
         if (!on) engaged = -1;
     }
@@ -606,7 +606,22 @@ struct Battle {
         p.gazing = f.state == Angry || (f.state == Calm && !f.how && x * x + z * z < 36);
         if (p.gazing) p.gaze[0] = him.at[0], p.gaze[1] = him.at[1] + him.body->tall * .8f, p.gaze[2] = him.at[2];
         switch (f.state) {
-        case Calm: return roam(f, seconds);
+        case Calm:
+            if (!marked(f) || !walking || people.away || fallen ||
+                !leve.notices(x*x + z*z, him.at[1] - p.at[1], p.shown)) return roam(f, seconds);
+            if (ground.walls) {
+                const f32 eye[] = {p.at[0], p.at[1] + .7f * p.body->tall * p.size, p.at[2]};
+                const f32 y = him.at[1] + .7f * him.body->tall * him.size - eye[1];
+                const f32 distance = sqrtf(x*x + y*y + z*z);
+                if (distance > .01f) {
+                    const f32 way[] = {x / distance, y / distance, z / distance};
+                    if (ground.walls.see(eye, way, distance) < distance) return roam(f, seconds);
+                }
+            }
+            f.state = Angry, f.how = 0, f.next = 1.6f + chance(), idle = 0;
+            p.become(Body::Battle), p.perform(Body::Draw);
+            tell(Theirs, "The %s spots you!", k.plain);
+            return;
         case Back:
             f.hp = std::min(f.most, f.hp + std::max(1, s32(f.most * seconds * .3f)));
             f.hurtBy[0] = f.hurtBy[1] = 0;
@@ -691,9 +706,8 @@ struct Battle {
             else {
                 // The target schedule can begin later than the spear reaches full extension.
                 const float frame = hero.into(), lands = blow < Skills && arrival[blow] > 0 ? arrival[blow] : contact(act);
-                const int start = act == Body::Hit1 ? 8 : act == Body::Hit2 ? 6 : 5;
-                if (blow == Skills && !voiced && frame >= start) voiced = true, cues.character(act == Body::Hit1 ? 0 : 1);
-                if (blow == Skills && !swung && frame >= (act == Body::Hit1 ? 11 : act == Body::Hit2 ? 10 : 9))
+                if (blow == Skills && !voiced && frame >= timing(act).voice) voiced = true, cues.character(act == Body::Hit1 ? 0 : 1);
+                if (blow == Skills && !swung && frame >= timing(act).swing)
                     swung = true, cues.play(act == Body::Hit1 ? Cues::Swing : Cues::Reverse);
                 if (frame >= lands) strike();
             }

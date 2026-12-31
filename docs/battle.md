@@ -13,6 +13,10 @@ What a monster can do, how much a blow hurts and who wins was never in the game'
 | Where they live, by Cedarwood | The server's tables. There they are of level 26 to 33. Here they are of 9 to 14, so that a lancer of level 11 can fight them |
 | Damage, misses, critical hits, daze, experience for a dodo, and Old Stumpfoot | Ours |
 
+## Equipment
+
+See [equipment](equipment.md) for the optional two-item header, grip choices and plain attack timing. With the original fight pack the measurements below still apply.
+
 ## Room to fight
 
 At 5:58.85 in Fred’s recording the lancer and marmot are about one standing lancer height apart across the picture, centre to centre. By 6:00.8 the gap looks closer to half a height. The camera turns and the marmot moves. This gives no exact scale for a dodo.
@@ -149,3 +153,7 @@ The second attack and every third attack after it can be a special. The move nam
 | Nestling buzzard | Wing Cutter | 30 | 3 m, within 0.72 radians either side |
 
 Damage uses the strong attack rule. Distance and angle are checked at contact. Spit deals direct damage only. The timing, reach and damage here are local choices. Run `c++ -std=gnu++17 ps3/desk/feedback.cpp -o work/scratch/feedback && work/scratch/feedback` for timing and range checks.
+
+## When a hunt starts
+
+For the first three seconds the marked beasts leave Johnny alone unless attacked. Once visible they notice him within 7 m horizontally and 3 m vertically. Where collision data is loaded, a solid wall between the two blocks detection. They give warning, pursue, choose between the two fighters by damage, and go home beyond 45 m from their starting place. Ordinary dodos still wait for a blow. These distances are our choices. Try approaching two marked beasts together and check that both can break off.

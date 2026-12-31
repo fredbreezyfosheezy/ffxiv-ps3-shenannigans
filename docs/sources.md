@@ -2,6 +2,8 @@
 
 | Source | Licence | Used for |
 | --- | --- | --- |
+| Equipment loader | Our own | Optional EQP1 header, mount choices, cue timing and synthetic test data. |
+| Hunt reactions | Our own | Detection ranges, line of sight and the use of the existing leve sign. |
 | [XIV on Anything](https://github.com/ff-on-anything/xiv-on-anything) | MIT | 1.23b function metadata at 77f6df6 for local icon and sound lookup, camera and movement analysis, client architecture, D3D9 sampler settings and scripted input reference for the retail audit. No code imported |
 | Square Enix [1.19](https://forum.square-enix.com/ffxiv/threads/24910-patch1.19-Patch-1.19-Notes) and [1.20](https://forum.square-enix.com/ffxiv/threads/32606) | Square Enix | Earlier leve and lancer rules for comparison |
 | Damage numbers and room to fight | Fred’s recording | 5:48.2 and 5:58.7 for digit motion, 5:58.85 to 6:00.8 for spacing. Timings and heights estimated from frames. Dodo distances are ours |

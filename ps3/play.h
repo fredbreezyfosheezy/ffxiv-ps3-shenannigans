@@ -10,7 +10,7 @@ struct Settings {
     u32 scenery = 0;
     u32 shade = 2; // Shadows: none, light or deep
     bool creases = false, blur = false, motion = true, swing = true, names = true, log = true, chart = true, people = true, rate = false, half = false, sound = true, vibration = true;
-    u32 voice = 1, closeSound = 1;
+    u32 voice = 0, closeSound = 1;
     u32 me = 3; // Which one of the cast he is
     u32 level = 11, exp = 4859; // What he has reached by fighting
     u32 worn = 127;             // What he has on: one bit for each Slot in hero.h, and one more for the spear
@@ -35,18 +35,21 @@ struct Settings {
         u32 n, own, value;
         const Entry *all = entries(n);
         const His *mine = his(own);
+        bool swapped = false, savedVoice = false;
         bool older = true; // Kept before the blur in the distance was off at first. Then its line only says what nobody chose.
         while (fgets(line, sizeof line, f)) {
             if (sscanf(line, "%31s %u", name, &value) != 2) continue;
             if (!strcmp(name, "half")) older = false;
             for (u32 i = 0; i < n; i++) if (!strcmp(name, all[i].name)) this->*all[i].what = value;
             for (u32 i = 0; i < own; i++) if (!strcmp(name, mine[i].name)) this->*mine[i].what = value;
-            if (!strcmp(name, "voice")) voice = value % 2;
+            if (!strcmp(name, "voicePair")) swapped = value != 0;
+            if (!strcmp(name, "voice")) savedVoice = true, voice = value % 2;
             if (!strcmp(name, "closeSound")) closeSound = std::max(1u, value % 4); // 0 was a tone of our own.
             if (!strcmp(name, "scenery")) scenery = std::min(2u, value);
             if (!strcmp(name, "shade")) shade = std::min(2u, value);
         }
         fclose(f);
+        if (savedVoice && !swapped) voice ^= 1;
         if (older) blur = false;
     }
     bool save(const char *path) const {
@@ -55,7 +58,7 @@ struct Settings {
         u32 n;
         const Entry *all = entries(n);
         for (u32 i = 0; i < n; i++) fprintf(f, "%s %u\n", all[i].name, u32(this->*all[i].what));
-        fprintf(f, "voice %u\ncloseSound %u\n", voice, closeSound);
+        fprintf(f, "voicePair 1\nvoice %u\ncloseSound %u\n", voice, closeSound);
         fprintf(f, "scenery %u\n", scenery);
         fprintf(f, "shade %u\n", shade);
         const His *mine = his(n);
@@ -160,7 +163,7 @@ struct Play {
     enum { Pieces = Slots + 1 };
     struct Piece { const char *place; u32 bit; U::Sprite sign; const char *name; };
     static const Piece &piece(u32 i) {
-        static const Piece all[Pieces] = {{"Main Hand", Slots, U::Lance, "Harpoon"}, {"Head", Cap, U::Hat, "Wayfarer's Cap"}, {"Body", Coat, U::Coat, "Wayfarer's Coat"}, {"Hands", Gloves, U::Limbs, "Leather Gloves"},
+        static const Piece all[Pieces] = {{gear.equipment.count == 2 ? "Weapon Set" : "Main Hand", Slots, U::Lance, gear.equipment.name}, {"Head", Cap, U::Hat, "Wayfarer's Cap"}, {"Body", Coat, U::Coat, "Wayfarer's Coat"}, {"Hands", Gloves, U::Limbs, "Leather Gloves"},
                                           {"Waist", Belt, U::Belt, "Leather Belt"}, {"Legs", Trousers, U::Legs, "Cotton Trousers"}, {"Feet", Boots, U::Limbs, "Wayfarer's Boots"}};
         return all[i];
     }
@@ -262,7 +265,7 @@ struct Play {
             break;
         case Actions: slot = at, close(); break;
         case Gear:
-            if (piece(at).bit == Slots && battle.fighting()) return say("Not in the middle of a fight.", Told);
+            if (piece(at).bit == Slots && (battle.fighting() || battle.engaged >= 0 || battle.blow >= 0 || battle.fallen)) return say("Not in the middle of a fight.", Told);
             settings.worn ^= 1u << piece(at).bit, changed = true, apply();
             break;
         case Party:
@@ -704,10 +707,9 @@ struct Play {
     void beacon(f32 x, f32 y, bool selected, f32 opacity = 1) {
         const f32 pulse = .5f + .5f * cosf(clock * 7.85f);
         auto dot = [&](f32 r, Colour colour) { ui.put(U::Dot, x - r, y - r, 2*r, 2*r, faded(colour, opacity)); };
-        dot(10 + 3*pulse, faded(0xff1820ffu, .55f*pulse));
-        dot(8, selected ? 0xffee83ffu : 0x300610ffu);
-        dot(6, faded(0xff2028ffu, .55f + .45f*pulse));
-        dot(2 + pulse, 0xffeee0ffu);
+        dot(12 + 3*pulse, faded(0xff1820ffu, .55f*pulse));
+        dot(11, selected ? 0xffee83ffu : 0x300610ffu);
+        ui.put(U::Leve, x - 9, y - 9, 18, 18, faded(~0u, opacity));
     }
     void around() { // The round map, on the right above
         const f32 x = 1150, y = 172, r = 98, scale = .5f, *me = walking ? hero.at : camera.eye, facing = walking ? hero.yaw : camera.yaw;

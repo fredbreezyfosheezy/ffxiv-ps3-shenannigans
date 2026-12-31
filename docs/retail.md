@@ -6,6 +6,8 @@ December 31, 2026, at b4188e9. Review of the source and project notes. No new ru
 
 ## What XIV on Anything gives us
 
+December 31, 2026. Rechecked the local executable against the SHA-256 field of [the 1.23b index at 77f6df6](https://github.com/ff-on-anything/xiv-on-anything/blob/77f6df69552804abb7ba2bc88f68b64971fb2435/recomp/meta/ffxivgame.1.23b.meta.json). It matches. This identifies the build only. No class or weapon assignments were measured in this check.
+
 [XIV on Anything](https://github.com/ff-on-anything/xiv-on-anything) translates the original Windows client locally. Its documented play path uses a private server. Its listed platforms omit PS3. Use it as a client reference. Keep the existing PS3 renderer, pack tools and local simulation. The MIT licence covers the project's own work. Keep game files, generated client output and captures private.
 
 Its [scripted input](https://github.com/ff-on-anything/xiv-on-anything/blob/main/docs/scripted-input.md) can replay buttons and sticks and take pictures. For screens reachable offline, record the revision, resolution, input times and frame of each visible change. Repeat with the desk controls. For in-world scenes use existing local footage where available. Never assume a private server's result proves a retail formula. No installer or server needed for this review.
