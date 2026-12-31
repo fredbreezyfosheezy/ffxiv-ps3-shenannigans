@@ -56,21 +56,3 @@ def icon(game, number):
     if (tex.format, tex.width, tex.height) != ('dxt5', 44, 44):
         raise ValueError('Unexpected action icon format')
     return np.asarray(Image.frombytes('RGBA', (44, 44), tex.mips[0], 'bcn', 3))
-
-
-def bank(game):
-    """Cues::Sound order. Keep variant selection explicit for multi-wave effects."""
-    effects = [(0x035b0000 + n, 0) for n in (3, 4, 1, 6, 11)]
-    effects += [(n, v) for n in (0x0807000d, 0x08070045) for v in (0, 1)]
-    effects += [(0x5df60000 + n, 0) for n in (6, 5, 3)]
-    effects += [(0x36720000 + n, 0) for n in (0x84, 0x85, 0xc5, 0xc6, 0x87, 0x83)]
-    effects += [(base + n, v) for base in (0x5b320000, 0x5b3b0000) for n, v in ((2, 1), (3, 1), (5, 0))]
-    clips = []
-    for number, variant in effects:
-        rate, wave = effect(game, number, variant)
-        pcm = np.interp(np.arange(0, len(wave), rate / 48000), np.arange(len(wave)), wave)
-        if not 0 < len(pcm) <= 144000:
-            raise ValueError(f'Unexpected effect length {number:08x} {len(pcm)}')
-        clips.append(np.rint(pcm * 32767).astype('>i2').tobytes())
-    data = b''.join(clips)
-    return data + struct.pack('>4s24I', b'SFX2', *(len(c) // 2 for c in clips))

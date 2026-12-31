@@ -18,16 +18,22 @@ static inline Colour faded(Colour c, f32 much) { return (c & ~255u) | u32((c & 2
 struct Ui {
     // In the order of tools/ui.py.
     enum Sprite { Blue, Ornate, Weave, Row, Button, Pressed, Star, Line, Strip, Soft, Edge, Swoosh, Gauge, Point0, Point1, Point2, Point3, Hp, Mp, Tp, HpFlow, MpFlow, TpFlow, More, Checked, Unchecked,
-                  Horn, Dart, Select, Weapon, Hostile, Ready, Distant, White, Dot, Me, Cross, Circle, Triangle, Square, Sun, Moon, Close, Flare, Lance, True, Vorpal, Feint, Blood, Heavy, Sprites };
+                  Horn, Dart, Select, Weapon, Hostile, Ready, Distant, White, Dot, Me, Cross, Circle, Triangle, Square, Sun, Moon, Close, Flare, Lance, True, Vorpal, Feint, Blood, Heavy, Pierce, Spiral, VorpalHit, Fire, FeintHit, HeavyHit, BloodAura, TrueGlow, VorpalGlow, FeintGlow, FeintCore, HeavyGlow, Sprites };
     enum Size { Large, Middle, Small, Sizes };
     enum { Room = 4096, Turns = 4, First = 32, Letters = 224 }; // Room: squares in one picture
     struct Head { char magic[4]; u32 width, height, sprites, sizes, first, letters, spriteAt, sizeAt, pointsAt; } head;
+    // tools/particles.py writes this after the sheet. Only the sheet goes to local memory.
+    struct Schedule { char magic[4]; u32 layers, samples; f32 hit[5]; } schedule;
+    struct Layer { u32 skill, sprite, first, count; f32 start, target; };
+    struct Sample { f32 rgba[4], width, height; };
+    std::vector<Layer> layers;
+    std::vector<Sample> samples;
     struct Place { char name[12]; u16 x, y, w, h; };
     struct Letter { u16 x, y, w, h; f32 left, top, step; };
     struct Font { f32 line, base; Letter letters[Letters]; };
     static_assert(sizeof(Head) == 40 && sizeof(Place) == 20 && sizeof(Letter) == 20 && sizeof(Font) == 8 + 20 * Letters, "ui.py says otherwise");
     struct Corner { f32 at[3]; Colour colour; f32 uv[2]; };
-    struct Run { u32 first; bool chart, deep; }; // Squares that follow each other with the same picture. chart: the map's. deep: behind what is nearer
+    struct Run { u32 first; bool chart, deep, add; }; // Squares that follow each other with the same picture. chart: the map's. deep: behind what is nearer
     struct Chart { u32 at, side; f32 metres, x, z; } chart = {}; // The map of a place, north up. Nothing if at is 0.
 
     Place places[Sprites];
@@ -56,6 +62,16 @@ struct Ui {
         const u32 bytes = head.width * head.height * 4, own = (Room * 4 * sizeof(Corner) + 127) & ~127u;
         std::vector<u8> part(bytes);
         if (fseek(f, head.pointsAt, SEEK_SET) || fread(part.data(), bytes, 1, f) != 1) return "ends too early";
+        static_assert(sizeof(Schedule) == 32 && sizeof(Layer) == 24 && sizeof(Sample) == 24, "particles.py says otherwise");
+        if (fread(&schedule, sizeof schedule, 1, f) != 1 || memcmp(schedule.magic, "VFX1", 4) ||
+            schedule.layers > 128 || schedule.samples > 16384) return "has no valid effect schedule";
+        layers.resize(schedule.layers), samples.resize(schedule.samples);
+        if (fread(layers.data(), sizeof(Layer), layers.size(), f) != layers.size() ||
+            fread(samples.data(), sizeof(Sample), samples.size(), f) != samples.size()) return "has incomplete effects";
+        for (const Layer &l : layers)
+            if (l.skill >= 5 || l.sprite < Pierce || l.sprite >= Sprites || l.count < 2 || l.count > samples.size() ||
+                l.first > samples.size() - l.count || !(l.start >= 0 && l.start <= 300)) return "has a damaged effect";
+        for (int i = 0; i < 4; i++) if (!(schedule.hit[i] > 0 && schedule.hit[i] < 65)) return "has a damaged hit time";
         u8 *all = (u8 *)rsxMemalign(128, bytes + own * Turns + Room * 12);
         if (!all) return "does not fit into video memory";
         u32 begin;
@@ -90,7 +106,7 @@ struct Ui {
 
     void begin() { corners.clear(), runs.clear(), deepness = 0, grown = 1, way = {}; }
     u32 squares() const { return corners.size() / 4; }
-    void run(bool chart, bool deep) { if (runs.empty() || runs.back().chart != chart || runs.back().deep != deep) runs.push_back({squares(), chart, deep}); }
+    void run(bool chart, bool deep, bool add = false) { if (runs.empty() || runs.back().chart != chart || runs.back().deep != deep || runs.back().add != add) runs.push_back({squares(), chart, deep, add}); }
 
     // Four corners: the upper left, the upper right, the lower left and the lower right one, in points of the screen, and where in the picture.
     void square(const f32 (&p)[4][2], const f32 (&uv)[4][2], const Colour (&c)[4]) {
@@ -106,11 +122,12 @@ struct Ui {
         const f32 u = (places[White].x + 2.f) / head.width, v = (places[White].y + 2.f) / head.height;
         for (int i = 0; i < 4; i++) corners.push_back({{p[i][0] / 640 - 1, 1 - p[i][1] / 360, p[i][2]}, c[i], {u, v}});
     }
-    void glowing(f32 x, f32 y, f32 z, f32 half, Colour c) { // A soft light in the world. z: how deep it is
-        run(false, true);
+    void glowing(f32 x, f32 y, f32 z, f32 half, Colour c, Sprite sprite = Flare, f32 high = -1) { // A soft light in the world. z: how deep it is
+        run(false, true, sprite != Flare);
         if (squares() >= Room) return;
-        const Place &p = places[Flare];
-        for (int i = 0; i < 4; i++) corners.push_back({{(x + (i & 1 ? half : -half)) / 640 - 1, 1 - (y + (i & 2 ? half : -half)) / 360, z}, c, {(p.x + (i & 1 ? p.w : 0.f)) / head.width, (p.y + (i & 2 ? p.h : 0.f)) / head.height}});
+        const Place &p = places[sprite];
+        if (high < 0) high = half;
+        for (int i = 0; i < 4; i++) corners.push_back({{(x + (i & 1 ? half : -half)) / 640 - 1, 1 - (y + (i & 2 ? high : -high)) / 360, z}, c, {(p.x + (i & 1 ? p.w : 0.f)) / head.width, (p.y + (i & 2 ? p.h : 0.f)) / head.height}});
     }
     void bent(const f32 (&p)[4][2], const Colour (&c)[4]) { // Any four corners, of light alone
         run(false, false);

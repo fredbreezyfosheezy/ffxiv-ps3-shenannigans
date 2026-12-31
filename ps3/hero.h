@@ -6,7 +6,6 @@
 // bodies, and a Crowd is people with a will of their own. Beasts and weapons are bodies like all others, out of fight.chr.
 #include "travel.h"
 #include "acts.h"
-#include "grip.h"
 #include <malloc.h>
 #include <math.h>
 #include <stdio.h>
@@ -263,7 +262,7 @@ struct Body {
     }
     } manners[Manners];
     Move acts[2 * Acts];
-    s32 hand = -1, back_ = -1;      // The joints a weapon is held by, and hangs on. None without a second manner.
+    s32 hand = -1, support = -1, back_ = -1;      // The joints a weapon is held by, and hangs on. None without a second manner.
     Grip gripFrames;
     float hung[4][3] = {}, long_ = 1; // How it hangs there, as rows, and how large it is for these people
     std::vector<u8> arms;           // Of a joint: whether it belongs to the arms, the chest or the head
@@ -397,14 +396,13 @@ struct Body {
         return true;
     }
     // What he has to know to carry a weapon and to fight with it, out of fight.chr. For the full body alone, as only he has that.
-    struct Arms { u32 at, size, motions, hand, back, arm; f32 large; u32 none; f32 hung[3][4]; u32 spare[12]; };
+    struct Arms { u32 at, size, motions, hand, back, arm; f32 large; u32 support; f32 hung[3][4]; u32 spare[12]; };
     bool arm(FILE *f, const Arms &a) {
         static_assert(sizeof(Arms) == 128, "fight.py says otherwise");
-        if (!a.hand || a.hand >= head.joints || a.back >= head.joints || a.arm >= head.joints || a.motions > 256 || a.size > 4u << 20 || a.size < 32 * a.motions) return false;
+        if (a.support >= head.joints || a.hand >= head.joints || a.back >= head.joints || a.arm >= head.joints || a.motions > 256 || a.size > 4u << 20 || a.size < 32 * a.motions) return false;
         std::vector<u8> all(a.size);
         if (fseek(f, a.at, SEEK_SET) || fread(all.data(), a.size, 1, f) != 1) return false;
-        // All nine skeletons have n_buki_l immediately before n_buki_r (checked by contacts.py).
-        for (s32 j : {s32(a.hand - 1), s32(a.hand), s32(a.back)}) for (; j >= 0; j = joints[j].parent) kept[0].used[j] = true;
+        for (s32 j : {s32(a.hand), s32(a.back), s32(a.support)}) for (; j >= 0; j = joints[j].parent) kept[0].used[j] = true;
         kept[0].joints.clear();
         for (u32 j = 0; j < head.joints; j++) if (kept[0].used[j]) kept[0].joints.push_back(j);
         arms.assign(head.joints, 0);
@@ -413,11 +411,11 @@ struct Body {
         std::vector<Motion> table(a.motions);
         memcpy((void *)table.data(), all.data(), 32 * a.motions);
         if (!learn(table.data(), a.motions, all.data(), a.size, 1)) return disarm(), false;
-        hand = a.hand, back_ = a.back, long_ = a.large;
+        hand = a.hand, support = a.support, back_ = a.back, long_ = a.large;
         feet(manners[Battle]);
         return true;
     }
-    void disarm() { hand = back_ = -1, manners[Battle] = Manner(); for (Move &m : acts) m = Move(); }
+    void disarm() { hand = support = back_ = -1, manners[Battle] = Manner(); for (Move &m : acts) m = Move(); }
 
     void posed(const Kept &k, Pose &p) const {
         for (u32 j : k.joints) memcpy(p.moved[j], joints[j].moved, 12), memcpy(p.turn[j], joints[j].turn, 16), memcpy(p.scale[j], joints[j].scale, 12);
@@ -628,6 +626,43 @@ struct Person {
     u32 slot = 0, bentAt = 0;
     Person(Body *b = nullptr) : body(b) { for (auto &t : tint) t[0] = t[1] = t[2] = 1; }
     float reach() const { return body->wide * .77f; } // Of the shadow
+    // Rotate the shaft about the rear hand. Keep the roll of the wrist and let the front hand slide.
+    void steady(const V4 &front) {
+        auto &g = grip[0];
+        float axis[3], line[3], a = 0, b = 0, along = 0;
+        for (int i = 0; i < 3; i++) {
+            axis[i] = g[1][i], line[i] = front[i] - g[3][i];
+            a += axis[i] * axis[i], b += line[i] * line[i], along += axis[i] * line[i];
+        }
+        if (a < .0001f || b < .01f) return;
+        // In the second plain attack he leads with the butt.
+        if (along < 0) {
+            along = -along;
+            for (float &v : line) v = -v;
+        }
+        // Ease off as he lets go. A free hand must never turn the spear around.
+        const float cosine = along / sqrtf(a * b);
+        float weight = fminf(1, fmaxf(0, (cosine - .35f) / .4f));
+        weight *= weight * (3 - 2 * weight);
+        float length = 0;
+        for (int i = 0; i < 3; i++) {
+            axis[i] /= sqrtf(a);
+            line[i] = axis[i] * (1 - weight) + line[i] * weight / sqrtf(b);
+            length += line[i] * line[i];
+        }
+        float sum[3], square = 0;
+        for (int i = 0; i < 3; i++) {
+            sum[i] = axis[i] + line[i] / sqrtf(length);
+            square += sum[i] * sum[i];
+        }
+        // Two reflections give the shortest rotation from the old direction to the new one.
+        for (int r = 0; r < 3; r++) {
+            float first = 0, second = 0;
+            for (int i = 0; i < 3; i++) first += axis[i] * g[r][i];
+            for (int i = 0; i < 3; i++) g[r][i] -= 2 * first * axis[i], second += sum[i] * g[r][i];
+            for (int i = 0; i < 3; i++) g[r][i] -= 2 * second * sum[i] / square;
+        }
+    }
     // Where his body is in the world, as three rows. A weapon is where the hand or the back of its holder has it.
     void frame(float (&w)[3][4]) const {
         const Person &who = holder ? *holder : *this;
@@ -685,16 +720,24 @@ struct Person {
         if (g.walls && g.walls.floor(x, z, y, .6f, .6f, y)) at[1] = y;
         return true;
     }
-    // Out of whoever stands there. True if somebody was in the way.
-    bool apart(const std::vector<Person> &others, float *to) const {
-        const float soft = fmaxf(0, fminf(1, 1.6f - crowded)); // Nobody is kept in a corner for good.
-        bool met = false;
-        for (const Person &o : others) {
-            const float x = to[0] - o.at[0], z = to[2] - o.at[2], r = (room() + o.room()) * soft, d = x * x + z * z;
-            if (&o == this || o.ghost || d >= r * r || fabsf(o.at[1] - to[1]) > 1.5f) continue;
-            const float n = sqrtf(d), k = n > 1e-3f ? (r - n) / n : 0;
-            to[0] += x * k, to[2] += z * k, met = true;
+    static constexpr float buffer = .8f; // Free space between a beast and a person, outside both circles.
+    bool apart(const Person &o, float *to, float soft = 1) const {
+        if (&o == this || o.ghost || fabsf(o.at[1] - to[1]) > 1.5f) return false;
+        const float x = to[0] - o.at[0], z = to[2] - o.at[2], d = x * x + z * z;
+        const float space = (girth > 0) != (o.girth > 0) ? buffer : girth > 0 ? .05f : 0;
+        const float r = (room() + o.room() + space) * (space ? 1 : soft);
+        if (d >= r * r) return false;
+        if (d < 1e-6f) to[0] = o.at[0] + r, to[2] = o.at[2];
+        else {
+            const float k = r / sqrtf(d) - 1;
+            to[0] += x * k, to[2] += z * k;
         }
+        return true;
+    }
+    bool apart(const std::vector<Person> &others, float *to) const {
+        const float soft = fmaxf(0, fminf(1, 1.6f - crowded)); // Townsfolk give way if he is stuck.
+        bool met = false;
+        for (const Person &o : others) met |= apart(o, to, soft);
         return met;
     }
     // One step on the triangles: out of people and walls, and along the edge of what he cannot go down.
@@ -896,6 +939,13 @@ struct Person {
                 return g.at(px, pz, h) && fabsf(h - at[1]) < .8f;
             };
             if (!free(at[0] + dx, at[2] + dz)) { if (free(at[0] + dx, at[2])) dz = 0; else if (free(at[0], at[2] + dz)) dx = 0; else dx = dz = 0; }
+            if (others) {
+                float to[3] = {at[0] + dx, at[1], at[2] + dz};
+                if (apart(*others, to)) {
+                    if (free(to[0], to[2])) dx = to[0] - at[0], dz = to[2] - at[2];
+                    else dx = dz = 0;
+                }
+            }
             at[0] += dx, at[2] += dz;
             if (g.at(at[0], at[2], y)) at[1] += (y - at[1]) * fminf(1, 18 * seconds);
         }
@@ -1021,12 +1071,8 @@ inline void Body::shape(Person &who, u32 level, u8 *to) {
         const V4 (&b)[4] = now[back_];
         who.grip[0][r][i] = now[hand][r][i], who.grip[1][r][i] = hung[r][0] * b[0][i] + hung[r][1] * b[1][i] + hung[r][2] * b[2][i] + (r == 3 ? b[3][i] : 0);
     }
-    if (hand > 0 && level == 0 && who.manner == Battle && who.part[Stand] > 0) {
-        const V4 palm = now[hand - 1][3];
-        const float left[] = {palm[0], palm[1], palm[2]};
-        const float action = who.doing() ? who.act.much * who.act.most : 0;
-        steadySpear(who.grip[0], left, who.part[Stand] * (1 - action));
-    }
+    if (!level && support > 0 && who.manner == Battle && (who.act.which < 0 || (who.act.which >= Hit1 && who.act.which <= Thrust)))
+        who.steady(now[support][3]);
     for (u32 j : k.joints) for (int r = 0; r < 4; r++) {
         const V4 b = back[j][r];
         bench.bend[j][r] = all(b, 0) * now[j][0] + all(b, 1) * now[j][1] + all(b, 2) * now[j][2];

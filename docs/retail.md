@@ -21,7 +21,7 @@ Its [scripted input](https://github.com/ff-on-anything/xiv-on-anything/blob/main
 | Travel | Five playable maps. Teleport also jumps to viewpoints. `docs/collision.md` and the worklog describe unfinished access in Limsa. | Walk the guild-to-camp route without flight or viewpoint jumps. Check zone transitions, obstacles, map markers and return location. Leave shortcuts in test controls. |
 | Interface | `docs/interface.md` describes a reconstruction. Fonts are enlarged for TV, maps derived from terrain and skill icons substitutes. | Compare target selection, cancel order, action readiness, log timing and leve windows at equal scale. Keep TV legibility as an option. |
 | Movement and appearance | Original motion data, custom blending and spear placement. Four weather choices, custom lighting and shadows. See `motion.md`, `battle.md` and `sky.md`. | Compare stops, turns, slopes and weapon contact before adjusting lighting. Match camera, hour and weather first. No measured visual error yet. |
-| Sound | Local UI, player, spear and dodo effects. | Verify close, surface and voice assignments. Check whether a hit sounds on the same frame as its effect. |
+| Sound | Local music, UI, player, spear and dodo effects. | Verify close, surface and voice assignments. Check whether a hit sounds on the same frame as its effect. |
 
 ## Rules to pin down before balancing
 
@@ -31,7 +31,7 @@ The [1.20 lancer table](https://forum.square-enix.com/ffxiv/threads/32606) gives
 
 - True Thrust and Vorpal Thrust match the listed 1,000/1,500 TP and 10/20 second recasts. Front accuracy is guaranteed here. The notes only promise an increase.
 - Here True Thrust opens eight seconds for 40% more Vorpal damage. A landed auto-attack clears that window. The earlier table pairs True with Heavy for longer stun. Our Heavy rolls 75% for four seconds regardless of who the enemy attacks. Test with an ally holding its attention and an auto-attack between skills.
-- Feint requires a miss in both. The earlier table says 500 TP, our Bahamut-derived value is 250. Leave this unresolved until there is dated 1.23b evidence.
+- Feint requires a miss in both. The 1.20 table says 500 TP. The tooltip at 348.9 s of the recording says 250, so 250 is right for 1.23b.
 - The Cedarwood levels were deliberately lowered from Bahamut's 26–33 to 9–14. Damage, EXP and Old Stumpfoot are local designs. Keep test spawns separate from leve targets. See [battle notes](battle.md).
 
 ## First playable check
@@ -114,10 +114,65 @@ System effect 04 matches two menu selections that closed the panel at 199.206 an
 
 The local XIV on Anything index helped trace action clips through 0x829040 and the group offsets at 0x103f900. The spear w161/e003 top_snd slots 4 and 5 supply swings, with slot 0 a candidate for contact. Dodo m032/e001 slots 32 and 33 give calls at frames 17 and 15, followed by slots 99 and 100 at frame 18. Slot 31 is the fall at frame 10. Hurt sounds and skill timings are provisional. Two player samples match at 378.235 and 353.702 seconds. Support Desk selects voice set 5 or 14. The choice stays with the player across body changes.
 
-The step lookup at 0x4b77e0 uses the 0807 family. The viewer uses two variants each of 0807000d and 08070045. Terrain, footwear, volume and distance attenuation still need comparison.
+The step lookup at 0x4b77e0 uses the 0807 family. The viewer uses 08070280 for walking and 080700bd for running, which match the recording. Terrain, footwear, volume and distance attenuation still need comparison.
 
 ## Menu and targeting follow-up
 
-The 1.23b MainMenuWidget table at 0xf9ef0c leads to list binding at 0x50f4e0. The MenuClose strings around 0x1062978 are associated with boot menus. Neither establishes an in-world sound ID. Effect 04 also matches ordinary confirmations at 202.299 and 203.195 seconds. A match during a selection cannot establish the sound for cancelling the main menu alone. The new chime and skill tones are original placeholders. A clean capture opening and cancelling without navigating would help isolate the close event.
+The 1.23b MainMenuWidget table at 0xf9ef0c leads to list binding at 0x50f4e0. The MenuClose strings around 0x1062978 are associated with boot menus. Neither establishes an in-world sound ID. Effect 04 also matches ordinary confirmations at 202.299 and 203.195 seconds. A match during a selection cannot establish the sound for cancelling the main menu alone. The chime and skill tones made up here were taken out again on December 30. A clean capture opening and cancelling without navigating would help isolate the close event.
 
 Frames at 331.9–332.5 s show the target glow continuing after acquisition. The local reticle spins 3.7 radians with a decelerating sweep, then fades into three inward darts. Motion and radii are viewer choices. The desk preview checks geometry alone.
+
+## Audit of interface, battle and sound, December 30, 2026
+
+Made on the combined tree. The recording was compared frame by frame around 346.9 to 349.2 s, and at single frames elsewhere. The combined viewer itself was built but not drawn, so its side of the comparison is the code and older RPCS3 pictures.
+
+### The game's own hit effects
+
+`data/15/D9/00/00.DAT` holds the effects all fights share: 248 schedules, 197 scenes. `normal_dam` in it is the schedule every plain attack of the spear calls. It holds only an ActionSelectDamageMcc clip. The names below suggest what it picks from. The rule itself is not read yet.
+
+| Group in the pack | Names | Length in frames | What it says |
+| --- | --- | ---: | --- |
+| vomume | dkpv_s, dkpv_m, dkpv_l, dkpv_crit | 38 | How hard the hit was |
+| damtype | dkdt_norm, dkdt_kill | 38 | An ordinary hit or the last one |
+| buturi | dkpa_zan, dkpa_totu, dkpa_da, dkpa_sya | 12 to 18 | Slash, thrust, blunt, shot |
+| | dmt_sway, dkbl_prot, dkdt_blin | 22 to 28 | Evaded, protected, blind |
+| | comb_lv1 to comb_lv4 | 36 to 42 | Probably combos, with sounds 8BE0004D to 50 |
+
+dkpv_m is a glow of glo_4_0: warm white for 2.5 frames, twice as wide by 4.5, pink-brown and gone by 15. dkdt_norm is a ring of hit_sonic over 22 frames. dkpa_totu is three layers of kona1 over 9 to 12. The recording shows the same at 348.2 to 348.5 s: white-gold, then a pink-brown haze. There is no trail behind the spear and no flying sparks in these frames. `particles.scene` reads these scenes unchanged. The lines in dkpv and the ring need their meshes or a flat stand-in.
+
+The target schedules of the skills hold ActionSelectDamageMcc 1, 2, 0 and 6 frames after they begin (True, Vorpal, Feint, Heavy). Ours shows the number at 0 for all.
+
+client/vfx/btl/0001 and 0002 are named shoot_at and belong to bows, though their schedule is called nas_vfx like the one the spear asks for.
+
+### Ours and the game's
+
+| Part | From the game | Ours |
+| --- | --- | --- |
+| Plain hit | Motion, voice and swing frames, swing and hit sounds | Flash borrowed from True Thrust, sparks, trail, contact frame (measured from the motion) |
+| Skills | Motions, schedules, sounds, 23 of 81 effect units | Flat drawing, placement, no meshes, no distortion. Trail |
+| Hurt | Four directions, motions | Red sparks. Angle limits. How much a light hit shows |
+| Dodo | Body, motions, calls, spacing by eye | When it bites, reach, wandering, levels 9 to 14, a named one |
+| Numbers | Font, hop timed from the recording | Large gold ones for skills and critical hits. No picture of those in the recording |
+| Rules | Costs, recasts, about a third of a thousand TP a hit | Damage, hit, critical, daze, experience, healing, automatic turning to the enemy |
+| Victory | The motion | That he cheers after every fight. Not seen at 361 or 378 s |
+| Level up, falling | Fall motion | Words on the screen, no effect or sound |
+| Target ring | Crescent and dart pictures | Its motion. mark_bt in client/vfx/lib/3109 and 3110 may be the real one, not looked at |
+| Skill bar | Icons, order, plate, ring, places | Cooling rim, flash when ready, red and white flash on use |
+| Gauges | Pictures, places | Gold remainder after a loss. Level and hint under the target |
+| Menu | Sheet, cursor, letters, sound | Filled blue row (the recording has a thin frame), grey rows, button hints, speeds. Support Desk is a test menu |
+| Log | Place, colours | One window. The recording has General and Battle. "from behind" is "from the rear" there |
+| Top right | Parchment, sun and moon idea | Drawn discs, weather in words. The recording has the moon's phase, date, hour, S and R |
+| Not there | | Leve window, party list, icons before names, row of status icons at the lower right |
+| Music | Songs, loops, which map | Fade, starting over after a fight |
+| Steps | Both banks | Which bank for walking and running, the same on every ground |
+| Voices | Two sets | That everybody shares them |
+| Silent | | Towns, sea, wind, doors, drawing the spear, skill refused |
+
+The small light at the left of the target gauge is green for near and red for far here. In the recording it is red at 348.3 s in the middle of a hit, so that reading is probably wrong.
+
+### Order of work
+
+1. Plain hits, critical hits and killing blows from 15/D9, in place of our flash, sparks and trail.
+2. Words, two log windows, row frame and target panel as in the recording. Remove what is only for tests from the player's menu.
+3. Drawing the spear, ground under the feet, ambience.
+4. The leve window, party list and status icons, together with the first leve and companion.

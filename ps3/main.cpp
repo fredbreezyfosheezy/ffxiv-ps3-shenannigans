@@ -76,13 +76,13 @@ SYS_PROCESS_PARAM(1001, 0x100000);
 #define WAYS 12 // In how many ways, see below.
 #endif
 
-extern "C" u8 mapVertexShader[], nearVertexShader[], mapFragmentShader[], plainFragmentShader[], edgedFragmentShader[], nearFragmentShader[], nearedgedFragmentShader[], nearlayeredFragmentShader[], domeVertexShader[], domeFragmentShader[], cloudVertexShader[], cloudFragmentShader[],
-    mapShadeVertexShader[], nearShadeVertexShader[], mapShadeFragmentShader[], plainShadeFragmentShader[], edgedShadeFragmentShader[], nearShadeFragmentShader[], nearedgedShadeFragmentShader[], nearlayeredShadeFragmentShader[],
-    mapLampVertexShader[], nearLampVertexShader[], mapLampFragmentShader[], plainLampFragmentShader[], edgedLampFragmentShader[], nearLampFragmentShader[], nearedgedLampFragmentShader[], nearlayeredLampFragmentShader[],
-    mapBothVertexShader[], nearBothVertexShader[], mapBothFragmentShader[], plainBothFragmentShader[], edgedBothFragmentShader[], nearBothFragmentShader[], nearedgedBothFragmentShader[], nearlayeredBothFragmentShader[],
+extern "C" u8 mapVertexShader[], nearVertexShader[], mapFragmentShader[], plainFragmentShader[], edgedFragmentShader[], nearFragmentShader[], portraitFragmentShader[], nearedgedFragmentShader[], nearlayeredFragmentShader[], domeVertexShader[], domeFragmentShader[], cloudVertexShader[], cloudFragmentShader[],
+    mapShadeVertexShader[], nearShadeVertexShader[], mapShadeFragmentShader[], plainShadeFragmentShader[], edgedShadeFragmentShader[], nearShadeFragmentShader[], portraitShadeFragmentShader[], nearedgedShadeFragmentShader[], nearlayeredShadeFragmentShader[],
+    mapLampVertexShader[], nearLampVertexShader[], mapLampFragmentShader[], plainLampFragmentShader[], edgedLampFragmentShader[], nearLampFragmentShader[], portraitLampFragmentShader[], nearedgedLampFragmentShader[], nearlayeredLampFragmentShader[],
+    mapBothVertexShader[], nearBothVertexShader[], mapBothFragmentShader[], plainBothFragmentShader[], edgedBothFragmentShader[], nearBothFragmentShader[], portraitBothFragmentShader[], nearedgedBothFragmentShader[], nearlayeredBothFragmentShader[],
     plainThinFragmentShader[], edgedThinFragmentShader[], mapThinFragmentShader[], plainBoththinFragmentShader[], edgedBoththinFragmentShader[], mapBoththinFragmentShader[],
-    castVertexShader[], castFragmentShader[], postVertexShader[], smallFragmentShader[], softFragmentShader[], lensFragmentShader[], moveVertexShader[], moveFragmentShader[], uiVertexShader[], uiFragmentShader[], glowVertexShader[], glowFragmentShader[], plainRichFragmentShader[], edgedRichFragmentShader[], mapRichFragmentShader[], plainRichthinFragmentShader[], edgedRichthinFragmentShader[], mapRichthinFragmentShader[], nearRichFragmentShader[], nearedgedRichFragmentShader[], nearlayeredRichFragmentShader[],
-    plainWholeFragmentShader[], edgedWholeFragmentShader[], mapWholeFragmentShader[], plainWholethinFragmentShader[], edgedWholethinFragmentShader[], mapWholethinFragmentShader[], nearWholeFragmentShader[], nearedgedWholeFragmentShader[], nearlayeredWholeFragmentShader[], creaseFragmentShader[], layFragmentShader[];
+    castVertexShader[], castFragmentShader[], postVertexShader[], smallFragmentShader[], softFragmentShader[], lensFragmentShader[], moveVertexShader[], moveFragmentShader[], uiVertexShader[], uiFragmentShader[], glowVertexShader[], glowFragmentShader[], plainRichFragmentShader[], edgedRichFragmentShader[], mapRichFragmentShader[], plainRichthinFragmentShader[], edgedRichthinFragmentShader[], mapRichthinFragmentShader[], nearRichFragmentShader[], portraitRichFragmentShader[], nearedgedRichFragmentShader[], nearlayeredRichFragmentShader[],
+    plainWholeFragmentShader[], edgedWholeFragmentShader[], mapWholeFragmentShader[], plainWholethinFragmentShader[], edgedWholethinFragmentShader[], mapWholethinFragmentShader[], nearWholeFragmentShader[], portraitWholeFragmentShader[], nearedgedWholeFragmentShader[], nearlayeredWholeFragmentShader[], creaseFragmentShader[], layFragmentShader[];
 static const u8 S16N = 1, F16 = 3; // Kinds of numbers in a corner that the SDK has no names for.
 static bool running = true;
 static void event(u64 what, u64, void *) { if (what == SYSUTIL_EXIT_GAME) running = false; }
@@ -97,7 +97,7 @@ struct Programs {
     // come from, and Post works on a finished picture: it makes a small one, a soft one, and all of them one. Move does the last
     // step when the view turns. Over is for what lies over it, and Shimmer for the one he aims at.
     enum { Far, Near, Dome, Clouds, FarShade, NearShade, FarLamp, NearLamp, FarBoth, NearBoth, FarRich, NearRich, FarWhole, NearWhole, Caster, Post, Move, Over, Shimmer, Places };
-    enum { Plain, Edged, Layered, Thin, Kinds = 2 * Thin, Small = 0, Soft, Lens, Crease, Lay }; // Thin and the first three: with fewer looks at the shadows, for what is far away
+    enum { Plain, Edged, Layered, Thin, Portrait = Thin, Kinds = 2 * Thin, Small = 0, Soft, Lens, Crease, Lay }; // Thin and the first three: with fewer looks at the shadows, for what is far away
     enum Number { R0, R1, R2, R3, Sun, Up, Kind, Tint, Sky, Glow, Sunlight, Below, Rise, Eye, Size, Haze, West, East, Drift, Cut, L0, L1, L2, Step, G0, G1, G2, Lamp, Numbers };
     enum { Turns = 4 };
     enum Picture { Base, Second, Mask, Bump, Bump2, Shine, Cast, Bright, Folk, Pictures };
@@ -113,16 +113,16 @@ struct Programs {
         static const char *const numbers[Numbers] = {"r0", "r1", "r2", "r3", "sun", "up", "kind", "tint", "sky", "glow", "sunlight", "below", "rise", "eye", "size", "haze", "west", "east", "drift", "cut", "l0", "l1", "l2", "step", "g0", "g1", "g2", "lamp"};
         static const char *const pictures[Pictures] = {"base", "second", "mask", "bump", "bump2", "shine", "cast", "bright", "folk"};
         static u8 *const corners[Places] = {mapVertexShader, nearVertexShader, domeVertexShader, cloudVertexShader, mapShadeVertexShader, nearShadeVertexShader, mapLampVertexShader, nearLampVertexShader, mapBothVertexShader, nearBothVertexShader, mapShadeVertexShader, nearShadeVertexShader, mapBothVertexShader, nearBothVertexShader, castVertexShader, postVertexShader, moveVertexShader, uiVertexShader, glowVertexShader};
-        static u8 *const points[Places][Kinds] = {{plainFragmentShader, edgedFragmentShader, mapFragmentShader}, {nearFragmentShader, nearedgedFragmentShader, nearlayeredFragmentShader}, {domeFragmentShader}, {cloudFragmentShader},
+        static u8 *const points[Places][Kinds] = {{plainFragmentShader, edgedFragmentShader, mapFragmentShader}, {nearFragmentShader, nearedgedFragmentShader, nearlayeredFragmentShader, portraitFragmentShader}, {domeFragmentShader}, {cloudFragmentShader},
                                                   {plainShadeFragmentShader, edgedShadeFragmentShader, mapShadeFragmentShader, plainThinFragmentShader, edgedThinFragmentShader, mapThinFragmentShader},
-                                                  {nearShadeFragmentShader, nearedgedShadeFragmentShader, nearlayeredShadeFragmentShader},
-                                                  {plainLampFragmentShader, edgedLampFragmentShader, mapLampFragmentShader}, {nearLampFragmentShader, nearedgedLampFragmentShader, nearlayeredLampFragmentShader},
+                                                  {nearShadeFragmentShader, nearedgedShadeFragmentShader, nearlayeredShadeFragmentShader, portraitShadeFragmentShader},
+                                                  {plainLampFragmentShader, edgedLampFragmentShader, mapLampFragmentShader}, {nearLampFragmentShader, nearedgedLampFragmentShader, nearlayeredLampFragmentShader, portraitLampFragmentShader},
                                                   {plainBothFragmentShader, edgedBothFragmentShader, mapBothFragmentShader, plainBoththinFragmentShader, edgedBoththinFragmentShader, mapBoththinFragmentShader},
-                                                  {nearBothFragmentShader, nearedgedBothFragmentShader, nearlayeredBothFragmentShader},
+                                                  {nearBothFragmentShader, nearedgedBothFragmentShader, nearlayeredBothFragmentShader, portraitBothFragmentShader},
                                                   {plainRichFragmentShader, edgedRichFragmentShader, mapRichFragmentShader, plainRichthinFragmentShader, edgedRichthinFragmentShader, mapRichthinFragmentShader},
-                                                  {nearRichFragmentShader, nearedgedRichFragmentShader, nearlayeredRichFragmentShader},
+                                                  {nearRichFragmentShader, nearedgedRichFragmentShader, nearlayeredRichFragmentShader, portraitRichFragmentShader},
                                                   {plainWholeFragmentShader, edgedWholeFragmentShader, mapWholeFragmentShader, plainWholethinFragmentShader, edgedWholethinFragmentShader, mapWholethinFragmentShader},
-                                                  {nearWholeFragmentShader, nearedgedWholeFragmentShader, nearlayeredWholeFragmentShader},
+                                                  {nearWholeFragmentShader, nearedgedWholeFragmentShader, nearlayeredWholeFragmentShader, portraitWholeFragmentShader},
                                                   {castFragmentShader}, {smallFragmentShader, softFragmentShader, lensFragmentShader, creaseFragmentShader, layFragmentShader}, {moveFragmentShader}, {uiFragmentShader}, {glowFragmentShader}};
         // One bit for every picture above.
         static const u8 distant[Thin] = {1, 5, 7}, close[Thin] = {1 | 8 | 32, 1 | 4 | 8, 1 | 2 | 4 | 8 | 16}, others[Places][Kinds] = {{}, {}, {0}, {1 | 8}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {1}, {1, 1, 7, 1, 1}, {7}, {1}, {1}};
@@ -153,11 +153,11 @@ struct Programs {
                 if (!f.there) return false;
                 for (int i = 0; i < turns; i++) toLocal(f.there + f.room * i, f.code.data(), n);
                 rsxAddressToOffset(f.there, &f.at);
-                const u32 wants = world ? (nearby ? close : distant)[k % Thin] | (shade ? 1 << Cast : 0) | (lamps ? 1 << Bright : 0) | (finer && k < Thin ? 1 << Folk : 0) : others[p][k];
+                const u32 wants = world ? (nearby ? close : distant)[k % Thin] | (shade ? 1 << Cast : 0) | (lamps ? 1 << Bright : 0) | (finer && (nearby || k < Thin) ? 1 << Folk : 0) : others[p][k];
                 for (int i = 0; i < Pictures; i++) {
                     f.unit[i] = wants >> i & 1 ? rsxFragmentProgramGetAttribIndex(f.fp, pictures[i]) : -1;
                     if (wants >> i & 1 && f.unit[i] < 0) return false;
-                    if (world && k >= Thin && i != Folk && f.unit[i] != fragments[p][k - Thin].unit[i]) thin = false; // They take each other's place while the pictures stay where they are.
+                    if (world && !nearby && k >= Thin && i != Folk && f.unit[i] != fragments[p][k - Thin].unit[i]) thin = false; // They take each other's place while the pictures stay where they are.
                 }
             }
         }
@@ -1021,7 +1021,7 @@ static void drawPeople(Counts &count) {
         programs.set(Programs::Kind, kind), programs.set(Programs::Tint, one);
         if (place == Programs::Near) programs.set(Programs::Size, one);
         else programs.set(Programs::Glow, none);
-        return &programs.use(Programs::Plain);
+        return &programs.use(place == Programs::Near ? Programs::Portrait : Programs::Plain);
     };
     auto stand = [&](const Person &p, bool near) { // Everything as this one sees it.
         float w[3][4];
@@ -1074,6 +1074,7 @@ static void drawPeople(Counts &count) {
         const bool near = place == Programs::Near;
         const Programs::Fragment *f = nullptr;
         u64 last = ~0ull;
+        float lastMaterial = 0;
         for (const Seen &v : seen) {
             const Person &p = *v.p;
             const Body &body = *p.body;
@@ -1089,6 +1090,15 @@ static void drawPeople(Counts &count) {
                     last = which;
                     setPicture(f->unit[Programs::Base], t, body.pixelsAt + t[0].at);
                     if (near) setPicture(f->unit[Programs::Bump], t + 1, body.pixelsAt + t[1].at), setPicture(f->unit[Programs::Shine], t + 2, body.pixelsAt + t[2].at);
+                }
+                // Only the people in hero.chr use parts 0 and 1 for skin and hair. Plain surfaces have no mask.
+                if (near) {
+                    const float material = !cast.bodies.empty() && body.pixelsAt == cast.bodies.front()->pixelsAt && m.part < 2 ? -1.f - m.part : 0.f;
+                    if (material != lastMaterial) {
+                        const float surface[4] = {0, material, kind[2], 0};
+                        programs.set(Programs::Kind, surface);
+                        lastMaterial = material;
+                    }
                 }
                 // The extra light for people burns out the white breast. Keep the feather material's own cutout.
                 const bool feathers = p.girth > 0 && m.part == 1;
@@ -1445,6 +1455,9 @@ static bool save(const std::string &name, u32 every = 2) { // Every second point
 
 static std::vector<std::string> names;
 #include "play.h"
+#ifdef VIEW_AUDIO
+#include "sound.h"
+#endif
 static Play play;
 
 // What play.h has put together, on the screen. The depth of the world is still there, so a name can be behind a house.
@@ -1463,6 +1476,7 @@ static void drawOver() {
     rsxBindVertexArrayAttrib(context, GCM_VERTEX_ATTRIB_TEX0, 0, at + 16, sizeof(Ui::Corner), 2, GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
     const PackTexture sheet = {8, 1, u16(ui.head.width), u16(ui.head.height), 0, 0, 0}, chart = {1, 1, u16(ui.chart.side), u16(ui.chart.side), 0, 0, 0};
     s32 shown = -1;
+    bool adding = false;
     for (size_t i = 0; i < ui.runs.size(); i++) {
         const Ui::Run &r = ui.runs[i];
         const u32 many = (i + 1 < ui.runs.size() ? ui.runs[i + 1].first : ui.squares()) - r.first;
@@ -1471,6 +1485,10 @@ static void drawOver() {
             shown = r.chart;
             setPicture(f.unit[Programs::Base], r.chart ? &chart : &sheet, r.chart ? ui.chart.at : ui.pointsAt);
             rsxTextureWrapMode(context, f.unit[Programs::Base], GCM_TEXTURE_CLAMP_TO_EDGE, GCM_TEXTURE_CLAMP_TO_EDGE, GCM_TEXTURE_CLAMP_TO_EDGE, 0, GCM_TEXTURE_ZFUNC_LESS, 0);
+        }
+        if (adding != r.add) {
+            adding = r.add;
+            rsxSetBlendFunc(context, GCM_SRC_ALPHA, adding ? GCM_ONE : GCM_ONE_MINUS_SRC_ALPHA, GCM_ZERO, GCM_ONE);
         }
         rsxSetDepthTestEnable(context, r.deep ? GCM_TRUE : GCM_FALSE);
         rsxDrawIndexArray(context, GCM_TYPE_TRIANGLES, ui.indexAt + r.first * 12, many * 6, GCM_INDEX_TYPE_16B, GCM_LOCATION_RSX);
@@ -1558,7 +1576,6 @@ static constexpr float usualDistance = 5.9f, nearestDistance = 1.5f, furthestDis
 static float far = usualDistance;
 
 static int finish(int code) {
-    cues.close();
     waitRsx();
     ioPadEnd();
     sysUtilUnregisterCallback(0);
@@ -1615,7 +1632,11 @@ int main() {
     else printf("VIEW sky: %u weathers, %u meshes, %.1f MB\n", sky.head.weathers, sky.head.meshes, sky.head.size / 1048576.);
     if (const char *wrong = sky ? sky.open(ASSETS "sea.sky") : nullptr) printf("VIEW " ASSETS "sea.sky %s\n", wrong);
     if (const char *wrong = play.ui.open(ASSETS "ui.ui")) printf("VIEW " ASSETS "ui.ui %s\n", wrong);
-    else printf("VIEW interface: %u x %u points\n", play.ui.head.width, play.ui.head.height);
+    else {
+        static_assert(sizeof battle.arrival == sizeof play.ui.schedule.hit, "skill count");
+        memcpy(battle.arrival, play.ui.schedule.hit, sizeof battle.arrival);
+        printf("VIEW interface: %u x %u points, %u effect layers\n", play.ui.head.width, play.ui.head.height, play.ui.schedule.layers);
+    }
     play.settingsPath = ASSETS "settings.txt";
     const s64 begun = sysGetSystemTime();
     if (const char *wrong = cast.open(ASSETS "hero.chr")) printf("VIEW " ASSETS "hero.chr %s\n", wrong);
@@ -1855,11 +1876,15 @@ int main() {
                 crowd.live(ground, &hero, 1 / 30.f), battle.live(1 / 30.f), hero.step(ground, 0, 0, 0, 1 / 30.f, &crowd.people);
                 for (u32 k = 0; k < Battle::Skills; k++) if (battle.drawn && !battle.wrong(k)) battle.use(k);
                 thinking += sysGetSystemTime() - a;
-                if (i % 30 != 29 && i > 90) continue; // Pictures of the beginning, and later one a second
+                const bool contact = battle.impact.age == 0;
+                const bool peak = battle.impact.skill < Battle::Skills && fabsf(battle.impact.age - .1f) < .001f;
+                if (!contact && !peak && i % 30 != 29 && i > 90) continue; // Pictures of the beginning, and later one a second
                 polled(), camera.yaw = hero.yaw + .8f, camera.pitch = -.15f, camera.follow(hero.at, far, hero.body->tall * hero.size * .96f);
                 const s64 b = sysGetSystemTime();
                 pose(), battle.watch(spear), play.show(1 / 30.f), draw(), waitRsx();
                 all += sysGetSystemTime() - b;
+                if (contact && !save("test-" + names[n] + "-skill-" + std::to_string(battle.impact.skill) + ".ppm", 1)) failed = 4;
+                if (peak && !save("test-" + names[n] + "-light-" + std::to_string(battle.impact.skill) + ".ppm", 1)) failed = 4;
                 if (i == 80 && !save("test-" + names[n] + "-fight.ppm", 1)) failed = 4;
                 flip();
             }
@@ -1911,7 +1936,9 @@ int main() {
         at = (at + 1) % names.size();
     }
     if (tried == names.size()) return finish(3);
-    cues.open(ASSETS "ui.ui");
+#ifdef VIEW_AUDIO
+    sound.begin();
+#endif
     play.say("Welcome to Eorzea!", Play::Hello);
     padData now = {};
     Meant meant;
@@ -1962,14 +1989,9 @@ int main() {
             if (walking) {
                 const float push = play.still() || battle.rooted() ? 0 : sqrtf(x * x + z * z), s = sinf(camera.yaw), c = cosf(camera.yaw);
                 meant.hear(s * z - c * x, c * z + s * x, push, seconds);
-                f32 wx, wz;
-                if (push >= .1f) battle.closing = false;
-                if (!meant.how && !battle.rooted() && !play.still() && battle.approach(wx, wz, seconds)) hero.step(ground, wx, wz, 2, seconds, &crowd.people);
-                else {
-                    const Battle::Foe *target = battle.foe();
-                    const Person *opponent = target && battle.drawn && !battle.fallen && !people.away ? &battle.body(*target) : nullptr;
-                    hero.step(ground, meant.x, meant.z, meant.how, seconds, people.away ? nullptr : &crowd.people, opponent);
-                }
+                const Battle::Foe *target = battle.foe();
+                const Person *opponent = target && battle.drawn && !battle.fallen && !people.away ? &battle.body(*target) : nullptr;
+                hero.step(ground, meant.x, meant.z, meant.how, seconds, people.away ? nullptr : &crowd.people, opponent);
             } else if (!play.still()) {
                 const float speed = (now.BTN_R1 ? 45 : 11) * seconds;
                 for (int i = 0; i < 3; i++) camera.eye[i] += (camera.forward[i] * z + camera.right[i] * x) * speed;
@@ -2008,17 +2030,6 @@ int main() {
         if (hero.gazing) { const Person &p = crowd.people[play.target]; hero.gaze[0] = p.at[0], hero.gaze[1] = p.at[1] + p.body->tall * p.size * .9f, hero.gaze[2] = p.at[2]; }
         const s64 a = sysGetSystemTime();
         if (!people.away) crowd.live(ground, walking ? &hero : nullptr, seconds);
-        cues.second = play.settings.voice == 1;
-        const bool stepping = walking && hero.body && !battle.fallen && !play.still();
-        float leftFoot = 0, rightFoot = 0;
-        if (stepping) {
-            const auto &motion = hero.how();
-            leftFoot = motion.firm(hero.soles, hero.soles, 0, seconds);
-            rightFoot = motion.firm(hero.soles, hero.soles, 1, seconds);
-        }
-        if (cues.step(stepping, hero.at[0], hero.at[2], rightFoot > leftFoot, seconds, fmaxf(leftFoot, rightFoot)))
-            cues.play(Cues::Sound((play.key == "limsa" ? Cues::Stone : Cues::Grass) + cues.alternate),
-                      .48f + .42f * fminf(1, hero.speed / 5));
         if (!people.away) battle.live(seconds);
         if (!people.away && walking) crowd.along(ground, hero, [](float x, float y, float z) { const float ball[4] = {x, y + 1, z, 2}; return !camera.sees(ball, 400); });
         if (walking) camera.follow(hero.at, orbit.range(far), hero.body->tall * hero.size * .96f, seconds);
@@ -2027,7 +2038,11 @@ int main() {
         if (walking) battle.watch(spear);
         const s64 b = sysGetSystemTime();
         bending += b - a, made += poses.made, inView += seen.size();
-        cues.update();
+#ifdef VIEW_AUDIO
+        sound.zone(names[at], battle.fighting());
+        if (walking && hero.body) sound.feet(hero, seconds);
+        if (!people.away) sound.actions(battle);
+#endif
         play.show(seconds), passed = seconds;
         const s64 d = sysGetSystemTime();
         over += d - b;
@@ -2041,6 +2056,9 @@ int main() {
             waited = idle = pictures = 0, told = time, bending = making = slowest = over = 0, play.ui.most = 0, made = inView = 0;
         }
     }
+#ifdef VIEW_AUDIO
+    sound.close();
+#endif
     map.close();
 #ifdef SELF_TEST
     return finish(failed); // What the test before the flight found

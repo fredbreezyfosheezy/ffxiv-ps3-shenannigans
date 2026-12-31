@@ -119,7 +119,7 @@ def write(game, path, slim):
     """Every number is big-endian. First everything as chara.py has it, with THINGS as the characters. Then
 
       people   128 bytes  for each of PEOPLES: where its motions begin and how many bytes they are, how many, the joint of the hand,
-                          that of the back, from which one on the body belongs to the arms, how long a spear is for them (f32), 0,
+                          that of the back, from which one on the body belongs to the arms, how long a spear is for them (f32), left grip joint (zero if absent),
                           3 rows of 4: how it hangs on the back, seen from that joint; spare
       cast       1 byte   for each one in CAST of chara.py: which one of PEOPLES
       motion    32 bytes  name (24), offset from where its people's begin, size, and then the motions themselves
@@ -149,7 +149,7 @@ def write(game, path, slim):
         head = 32 * len(table)
         arms.append(b''.join(struct.pack('>24sII', n.encode(), head + o, z) for n, o, z in table) + bytes(all_))
         tall = pose[s.names.index('j_kao')][3, 1] * 1.13
-        people.append((len(arms[-1]), len(table), hand, back, arm, tall * 1.17 / 2.81, hung[:, :3].T))
+        people.append((len(arms[-1]), len(table), hand, back, arm, s.names.index("n_buki_l"), tall * 1.17 / 2.81, hung[:, :3].T))
         print('%s: %d motions, %d KB, %.2f m tall' % (c, len(table), len(arms[-1]) // 1024, tall), flush=True)
     at, table = 128 + 16 * len(things), []
     for data, (tall, wide) in zip(bodies, entries):
@@ -166,8 +166,8 @@ def write(game, path, slim):
     for data in bodies:
         out += bytes(-len(out) % 128) + data
     out += bytes(-len(out) % 128) + pixels
-    for size, count, hand, back, arm, large, hung in people:
-        out += struct.pack('>6IfI12f', first, size, count, hand, back, arm, large, 0, *hung.flatten()).ljust(128, b'\0')
+    for size, count, hand, back, arm, left, large, hung in people:
+        out += struct.pack('>6IfI12f', first, size, count, hand, back, arm, large, left, *hung.flatten()).ljust(128, b'\0')
         first += size + -size % 128
     out += bytes(PEOPLES.index(w['body']) for w in chara.CAST)
     for data in arms:

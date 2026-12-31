@@ -25,7 +25,7 @@ while read -r key; do
     copy "$WORK/$f" "$U/$f" || stop "no room on the Mac"; files="$files $f"
   done
 done < "$WORK/maps.txt"
-for f in hero.chr fight.chr sky.sky sea.sky ui.ui; do
+for f in hero.chr fight.chr sky.sky sea.sky ui.ui music{21,25,53,59,62,66}.ogg effects.pcm; do
   [ -s "$WORK/$f" ] || continue
   copy "$WORK/$f" "$U/$f" || stop "no room on the Mac"; files="$files $f"
 done

@@ -10,7 +10,7 @@ struct Settings {
     u32 scenery = 0;
     u32 shade = 2; // Shadows: none, light or deep
     bool creases = false, blur = true, motion = true, swing = true, names = true, log = true, chart = true, people = true, rate = false, sound = true;
-    u32 voice = 1, closeSound = 0;
+    u32 voice = 1, closeSound = 1;
     u32 me = 3; // Which one of the cast he is
     u32 level = 11, exp = 4859; // What he has reached by fighting
     struct Entry { const char *name; bool Settings::*what; };
@@ -29,7 +29,7 @@ struct Settings {
             if (sscanf(line, "%31s %u", name, &value) != 2) continue;
             for (u32 i = 0; i < n; i++) if (!strcmp(name, all[i].name)) this->*all[i].what = value;
             if (!strcmp(name, "voice")) voice = value % 2;
-            if (!strcmp(name, "closeSound")) closeSound = value % 4;
+            if (!strcmp(name, "closeSound")) closeSound = std::max(1u, value % 4); // 0 was a tone of our own.
             if (!strcmp(name, "me")) me = value;
             if (!strcmp(name, "scenery")) scenery = std::min(2u, value);
             if (!strcmp(name, "shade")) shade = std::min(2u, value);
@@ -154,7 +154,7 @@ struct Play {
         case Support: return {{"Fly", "", hero.body && !ground.cells.empty() ? nullptr : "is all one can do here.", !walking}, {"Time of day", sky ? print("%02d:%02d", int(sky.hour), int(sky.hour * 60) % 60) : std::string("-"), nullptr, -1},
                               {"Weather", sky && ::map.head.open ? weather(sky.weather) : "None", nullptr, -1}, {"You are", hero.body ? Folk::people(s.me) : "-", nullptr, -1},
                               {"Battle voice", s.voice ? "2" : "1", nullptr, -1},
-                              {"Menu close", s.closeSound == 0 ? "Chime" : s.closeSound == 1 ? "Back" : s.closeSound == 2 ? "Confirm" : "Open", nullptr, -1}};
+                              {"Menu close", s.closeSound == 1 ? "Back" : s.closeSound == 2 ? "Confirm" : "Open", nullptr, -1}};
         default: return {};
         }
     }
@@ -180,7 +180,7 @@ struct Play {
     }
     void closeAll() { while (!opened.empty()) close(); }
     void apply() {
-        cues.enabled = settings.sound;
+        cues.enabled = settings.sound, cues.second = settings.voice == 1;
         sceneryQuality = settings.scenery;
         if (shadows.deep != (settings.shade > 1)) shadows.deep = settings.shade > 1, shadows.forget();
         shadows.on = settings.shade > 0, creases.turn(settings.creases), focus.on = settings.blur, focus.moves = settings.motion, swinging = settings.swing;
@@ -239,7 +239,7 @@ struct Play {
             cues.character(0);
         }
         if (at == 5) {
-            settings.closeSound = (settings.closeSound + 4 + by) % 4, changed = true;
+            settings.closeSound = 1 + (settings.closeSound + 2 + by) % 3, changed = true;
             cues.play(Cues::closing(settings.closeSound));
         }
         if (at == 3 && hero.body) { const u32 n = cast.bodies.size(); settings.me = (settings.me + n + by) % n, changed = true, wish = {Wish::Body, settings.me}; }
@@ -302,7 +302,6 @@ struct Play {
 
     void useSkill() {
         used = slot, response = 0, accepted = battle.use(action(slot));
-        cues.play(accepted ? Cues::Use : Cues::Blocked);
     }
 
     // The buttons that are down. Those with arrows go on by themselves when they are held.
@@ -565,7 +564,8 @@ struct Play {
             ui.way = {};
             return;
         }
-        ui.put(U::Swoosh, 950, 450, 312, 18);
+        ui.put(U::Swoosh, 1052, 456, 226, 18);
+        ui.across(1062, 456, 218, 1, 0xe8e8e8ffu, 0xe8e8e820u);
         ui.text(U::Middle, 1080, 450, called(target), Green, Slant, 1);
         if (walking) ui.text(U::Small, 1096, 474, away(target) <= Reach ? "Talk" : print("%.0f m", away(target)).c_str(), Pale, Slant), ui.put(U::Cross, 1070, 460, 18, 18, away(target) <= Reach ? faded(~0u, .75f + .25f * sinf(clock * 6)) : 0xffffff60u);
         ui.way = {};
@@ -599,7 +599,6 @@ struct Play {
             ready[i] = fmaxf(0, ready[i] - step);
             if (cooldown[i] > 0 && battle.again[action(i)] <= 0 && battle.drawn) {
                 ready[i] = .38f;
-                if (i == slot && !hidden && opened.empty() && !battle.wrong(action(i))) cues.play(Cues::Ready);
             }
             cooldown[i] = battle.again[action(i)];
         }
@@ -626,34 +625,89 @@ struct Play {
             ui.hung(q, {faded(light, 0), faded(light, .46f * a * a), faded(light, 0), faded(light, .46f * b * b)});
             streak(q[1], q[3], (t[i].skill ? 1.6f : 1.f) * b, faded(0xffffffffu, .7f * a * a), faded(0xffffffffu, .7f * b * b));
         }
+        const Battle::Impact &hit = battle.impact;
+        f32 x, y, z;
+        if (hit.skill == Battle::Skills && hit.age < .1875f && inWorld(hit.at, x, y, z)) {
+            const f32 t = hit.age / .45f, fade = 1 - t * 2.4f;
+            const f32 radius = fminf(230, 1800 * camera.tall * (1 - z)) * .87f * (1 + t);
+            z = 1 - .2f / fmaxf(.4f, .2f / fmaxf(.00001f, 1 - z) - .85f);
+            ui.glowing(x, y, z, radius, faded(0xffdf91ffu, fade), Ui::Pierce);
+            ui.glowing(x, y, z, radius * .44f, faded(0xfffbe0ffu, fade));
+        }
+        for (const Ui::Layer &layer : ui.layers) {
+            const Battle::Light &light = battle.light[layer.skill];
+            const f32 frame = (light.frame - layer.start) * 2;
+            if (frame < 0 || frame >= layer.count - 1 || (layer.target && !light.landed)) continue;
+            const f32 chest[] = {hero.at[0], hero.at[1] + hero.body->tall * hero.size * .52f, hero.at[2]};
+            if (!inWorld(layer.target ? light.at : chest, x, y, z)) continue;
+            const Ui::Sample &a = ui.samples[layer.first + u32(frame)], &b = ui.samples[layer.first + u32(frame) + 1];
+            const f32 blend = frame - floorf(frame);
+            auto between = [blend](f32 x, f32 y) { return x + (y - x) * blend; };
+            const f32 unit = fminf(230, 1800 * camera.tall * (1 - z));
+            const f32 wide = unit * .5f * fabsf(between(a.width, b.width)), high = unit * .5f * fabsf(between(a.height, b.height));
+            if (wide < .5f || high < .5f) continue;
+            // Test the near side of the light so that the dodo does not hide the whole burst.
+            z = 1 - .2f / fmaxf(.4f, .2f / fmaxf(.00001f, 1 - z) - (layer.target ? .85f : .42f));
+            const f32 opacity = between(a.rgba[3], b.rgba[3]);
+            // The sheet uses eight bits per channel. Extra additive passes carry values above one.
+            for (int pass = 0; pass < 4; pass++) {
+                Colour colour = 0;
+                for (int c = 0; c < 3; c++) {
+                    const f32 value = opacity * between(a.rgba[c], b.rgba[c]) - pass;
+                    colour = (colour << 8) | u32(.5f + 255 * fmaxf(0, fminf(1, value)));
+                }
+                if (!colour) break;
+                ui.glowing(x, y, z, wide, (colour << 8) | 255, Ui::Sprite(layer.sprite), high);
+            }
+        }
         for (const Battle::Spark &s : battle.sparks) {
             f32 x, y, z;
             if (!inWorld(s.at, x, y, z)) continue;
             const f32 left = 1 - s.age / s.last, w = 2 / (1 - z), size = fminf(60, s.size * 360 * camera.tall / fmaxf(.5f, .1f * w));
-            const Colour warm = s.red ? 0xff5030ffu : 0xffaa40ffu, bright = s.red ? 0xffdfd0ffu : 0xfffbe0ffu;
-            if (s.core) {
-                ui.glowing(x, y, z, size * (2.5f - left), faded(warm, .85f * left * left));
-                ui.glowing(x, y, z, size * left, faded(bright, left));
-                continue;
+            const Colour core = s.red ? 0xffd0c0ffu : 0xfffbe0ffu;
+            ui.glowing(x, y, z, size * 2.6f, faded(s.red ? 0xff5030ffu : 0xffb040ffu, .5f * left));
+            // Follow the spark back at most two frames of the motion, even at a low picture rate.
+            const f32 time = fminf(s.age, 2.f / 30);
+            f32 tail[3], u, v, depth;
+            for (int a = 0; a < 3; a++) tail[a] = s.at[a] - time * s.way[a];
+            tail[1] -= 4.5f * time * time;
+            if (inWorld(tail, u, v, depth)) {
+                const f32 dx = x - u, dy = y - v, length = sqrtf(dx * dx + dy * dy);
+                if (length > 1) {
+                    const f32 width = .18f * size * left / length, across = -dy * width, up = dx * width;
+                    ui.hung({{u, v, depth}, {u, v, depth}, {x - across, y - up, z}, {x + across, y + up, z}},
+                            {faded(core, 0), faded(core, 0), faded(core, left), faded(core, left)});
+                }
             }
-            const float past = fminf(.045f, s.age), behind[] = {s.at[0] - s.way[0] * past, s.at[1] - s.way[1] * past, s.at[2] - s.way[2] * past};
-            float tail[3], head[] = {x, y, z};
-            if (inWorld(behind, tail[0], tail[1], tail[2]))
-                streak(tail, head, fminf(2, size * .2f) * left, faded(warm, 0), faded(bright, left));
-            ui.glowing(x, y, z, size * 1.8f, faded(warm, .65f * left));
+            ui.glowing(x, y, z, size, faded(core, left));
         }
     }
     void numbers() {
         for (const Battle::Number &n : battle.numbers) {
             f32 x, y, z;
             if (!inWorld(n.at, x, y, z)) continue;
-            const f32 in = n.age < .12f ? .5f + 6 * n.age : fmaxf(1, 1.22f - (n.age - .12f) * 1.6f), much = fminf(1, (1.3f - n.age) / .35f);
-            y -= 46 * soft(n.age / 1.1f);
+            const bool damage = n.look != Battle::Miss && n.look != Battle::Exp;
+            const f32 fade = soft((n.age - .78f) / .22f);
+            if (damage && n.age >= 1) continue;
+            const f32 in = damage ? 1.35f - .35f * soft(n.age / .16f) : n.age < .12f ? .5f + 6 * n.age : fmaxf(1, 1.22f - (n.age - .12f) * 1.6f), much = damage ? fminf(1, n.age / .06f) * (1 - fade) : fminf(1, (1.3f - n.age) / .35f);
+            y -= damage ? 16 * fade : 46 * soft(n.age / 1.1f);
             static const Colour colours[] = {0xffffffffu, 0xffe08cffu, 0xff8078ffu, 0xc8d0d8ffu, 0xd8f0ffffu};
             ui.grown = (n.large ? 1.f : .84f) * in;
             const Colour c = colours[n.look];
-            for (int k = 0; k < 4; k++) ui.centred(U::Large, x + (k & 1 ? 1.6f : -1.6f), y + (k & 2 ? 1.6f : -1.6f), n.text, faded(0x181008ffu, much * .55f), Slant, 1); // So that it can be read on sand, too
-            ui.centred(U::Large, x, y, n.text, faded(c, much), Slant, 1);
+            x -= ui.wide(U::Large, n.text, 1) * .5f;
+            auto draw = [&](const char *text, f32 base) {
+                for (int k = 0; k < 4; k++) ui.text(U::Large, x + (k & 1 ? 1.6f : -1.6f), base + (k & 2 ? 1.6f : -1.6f), text, faded(0x181008ffu, much * .55f), Slant, 1);
+                x = ui.text(U::Large, x, base, text, faded(c, much), Slant, 1);
+            };
+            if (!damage) draw(n.text, y);
+            else for (int i = 0; n.text[i]; i++) {
+                // At 5:58.7 both digits are there before the 2 lifts away from the 0.
+                const f32 age = fmaxf(0, n.age - .06f - .085f * i);
+                const f32 t = age < .28f ? age / .28f : fminf(1, (age - .28f) / .15f);
+                const f32 height = age < .28f ? 17 : 3;
+                const char digit[] = {n.text[i], 0};
+                draw(digit, y - 4 * height * t * (1 - t));
+            }
             ui.grown = 1;
         }
     }
@@ -666,6 +720,7 @@ struct Play {
         for (int i = 9; i >= 0; i--) {
             const f32 cx = x + gap * i;
             const bool has = i < Battle::Skills;
+            ui.disc(cx, y, 21, 3, 0x100e14a0u);
             ui.grown = .8f;
             if (has) {
                 const Battle::Skill &s = Battle::skill(action(i));
@@ -706,7 +761,7 @@ struct Play {
         if (much > 0) {
             const Battle::Skill &s = Battle::skill(action(slot));
             const std::vector<std::string> all = ui.lines(U::Small, s.what, 400);
-            const f32 h = 44 + 18 * all.size(), t = 574 - h;
+            const f32 h = 44 + 18 * all.size(), t = 571 - h;
             ui.way.much = in * much, panel(480, t, 446, h);
             ui.text(U::Small, 494, t + 19, s.name, White), ui.text(U::Small, 494, t + 36, (s.tp ? print("%u TP, ready again after %.0f seconds", s.tp, s.again) : print("No TP, ready again after %.0f seconds", s.again)).c_str(), Gold, Slant);
             for (size_t i = 0; i < all.size(); i++) ui.text(U::Small, 494, t + 54 + 18 * i, all[i].c_str(), Pale);
@@ -759,7 +814,8 @@ struct Play {
         for (s32 i = 0; i < s32(all.size()); i++) {
             const Row &r = all[i];
             const f32 b = y + i * gap;
-            ui.text(U::Small, x + 8, b, r.text.c_str(), r.later ? Grey : White);
+            if (page == Actions) ui.put(U::Sprite(U::True + i), x + 6, b - 18, 24, 24);
+            ui.text(U::Small, x + (page == Actions ? 36 : 8), b, r.text.c_str(), r.later ? Grey : White);
             if (r.on >= 0) ui.middle(r.on ? U::Checked : U::Unchecked, x + w - 18, b - 5);
             else if (!r.value.empty()) ui.right(U::Small, x + w - 10, b, r.value.c_str(), i == at ? White : Pale);
         }

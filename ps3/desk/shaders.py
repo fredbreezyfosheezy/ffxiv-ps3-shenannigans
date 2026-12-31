@@ -103,7 +103,7 @@ def vertex(p,inp,uni):
     return O,pc//16
 def main(folder):
     g=np.random.default_rng(5); dot=lambda a,b:float((np.asarray(a)[:3]*np.asarray(b)[:3]).sum()); sat=lambda x:min(1,max(0,x)); bad=0
-    six=('plain','edged','map','near','nearedged','nearlayered'); shaded=tuple(n+'-'+w for w in('shade','lamp','both','rich','whole') for n in six)+tuple(n+'-'+w for w in('thin','boththin','richthin','wholethin') for n in six[:3])
+    six=('plain','edged','map','near','nearedged','nearlayered','portrait'); shaded=tuple(n+'-'+w for w in('shade','lamp','both','rich','whole') for n in six)+tuple(n+'-'+w for w in('thin','boththin','richthin','wholethin') for n in six[:3])
     F={n:Prog('%s/%s-fragment.bin'%(folder,n)) for n in six+shaded+('dome','cloud','cast','small','soft','lens','crease','lay','move','ui','glow')}; V={n:Prog('%s/%s-vertex.bin'%(folder,n)) for n in ('map','near','map-shade','near-shade','map-lamp','near-lamp','map-both','near-both','dome','cloud','cast','post','move','ui','glow')}
     worst={}
     for turn in range(400):
@@ -151,7 +151,7 @@ def main(folder):
                 out,steps,reads=fragment(p,B,look,{}); N=X['bump'][:2]-.5+(X['base'][:2]-.5)*B[6][3]; want=np.append(B[6][:3]+lit[:3]*sat((N@A[7][:2])*1.6+.55),X['base'][3]*lit[3]); off=abs(out-want).max(); worst[n]=max(worst.get(n,(0,))[0],off),steps,reads; continue
             X={k:g.uniform(0,1,4) for k in ('base','second','mask','bump','bump2','shine')}; seen=[]
             # Where the shadow is looked up: in and out of the near square, and beyond the wide one.
-            kind,_,suf=n.partition('-'); rich=suf in('rich','whole','richthin','wholethin'); shade=suf in('shade','both','thin','boththin') or rich; thin='thin' in suf; lampy=suf in('lamp','both','boththin','whole','wholethin'); near=kind.startswith('near'); C=dict(A); s=1.; glim=0.
+            kind,_,suf=n.partition('-'); rich=suf in('rich','whole','richthin','wholethin'); shade=suf in('shade','both','thin','boththin') or rich; thin='thin' in suf; lampy=suf in('lamp','both','boththin','whole','wholethin'); near=kind.startswith('near') or kind=='portrait'; C=dict(A); s=1.; glim=0.
             if shade: spot=np.array([.25,.5,0])+np.array([.25,.5,0])*g.uniform(-1,1,3)*(1. if turn%3 else 9.); spot[2]=g.uniform(0,1); pair=g.uniform(0,1,2); C[11 if near else 9]=np.append(spot,0); s=(shadow[:2].mean() if thin else shadow.mean())*(pair.mean() if rich and not thin else 1); sunny=C[8]=C[8] if near else np.append(g.uniform(0,1,3),0)
             if lampy:
                 hang=np.array([g.uniform(-.2,1.2),g.integers(-1,5)+g.uniform(.01,.99),g.uniform(0,1)]); share=np.clip(1-abs((hang[1]%1)*3-np.arange(4)),0,1); glim=float(bright@share)
@@ -181,8 +181,21 @@ def main(folder):
             if near:
                 b=X['bump'][:2].copy()
                 if kind=='nearlayered': b+=(X['bump2'][:2]-b)*part
-                b=(b-.5)*how[2]; N=[b[0],b[1],1-b[0]**2-b[1]**2]; op=dot(N,A[9])*.5+.5; L=U3['below']+U3['rise']*op+U3['sunlight']*s*sat(dot(N,C[8]))+GL*glim*(.56+.44*op); t[:3]=t[:3]*L
-                if kind=='near': h=A[10][:3]/np.linalg.norm(A[10][:3]); t[:3]+=U3['sunlight']*s*X['shine'][0]*sat(dot(N,h)/np.linalg.norm(N))**16
+                b=(b-.5)*how[2]; N=[b[0],b[1],1-b[0]**2-b[1]**2]
+                if kind=='portrait' and C[6][1]<0: N[2]=np.sqrt(max(.0001,N[2]))
+                skin=kind=='portrait' and C[6][1]==-1
+                hair=kind=='portrait' and C[6][1]==-2
+                sun=sat(dot(N,C[8])+(.06 if skin else 0))*(.46 if skin else .74 if hair else 1)
+                op=dot(N,A[9])*.5+.5; L=U3['below']+U3['rise']*op+U3['sunlight']*s*sun+GL*glim*(.56+.44*op); t[:3]=t[:3]*L
+                if kind in ('near','portrait'):
+                    h=A[10][:3]/np.linalg.norm(A[10][:3]); a=sat(dot(N,h)/np.linalg.norm(N)); shine=X['shine'][0]; gloss=a**16
+                    if C[6][1]<0:
+                        soft=.20*a**8 if skin else .48*a**4*(1-h[1]**2)**8
+                        gloss=soft+sat(4*shine-2)*(.38*a**64-soft)
+                        if skin:
+                            spot=at[:2]-[.44,.30]-.18*h[:2]
+                            t[:3]+=.68*sat(1-130*(spot@spot))*sat(8*shine-5)*L
+                    t[:3]+=U3['sunlight']*s*shine*gloss
             want=np.append(t[:3]*lit[:3]+mist[:3],sat(t[3]*lit[3]*edge+how[3])*max(mist[3],.02)); off=abs(out-want).max()/max(1,abs(want).max()); worst[n]=max(worst.get(n,(0,))[0],off),steps,reads
         # corners
         p_=g.uniform(-1,1,4); n_=g.uniform(0,1,4); c_=g.uniform(0,1,4); a_=g.uniform(-3,3,4); b_=g.uniform(0,1,4); N=n_[:3]*2-1
@@ -210,5 +223,5 @@ def main(folder):
                 for k,z in ((11,un['sun']),(12,un['up']),(13,h)): W[k]=[dot(u,z),dot(v,z),dot(N,z)]+([hang[k-11]] if lampy else [])
             off=max(abs(O[k][:len(w)]-np.array(w)).max()/max(1,abs(np.array(w)).max()) for k,w in W.items()); worst[n+' corners']=max(worst.get(n+' corners',(0,))[0],off),steps,''
     for k,(w,s,r) in worst.items(): print('%-22s %2d steps %s  furthest off %.5f %s'%(k,s,'%s reads'%r if r!='' else '       ',w,'' if w<.02 else '  <<<< WRONG')); bad+=w>=.02
-    return bad
+    return int(bad)
 if __name__=='__main__': sys.exit(main(sys.argv[1]))

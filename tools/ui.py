@@ -2,7 +2,7 @@
 """The interface for the PS3 viewer: windows, gauges and cursors as the game has them, and its lettering, all in one picture.
 
   ui.py GAME OUT.ui                       what is always on the screen
-  ui.py GAME OUT.map IN.ground            the map of one place, drawn from where one can walk
+  ui.py GAME OUT.map IN.ground            the map of one place, using the parchment where known
 
 The game keeps its pictures in client/sqwt, one large sheet of them for everything, and its letters in data/27/95. How its
 windows are laid out is locked, and stays so: where things go is said in ps3/play.h, and which part of the sheet is what was
@@ -14,12 +14,12 @@ is how far one line is from the next and where letters stand in it (f32), then f
 how far right and down it goes and how far on the next one stands (f32). Points are alpha, red, green, blue.
 OUT.map: 'XMP1', points a side (u32, 1024), metres of one (f32), x and z of the first corner (f32), 12 spare bytes, DXT1 with 1 level.
 """
-import os, struct, sys
+import math, os, struct, sys
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-import xiv1
+import effects, particles, xiv1
 import interface as assets
 
 SHEET = 'client/sqwt/common/default.win32.gtex'
@@ -176,6 +176,10 @@ def interface(game, out):
     items.append((28, 28, ('s', len(SPRITES) + len(OWN)), lance, False))
     for i, (_, number) in enumerate(assets.ICONS, 1):
         items.append((44, 44, ('s', len(SPRITES) + len(OWN) + i), assets.icon(game, number), False))
+    extra = []
+    for name, pixels in effects.pictures(game):
+        items.append((len(pixels), len(pixels), ('s', len(SPRITES) + len(OWN) + 1 + len(assets.ICONS) + len(extra)), pixels, False))
+        extra.append(name)
     letters = {}
     for s, size in enumerate(SIZES):
         for code in range(FIRST, FIRST + COUNT):
@@ -186,7 +190,7 @@ def interface(game, out):
                 letters[s, code] = made[1:]
                 items.append((made[0].shape[1], made[0].shape[0], ('l', s, code), made[0], False))
     where = {key: shelf.add(p, on) for _, _, key, p, on in sorted(items, key=lambda i: (-i[1], -i[0]))}
-    names = [s[0] for s in SPRITES] + list(OWN) + ['lance'] + [name for name, _ in assets.ICONS]
+    names = [s[0] for s in SPRITES] + list(OWN) + ['lance'] + [name for name, _ in assets.ICONS] + extra
     sprites = b''.join(struct.pack('>12s4H', n.encode(), *where['s', i]) for i, n in enumerate(names))
     fonts = b''
     for s, size in enumerate(SIZES):
@@ -196,10 +200,10 @@ def interface(game, out):
             fonts += struct.pack('>4H3f', *where[('l',) + key], *letters[key])
     head, points = 40, shelf.all[..., [3, 0, 1, 2]].tobytes()
     at = head + len(sprites), (head + len(sprites) + len(fonts) + 127) & ~127
+    light = particles.pack(game, names)
     with open(out, 'wb') as f:
         f.write(struct.pack('>4s9I', b'XUI1', WIDTH, HEIGHT, len(names), len(SIZES), FIRST, COUNT, head, at[0], at[1]))
-        f.write((sprites + fonts).ljust(at[1] - head, b'\0') + points)
-        f.write(assets.bank(game))
+        f.write((sprites + fonts).ljust(at[1] - head, b'\0') + points + light)
     used = (shelf.all[..., 3].any(1)).nonzero()[0].max() + 1
     print('interface: %d pictures, %d letters, %d of %d rows, %.1f MB' % (len(names), len(letters), used, HEIGHT, os.path.getsize(out) / 1048576))
 

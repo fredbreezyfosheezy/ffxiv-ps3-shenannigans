@@ -23,6 +23,8 @@ Fred's wish, after a picture of the PC version: trees and people with real shado
 - `shade.fcg` with `-DRICH`: 43 steps for a plain point of the screen instead of 29, and 65 instead of 53 for one with bumps. Far away (`THIN`) 23 as before.
 - Video memory: 12 MB instead of 8 for the rings, and 2 for the bodies.
 
+In Lower La Noscea only, Deep reduces the light from the sky and ground by up to 14% in red and green and 7% in blue. The direct light gains up to 6%. This fades out as the sun sets. The shadow pictures and their sizes stay the same.
+
 ## Light in the shade
 
 With Deep, the bright side of the sky leans away from the sun. Its horizontal component is −0.45 times the horizontal part of the sun direction. This gives the normal maps a direction to catch even when a wall blocks the sun. Take 18% of the light from below and adjust the sky contribution so a flat upward surface keeps its brightness. The same direction goes into the local frame of each body and each piece of the map. No extra texture read.
@@ -41,6 +43,7 @@ Distance blur now tops out at 0.18 on all maps.
 
 - Every point writes next to its colour how far out of focus it is: 0 up to 26 m, 1 from 220 m on. So the depth need not be read back, which nobody has tried on this console.
 - `small.fcg` makes a picture of a quarter of the size, in which only what is out of focus counts, or people would have a rim of their own colour around them. `soft.fcg` blurs it across and down. `lens.fcg` mixes: sharp, a little soft, and blurred.
+- All five maps cap the mix at 0.18 instead of 0.72. This keeps the distant ridges in the first, softer step of `lens.fcg`. The distances and the simpler models stay the same. In RPCS3 compare each numbered view with `-sharp-1` or `-sharp-2`. The latter also keep more small shapes.
 - The sky counts as 0.15, or the stars would go out.
 - **When the view turns**, `move.fcg` takes the place of `lens.fcg`. It draws the picture out along the way things go, with six looks. How far they go is worked out for the corners of 32 x 18 squares, from where the eye is now and where it was one picture ago (`Focus::watch`), as if everything stood on the ground he stands on, or 40 m away where there is none. So nobody has to look at the depth here either. The shutter is open for 1/110 of a second, but for no less than a third and no more than 60 % of the time between two pictures, and nothing is drawn out by more than 4.5 % of the screen. Around him it fades, so he stays sharp. Standing still it is `lens.fcg` again and costs nothing.
 - What is out of focus may be simpler, too: from 26 to 156 m on, models may be wrong by up to 1.7 points instead of 1, and what is smaller than some 5 points is left out. In the heaviest view of Central Thanalan that makes 276,000 triangles of 479,000 and 2,880 pieces of 3,950.
