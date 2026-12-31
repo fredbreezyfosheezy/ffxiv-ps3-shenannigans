@@ -1,4 +1,9 @@
 // A finished picture over another one: the creases, made larger again.
 void main(float4 at:TEXCOORD0,uniform sampler2D base,out half4 color:COLOR){
- color=tex2D(base,at.xy);
+ // Four bilinear samples soften only the occlusion while enlarging it.
+ float2 d=at.zw;
+ float2 e=float2(d.x,-d.y);
+ half4 a=tex2D(base,at.xy+d)+tex2D(base,at.xy-d);
+ half4 b=tex2D(base,at.xy+e)+tex2D(base,at.xy-e);
+ color=(a+b)*0.25h;
 }

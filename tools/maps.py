@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prepares maps for the viewers: a pack for the PS3 in work/, with simpler versions of the models for the distance (far.cpp),
 what one bumps into and where one can walk (walls.cpp), what the lamps light (lamps.py), what can be seen from where (seen.cpp,
-which takes some minutes a map), a drawn map and the interface (ui.py), the characters (chara.py) and the sky (sky.py). And one as
+which takes some minutes a map), a parchment map and the interface (ui.py), the characters (chara.py) and the sky (sky.py). And one as
 it comes out of the game as a script for the page in mac/maps/.
 
   maps.py GAME [KEY ...] [--page]     all of MAPS below without a KEY; --page makes the page's maps again too
@@ -160,7 +160,7 @@ def main():
         file = lambda end: os.path.join(work, key + end)
         subprocess.run([walls, triangles, plain, file('.ground'), file('.walls'), str(cell), str(len(begin) if isinstance(begin, list) else 1)], check=True, stdout=subprocess.DEVNULL)
         lamps.write(parts, key, not outside, file('.walls'), file('.lamps'), lamp)
-        ui.ground(file('.map'), file('.ground'))
+        ui.ground(file('.map'), file('.ground'), sys.argv[1])
         # Squares of 6 m in a town or a cave, 16 m where the map is wide and one sees far anyway. The eyes for it stand wherever it looks
         # as if one could walk (ground.cpp), which is a little more than where one can: the eye behind him gets further than he does.
         subprocess.run([ground, plain, wide, str(cell)], check=True, stdout=subprocess.DEVNULL)

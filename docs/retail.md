@@ -1,0 +1,123 @@
+# How close are we to 1.23b?
+
+December 31, 2026, at b4188e9. Review of the source and project notes. No new run, recording comparison or network test. Retail here means the last Windows 1.x game at patch 1.23b. The PS3 is our target hardware.
+
+**Keep the PS3 game self-contained.** One player, local saves, AI party members and Fred's own leves. No account, server process, sockets or online checks needed to play. The Mac commands for transferring a build and collecting logs are separate. To test that boundary, cold boot with networking disabled, play a leve, quit and reload. Also check the linked program for network calls. That test remains open.
+
+## What XIV on Anything gives us
+
+[XIV on Anything](https://github.com/ff-on-anything/xiv-on-anything) translates the original Windows client locally. Its documented play path uses a private server. Its listed platforms omit PS3. Use it as a client reference. Keep the existing PS3 renderer, pack tools and local simulation. The MIT licence covers the project's own work. Keep game files, generated client output and captures private.
+
+Its [scripted input](https://github.com/ff-on-anything/xiv-on-anything/blob/main/docs/scripted-input.md) can replay buttons and sticks and take pictures. For screens reachable offline, record the revision, resolution, input times and frame of each visible change. Repeat with the desk controls. For in-world scenes use existing local footage where available. Never assume a private server's result proves a retail formula. No installer or server needed for this review.
+
+## What changes the first evening of play
+
+| Area | Evidence in this tree | First comparison or change |
+| --- | --- | --- |
+| Starting out | `ps3/play.h` starts at lancer 11 with 4,859 EXP. Support Desk changes bodies. `ps3/folk.h` supplies invented people and conversations. | Keep quick start for tests. Give the player a local character, a guild contact and a reason to go to camp. |
+| Guildleves | Journal is disabled in `Play`. Aetherytes are missing. Dodos already live in Lower La Noscea. | Offer one regional leve, show it in Journal, start at camp, select difficulty, mark the area, show time and progress, resolve success or failure and return. |
+| Party | Party is disabled. `ps3/battle.h` takes damage from one hero's HP pool. Crowd animation alone cannot take a hit for him. | Give one ally HP, a target and enmity. Show both party rows. Test a change of enemy target, healing, defeat and regrouping. AI decisions are our addition. |
+| Progress | Level and EXP survive in settings. Gear, Inventory and Point Allotment are disabled. HP grows by 26 per level. | Store character, gear, leve and reward state together. Reload after payout and verify the reward arrives once. Keep display choices separate and migrate existing progress. |
+| Travel | Five playable maps. Teleport also jumps to viewpoints. `docs/collision.md` and the worklog describe unfinished access in Limsa. | Walk the guild-to-camp route without flight or viewpoint jumps. Check zone transitions, obstacles, map markers and return location. Leave shortcuts in test controls. |
+| Interface | `docs/interface.md` describes a reconstruction. Fonts are enlarged for TV, maps derived from terrain and skill icons substitutes. | Compare target selection, cancel order, action readiness, log timing and leve windows at equal scale. Keep TV legibility as an option. |
+| Movement and appearance | Original motion data, custom blending and spear placement. Four weather choices, custom lighting and shadows. See `motion.md`, `battle.md` and `sky.md`. | Compare stops, turns, slopes and weapon contact before adjusting lighting. Match camera, hour and weather first. No measured visual error yet. |
+| Sound | Local UI, player, spear and dodo effects. | Verify close, surface and voice assignments. Check whether a hit sounds on the same frame as its effect. |
+
+## Rules to pin down before balancing
+
+The official [1.19 notes](https://forum.square-enix.com/ffxiv/threads/24910-patch1.19-Patch-1.19-Notes) describe four allowances every 12 hours, capped at 99, and three enemy levels per difficulty step above solo. These are historical reference values. Verify later changes before locking them in. Keep an offline clock policy separate from the leve definition. Unlimited custom runs would be a deliberate option.
+
+The [1.20 lancer table](https://forum.square-enix.com/ffxiv/threads/32606) gives a useful earlier baseline. Check later revisions before changing `ps3/battle.h`. In particular:
+
+- True Thrust and Vorpal Thrust match the listed 1,000/1,500 TP and 10/20 second recasts. Front accuracy is guaranteed here. The notes only promise an increase.
+- Here True Thrust opens eight seconds for 40% more Vorpal damage. A landed auto-attack clears that window. The earlier table pairs True with Heavy for longer stun. Our Heavy rolls 75% for four seconds regardless of who the enemy attacks. Test with an ally holding its attention and an auto-attack between skills.
+- Feint requires a miss in both. The earlier table says 500 TP, our Bahamut-derived value is 250. Leave this unresolved until there is dated 1.23b evidence.
+- The Cedarwood levels were deliberately lowered from Bahamut's 26–33 to 9–14. Damage, EXP and Old Stumpfoot are local designs. Keep test spawns separate from leve targets. See [battle notes](battle.md).
+
+## First playable check
+
+Take one timed dodo leve with one ally. Kill an unrelated dodo and check the counter stays put. Let the ally finish a marked one and count it once. Run out of time and verify no success payout. Retry, finish, return and reload offline. Check EXP, reward, party and journal. Repeat solo. Record the differences between those runs before adding a second leve or a wider class roster.
+
+## First comparison, December 31
+
+Source review only. XIV on Anything files on main, identified by Git blob. No server or client was launched.
+
+- [Scripted input](https://github.com/ff-on-anything/xiv-on-anything/blob/main/docs/scripted-input.md) (`3d7ad7033635315af1e7f7187b857aab69ab3736`) describes camera-relative movement, positive Y forward and half stick for walking. Our `main.cpp` also moves relative to the camera. It drops each axis below 0.2 and runs at magnitude 0.8. `Meant::hear` filters brief walk inputs for 120 ms in some transitions. Those thresholds remain unverified against retail.
+- At full right stick our horizontal rate is 2.2 radians/s and vertical rate is 1.6. Walking pitch stops at −1.4 and +0.5 radians. A 500 ms horizontal push should turn us about 63 degrees without target assist. Measure against a stationary landmark before changing camera speed. The desk's `c` key jumps 45 degrees and cannot measure this rate.
+- [D3D9 implementation](https://github.com/ff-on-anything/xiv-on-anything/blob/main/runtime/portable/winapi/d3d9.c) (`039b22509f40d99d5281864a459616a30173c314`) advertises up to 16× anisotropy and forwards the sampler's setting. That does not establish the game's choice. Our mipmapped world textures use 4×. Leave that cost alone pending a matched view of receding paving.
+- For the HUD, compare the same target's name, gauge and menu against the frame edges at 1280×720. Record pixel bounds and the first and last frame of the opening animation separately. No reference measurements yet.
+
+### Repeatable movement sample
+
+From the project root, with a local pack and the desk image already available:
+
+    python3 ps3/desk/reference.py xiv > work/scratch/movement.txt
+    bash ps3/desk/docker.sh look central-thanalan 0 -0.15 "$(python3 ps3/desk/reference.py desk)" 0
+
+The first command only writes an input file. It assumes a controllable character at the first frame. The documented server path cannot supply this offline. Keep it for an offline reference scene. Use existing local footage for in-world evidence meanwhile. Keep shots under work/. Match a clear stretch, heading, camera distance, character and gear.
+
+Compare p0 through p5 in work/desk/look/run with still, walk, accelerate, run, brake and rest at 500, 1500, 1700, 2500, 2700 and 3500 ms. Check planted foot, body lean, distance to a fixed landmark and camera height. Desk keys drive the animation directly, bypassing input filtering. Each picture advances UI time by 1 ms. Use this for poses, not input latency.
+
+## Direct offline comparison, December 31
+
+XIV on Anything [77f6df6](https://github.com/ff-on-anything/xiv-on-anything/tree/77f6df69552804abb7ba2bc88f68b64971fb2435) supplied the 1.23b function ranges. The SHA-256 in its index matches Fred's installed ffxivgame.exe (game.ver 2012.09.19.0001). Read local x86 instructions with objdump. No client execution, launch, credentials or game connection. To repeat the numeric checks run `python3 ps3/desk/retail.py` with the local metadata path as an optional argument. Addresses below are virtual addresses for this build.
+
+| What was traced | What changed |
+| --- | --- |
+| CameraActorContextTPS update 0x7f3ba0 reads the distance through 0x60e970 and writes it through 0x611350. The camera constructor at 0x61b5a0 initializes four distance slots to 4.5. The setter clamps to 1.5–10. | Start at 4.5 instead of 3.4. Zoom to 1.5–10 instead of 1.2–9. Walls can still bring the eye closer. |
+| 0x6195d0 clamps the lens to 18–28 and calculates twice the arctangent of 15.0876 divided by twice the lens. 0x610f00 feeds the angle into projection. The camera object starts at 18, another settings object at 0x566380 uses 22. | Try 18 for the walking camera, interpreted as 45.477 degrees vertically. The axis and live setting need visual confirmation. Flight keeps 60 degrees. |
+| MoveCharacter dispatch at 0x58950a stores signed axes. The same object's initialization at 0x58b9f0 sets entries 1, 2 and 3 to 2, 5 and 5. Lookup 0x58eb40 is used in a speed comparison at 0x588fa5. 0x58d052 can replace table entries. | Interpret 1 and 2 as normal walk and run. Use 2 and 5 m/s on the player outside battle. No claim that all retail states use these defaults. |
+
+No change to pitch limits, acceleration, combat, zoom rate or stick thresholds. The earlier input notes describe our assumptions. The movement script still bypasses pad filtering. Test on level ground with a short character, then compare with a tall one. Check for foot sliding and for the camera clipping through a doorway at both zoom limits. Old framing and console timings need fresh comparisons.
+
+## Turning, acceleration and stopping, December 31
+
+Same local executable and XIV on Anything index as above. The earlier 0.8 run threshold and fixed pitch speed describe the previous build. Run `python3 ps3/desk/retail.py` to check the constants.
+
+- The camera update at 0x6195d0 converts elapsed time to 30 ticks/s. The ordinary third-person context at 0x7f3ba0 divides each signed axis by 100. At unit sensitivity yaw changes by 0.0625 radians per tick at full stick. Half a second is about 54°. The camera starts with sensitivity 1 at 0x61b63f. Settings can change it through message 5. We use 1.
+- The vertical axis changes height by 0.15 per tick, starting at 0.5 above the pivot (0x7f61dc), limited to −5 through 8. Above 6 it eases back towards 6 on release. We halve the excess per tick, interpolating between ticks. Zoom is horizontal distance. Our pivot, wall clearance, pad dead zone and target assist still need comparison. Flight keeps its own controls.
+- MoveCharacter passes four bytes through 0x58e04b and 0x662d78 to 0x665220. The ordinary branch at 0x661441 uses magnitude at most 0.01 for rest, at least 0.99 for run and waits three ticks for walk. A real controller must reach that threshold. Check all four directions. Our PS3 still filters each axis below 0.2 before this decision.
+- Direction is stored at 0x7afffb and used for displacement at 0x7a7f2f. The viewer now changes travel direction independently of the visible body's turn. The body's easing is our approximation, adjusted for frame rate. The direction sectors at 0x7b00b3 do not establish a body turn rate.
+- 0x7b036b supplies fallback speed transitions. 0x7a7bd0 and 0x7a4db0 interpolate start and target speeds. We use the square-root rise over 30 ticks and linear stop over ten ticks for ordinary player travel. Other branches can replace these with motion-specific values or immediate changes. Which branch plays for each clip remains open. Stopping mid-stride may slide. Keep the prior foot-driven logic for other people and battle.
+
+The small test in `ps3/desk/travel.cpp` checks the isolated curves and stick transitions at 30, 60 and 120 Hz. It cannot tell whether the feet match the ground. In Limsa start with half stick, push fully, turn 90°, reverse and release. Compare both zoom extremes and L1. Try the same in open country.
+
+## Battle motions
+
+Using the XIV on Anything index and the local 1.23b client, I traced RapturePhysicsIgnoreLookAtClip (type at 0x10160a4). Its two handlers at 0x822320 and 0x822400 switch the same setting at 0x65e880 on and off. WeaponAutoConst has its type at 0x10267e4. The frame numbers come from the local MCB command blocks.
+
+Run `python3 tools/contacts.py "$HOME/Games/FINAL FANTASY XIV"` with the map tools' Python environment. It checks command windows and clip rates for nine lancer bodies and the dodo, skipping the cheer. It prints forward reach around each proposed hit. The second spear blow leads with the butt. Head position is only a rough guide for bites, particularly the dodo skills. Neither the retail playback multiplier nor the server's hit time is known.
+
+## Battle movement dispatch
+
+With the same XIV on Anything 1.23b function index, I followed the installed client's CharaStatusBattle delegate with eGear and eTargetMoveDirection arguments. The delegate table at 0x105a8ec calls through 0x8c1a40. Registration at 0x8c043d supplies 0x8bf0a0. That callback takes a separate path at 0x8bf12c into 0x8af060, where a state dispatch precedes a four-entry direction table at 0x8afcf8. This is one path through the controller. I have not established the enum order, angle thresholds or the full set of transition rules.
+
+All nine 2sp_emp/bid/base/0000 sets have four cbbm_03 loops. For c005, forward, left, right and back contain 10, 16, 14 and 15 frames. Low-foot displacement confirms positive local X for left and negative X for right. The viewer uses its own diagonal tolerance, stance speeds, turn limit and skill interruption rules. The command ending 15 frames into the second skill clip controls look tracking. Using it as the end of protected recovery is a play-test choice.
+
+## Damage direction and swing cues
+
+Using the same XIV on Anything function index, I checked the installed client's selector at 0x7bbdd0. One branch uses the table at 0x7bc0b8. Values 1, 2, 4 and 8 lead to front, right, back and left damage motions. The side and rear cases can fall back to the front. The viewer assigns the nearest quadrant using the direction of the attacker. The actual client angle thresholds remain unknown.
+
+The 2sp_emp attack file atk/base/0001 includes the s_atk01 scheduler. Its three attack blocks contain pairs of RaptureCharaActionSoundClip records at frames 8 and 11, 6 and 10, 5 and 9. tools/contacts.py checks all nine sets. The first cues also guide visual timing. The stored commands do not establish the trail appearance or the damage time.
+
+## Interface resources and timing
+
+Using the XIV on Anything 77f6df6 function ranges against the local Windows client, I traced the icon lookup at 0x4b6670. Groups of 10,000 start at 0x1c590000 with a stride of 0x10000. I matched the lancer bar in the 361.0 s recording frame to the 44 × 44 DXT5 images in group 4. From left to right the IDs are 41168, 41172, 41175, 41166 and 41171. Slot four has no TP label. Slot five has 1500. This is the recorded loadout, not a requirement for every player.
+
+The sound call at 0x865cf9 adds a local index to 0x035b0000. The installed SEDBSSCF effects used here contain MS ADPCM. I compared decoded samples with the local recording using normalized waveform correlation. The event assignments are inferred from nearby frames. Index 11 matches menu openings at 195.409 and 280.209 s. Index 6 matches targeting at 328.977, 356.134 and 363.131 s. Index 3 matches navigation, 1 backing out and 4 accepting a choice or advancing dialogue. These sound choices are independent of the local volume and mono mix.
+
+MainMenuWidget at 0xf9ef0c binds separate main and system lists. The action equipment widget binds icon, TP cost and recast controls around 0x5239c0. The recording shows the right panel partway in at 195.5 s and settled by 195.7 s. At 280.2 s the left edge is just visible and it settles around 280.4 s. The viewer uses a 260 ms eased slide and 220 ms fade. It hides the interaction heading without a target, uses the recorded action spacing and approximates the gold selection ring. The exact curves, cooldown animation and HUD visibility timers are still estimates. Encrypted forms and styles stayed locked.
+
+## Sound checks on December 31
+
+System effect 04 matches two menu selections that closed the panel at 199.206 and 282.555 seconds (correlations .498 and .442). The previous build used 04 for Start and top-level cancel. Neither was isolated in the recording. Dedicated skill cues remain unidentified.
+
+The local XIV on Anything index helped trace action clips through 0x829040 and the group offsets at 0x103f900. The spear w161/e003 top_snd slots 4 and 5 supply swings, with slot 0 a candidate for contact. Dodo m032/e001 slots 32 and 33 give calls at frames 17 and 15, followed by slots 99 and 100 at frame 18. Slot 31 is the fall at frame 10. Hurt sounds and skill timings are provisional. Two player samples match at 378.235 and 353.702 seconds. Support Desk selects voice set 5 or 14. The choice stays with the player across body changes.
+
+The step lookup at 0x4b77e0 uses the 0807 family. The viewer uses two variants each of 0807000d and 08070045. Terrain, footwear, volume and distance attenuation still need comparison.
+
+## Menu and targeting follow-up
+
+The 1.23b MainMenuWidget table at 0xf9ef0c leads to list binding at 0x50f4e0. The MenuClose strings around 0x1062978 are associated with boot menus. Neither establishes an in-world sound ID. Effect 04 also matches ordinary confirmations at 202.299 and 203.195 seconds. A match during a selection cannot establish the sound for cancelling the main menu alone. The new chime and skill tones are original placeholders. A clean capture opening and cancelling without navigating would help isolate the close event.
+
+Frames at 331.9–332.5 s show the target glow continuing after acquisition. The local reticle spins 3.7 radians with a decelerating sweep, then fades into three inward darts. Motion and radii are viewer choices. The desk preview checks geometry alone.

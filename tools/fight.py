@@ -17,15 +17,19 @@ MONSTER, WEAPON = 'client/chara/mon/%s/', 'client/chara/wep/%s/'
 THINGS = (('mon', 'm032', 'e001', 0), ('mon', 'm032', 'e001', 1), ('mon', 'm032', 'e001', 2), ('wep', 'w161', 'e003', 0))
 # With the weapon in the hand he stands, starts, runs, stops and turns in another way. The names on the left are those of MOTIONS in chara.py,
 # in whose place these come. On the right the file of motions and the name in it.
+# Target-relative loops. Only the forward start and stop have standalone clips in this set.
 STANCE = dict(cbnm_id0=('bid/base/0000', 'cbbm_id0'), cbnm_01f_lp0=('bid/base/0000', 'cbbm_03f_lp0'), cbnm_02f_lp0=('bid/base/0000', 'cbbm_03f_lp0'), cbnm_02f_f_ls=('bid/base/0000', 'cbbm_03f_f_ls'),
               cbnm_02f_stp_ls=('bid/base/0000', 'cbbm_03f_stp_ls'), cbnm_02f_stp_rs=('bid/base/0000', 'cbbm_03f_stp_ls'), cbnm_trn_l=('bid/base/0000', 'cbbm_trn_l'), cbnm_trn_r=('bid/base/0000', 'cbbm_trn_r'))
+for direction in "lrb":
+    name = "cbbm_03" + direction + "_lp0"
+    STANCE[name] = ("bid/base/0000", name)
 # What is done once, by the names in enum Act of hero.h. The second one follows on the first.
 ACTS = dict(draw=(('bid/base/0000', 'cbbm_activ'),), sheathe=(('bid/base/0000', 'cbbm_deact'),), hit1=(('atk/base/0001', 'cbbm_atk1'),), hit2=(('atk/base/0001', 'cbbm_atk2'),), hit3=(('atk/base/0001', 'cbbm_atk3'),),
             slash=(('wsc/base/0001', 'cbbm_ws_z_1'), ('wsc/base/0001', 'cbbm_ws_z_2')), thrust=(('wsc/base/0002', 'cbbm_ws_t_1'), ('wsc/base/0002', 'cbbm_ws_t_2')), able=(('bid/base/0001', 'cbbm_abl_1'),),
-            hurt=(('bid/base/0001', 'cbbm_dmgm_f'),), back=(('bid/base/0001', 'cbbm_dmgm_b'),), fall=(('bid/base/0001', 'cbbm_ded'),), cheer=(('em1/base/2001', 'cbbm_em_victory'),))
+            hurt=(('bid/base/0001', 'cbbm_dmgm_f'),), back=(('bid/base/0001', 'cbbm_dmgm_b'),), left=(('bid/base/0001', 'cbbm_dmgm_l'),), right=(('bid/base/0001', 'cbbm_dmgm_r'),), fall=(('bid/base/0001', 'cbbm_ded'),), cheer=(('em1/base/2001', 'cbbm_em_victory'),))
 BEAST = dict(cbnm_id0=('bid/base/0000', 'cbbm_id0'), cbnm_01f_lp0=('bid/base/0000', 'cbbm_01f_lp0'), cbnm_02f_lp0=('bid/base/0000', 'cbbm_02f_lp0'))
 BITES = dict(draw=(('bid/base/0000', 'cbbm_activ'),), sheathe=(('bid/base/0000', 'cbbm_deact'),), hit1=(('btl/base/0001', 'cbbm_atk_a_1'), ('btl/base/0001', 'cbbm_atk_a_2')), hit2=(('btl/base/0001', 'cbbm_atk_b_1'), ('btl/base/0001', 'cbbm_atk_b_2')),
-             slash=(('wss/base/0002', 'cbbm_sp_a01'),), thrust=(('wss/base/0005', 'cbbm_sp_a02'),), able=(('wss/base/0008', 'cbbm_sp_b01'),), hurt=(('bid/base/0000', 'cbbm_dmgm_f'),), back=(('bid/base/0000', 'cbbm_dmgm_b'),), fall=(('bid/base/0000', 'cbbm_ded'),))
+             slash=(('wss/base/0002', 'cbbm_sp_a01'),), thrust=(('wss/base/0005', 'cbbm_sp_a02'),), able=(('wss/base/0008', 'cbbm_sp_b01'),), hurt=(('bid/base/0000', 'cbbm_dmgm_f'),), back=(('bid/base/0000', 'cbbm_dmgm_b'),), left=(('bid/base/0000', 'cbbm_dmgm_l'),), right=(('bid/base/0000', 'cbbm_dmgm_r'),), fall=(('bid/base/0000', 'cbbm_ded'),))
 PEOPLES = ['c00%d' % i for i in range(1, 10)]
 
 

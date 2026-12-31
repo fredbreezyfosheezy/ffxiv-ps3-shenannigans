@@ -20,6 +20,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 import xiv1
+import interface as assets
 
 SHEET = 'client/sqwt/common/default.win32.gtex'
 FONT = 'data/27/95/00/01.DAT'
@@ -30,8 +31,10 @@ SPRITES = (
     ('star', 457, 837, 471, 851), ('line', 183, 160, 330, 174), ('strip', 176, 174, 330, 214), ('soft', 765, 210, 922, 274), ('edge', 930, 264, 952, 276), ('swoosh', 905, 281, 1018, 299), ('gauge', 992, 264, 1020, 276),
     ('point0', 193, 755, 231, 785), ('point1', 961, 756, 999, 786), ('point2', 869, 760, 907, 790), ('point3', 823, 738, 861, 768),
     ('hp', 644, 400, 772, 408), ('mp', 130, 397, 258, 405), ('tp', 644, 390, 772, 398), ('hpflow', 130, 367, 258, 375), ('mpflow', 130, 377, 258, 385), ('tpflow', 130, 387, 258, 395), ('more', 222, 866, 238, 879),
-    ('checked', 455, 855, 477, 876), ('unchecked', 478, 855, 498, 875))
-OWN = 'white', 'dot', 'me', 'cross', 'circle', 'triangle', 'square', 'sun', 'moon', 'close', 'lance', 'dart', 'flare'  # Drawn here
+    ('checked', 455, 855, 477, 876), ('unchecked', 478, 855, 498, 875),
+    ('horn', 409, 736, 450, 753), ('dart', 822, 861, 838, 895), ('select', 231, 602, 297, 673),
+    ('weapon', 441, 758, 483, 792), ('hostile', 770, 110, 950, 141), ('ready', 586, 422, 614, 434), ('distant', 315, 695, 343, 707))
+OWN = 'white', 'dot', 'me', 'cross', 'circle', 'triangle', 'square', 'sun', 'moon', 'close', 'flare'  # Drawn here
 STRIPS = {'hp', 'mp', 'tp', 'hpflow', 'mpflow', 'tpflow', 'weave', 'edge'}  # They go on at their edges
 SIZES = 1., .5, .42  # Of the game's 36: names of places, speech and numbers, everything else. The game's own are some 15 % smaller, for a desk.
 FIRST, COUNT = 32, 224
@@ -84,24 +87,6 @@ class Shelf:
         return x + 1, y + 1, wide, high
 
 
-def dart():
-    """What flies towards somebody who has just been chosen: a kite with a small one behind it, both of light. It points up."""
-    wide, high, k = 34, 84, 4
-    line, inner = Image.new('L', (wide * k, high * k)), Image.new('L', (wide * k, high * k))
-    m = wide * k / 2
-    kite = [(m, 9 * k), (m + 8.5 * k, 42 * k), (m + 2.2 * k, 60 * k), (m, 63 * k), (m - 2.2 * k, 60 * k), (m - 8.5 * k, 42 * k)]
-    tail = [(m, 60 * k), (m + 4.6 * k, 67 * k), (m, 75 * k), (m - 4.6 * k, 67 * k)]
-    for shape in kite, tail:
-        ImageDraw.Draw(line).line(shape + shape[:2], 255, int(1.9 * k), 'curve'), ImageDraw.Draw(inner).polygon(shape, 255)
-    glow = np.array(line.filter(ImageFilter.GaussianBlur(3.2 * k)), float) / 255
-    line, inner = np.array(line, float) / 255, np.array(inner, float) / 255
-    down = np.linspace(0, 1, high * k)[:, None]
-    much = np.maximum(line, np.maximum(inner * (.30 + .35 * down), np.minimum(1, glow * 1.5) * .75))
-    colour = np.array([255, 206, 96.]) + (np.array([255, 250, 214.]) - [255, 206, 96.]) * np.maximum(line, inner * .35)[..., None]
-    full = np.concatenate([colour, much[..., None] * 255], -1).round().astype('u1')
-    return np.array(Image.fromarray(full).resize((wide, high), Image.LANCZOS))
-
-
 def flare():
     """The light round a lamp, for what lies in the world. It is softest at its rim."""
     y, x = np.mgrid[:48, :48] / 23.5 - 1
@@ -112,9 +97,9 @@ def flare():
 
 def own(name):
     """What the game's sheet does not have, four times as large and then made small."""
-    if name in ('dart', 'flare'):
-        return globals()[name]()
-    n = {'white': 4, 'dot': 10, 'me': 20, 'sun': 26, 'moon': 26, 'close': 16, 'lance': 28}.get(name, 22)
+    if name == 'flare':
+        return flare()
+    n = {'white': 4, 'dot': 10, 'me': 20, 'sun': 26, 'moon': 26, 'close': 16}.get(name, 22)
     im = Image.new('RGBA', (n * 4, n * 4), (255, 255, 255, 255 if name == 'white' else 0))
     d, m, r = ImageDraw.Draw(im), n * 2, n * 2 - 4
     if name == 'dot':
@@ -129,10 +114,6 @@ def own(name):
     elif name == 'close':
         for w, c in ((14, (0, 0, 0, 200)), (8, (235, 235, 235, 255))):
             d.line((14, 14, n * 4 - 15, n * 4 - 15), c, w), d.line((14, n * 4 - 15, n * 4 - 15, 14), c, w)
-    elif name == 'lance':  # In a dark box, as the signs of the classes are
-        d.rectangle((0, 0, n * 4 - 1, n * 4 - 1), (96, 120, 122, 255)), d.rectangle((5, 5, n * 4 - 6, n * 4 - 6), (20, 34, 40, 255))
-        d.line((50, 50, 96, 96), (30, 24, 8, 255), 13), d.line((50, 50, 95, 95), (196, 160, 84, 255), 7)
-        d.polygon([(14, 14), (52, 34), (60, 60), (34, 52)], (244, 226, 160, 255), (60, 46, 14, 255)), d.line((18, 18, 54, 54), (170, 136, 66, 255), 3)
     elif name != 'white':
         d.ellipse((m - r, m - r, m + r, m + r), (24, 26, 34, 255), (120, 124, 136, 255), 4)
         colour = dict(cross=(142, 178, 236), circle=(240, 122, 114), triangle=(92, 208, 176), square=(226, 146, 206))[name] + (255,)
@@ -190,6 +171,11 @@ def interface(game, out):
     for i, name in enumerate(OWN):
         p = own(name)
         items.append((p.shape[1], p.shape[0], ('s', len(SPRITES) + i), p, name == 'white'))
+    badge = xiv1.texture(assets.resource(game, 0x1c5d04fe))
+    lance = np.asarray(Image.frombytes("RGBA", (badge.width, badge.height), badge.mips[0], "bcn", 3).resize((28, 28), Image.Resampling.LANCZOS))
+    items.append((28, 28, ('s', len(SPRITES) + len(OWN)), lance, False))
+    for i, (_, number) in enumerate(assets.ICONS, 1):
+        items.append((44, 44, ('s', len(SPRITES) + len(OWN) + i), assets.icon(game, number), False))
     letters = {}
     for s, size in enumerate(SIZES):
         for code in range(FIRST, FIRST + COUNT):
@@ -200,7 +186,7 @@ def interface(game, out):
                 letters[s, code] = made[1:]
                 items.append((made[0].shape[1], made[0].shape[0], ('l', s, code), made[0], False))
     where = {key: shelf.add(p, on) for _, _, key, p, on in sorted(items, key=lambda i: (-i[1], -i[0]))}
-    names = [s[0] for s in SPRITES] + list(OWN)
+    names = [s[0] for s in SPRITES] + list(OWN) + ['lance'] + [name for name, _ in assets.ICONS]
     sprites = b''.join(struct.pack('>12s4H', n.encode(), *where['s', i]) for i, n in enumerate(names))
     fonts = b''
     for s, size in enumerate(SIZES):
@@ -213,6 +199,7 @@ def interface(game, out):
     with open(out, 'wb') as f:
         f.write(struct.pack('>4s9I', b'XUI1', WIDTH, HEIGHT, len(names), len(SIZES), FIRST, COUNT, head, at[0], at[1]))
         f.write((sprites + fonts).ljust(at[1] - head, b'\0') + points)
+        f.write(assets.bank(game))
     used = (shelf.all[..., 3].any(1)).nonzero()[0].max() + 1
     print('interface: %d pictures, %d letters, %d of %d rows, %.1f MB' % (len(names), len(letters), used, HEIGHT, os.path.getsize(out) / 1048576))
 
@@ -245,18 +232,60 @@ def blur(a, s):
     return a
 
 
-def ground(out, path):
+# Tiles across, tiles down, points per metre, and where world (0, 0) lies on the whole sheet.
+# Fitted to the walkable ground. The towns show the lower streets.
+CHARTS = {
+    'mine': ('65', 10, 8, 2, 1344, 1024),
+    'uldah': ('6B', 10, 8, 2, 1280, 1024),
+    'limsa': ('62', 10, 8, 2, 1536, 1024),
+    'central-thanalan': ('6A', 22, 22, 1, 2688, 3072),
+    'lower-la-noscea': ('60', 18, 18, 1, 2528, 3008),
+}
+
+
+def parchment(game, key, x, z, metres, side):
+    folder, wide, high, scale, u, v = CHARTS[key]
+    left, top, span = u + x * scale, v + z * scale, metres * side * scale
+    if min(left, top) < 0 or left + span > wide * 256 or top + span > high * 256:
+        raise ValueError('ground outside the parchment for ' + key)
+    # Only decode the tiles around this zone. One resize keeps the seams together.
+    a, b = int(left), int(top)
+    sheet = Image.new('RGB', (int(span) + 2, int(span) + 2))
+    for row in range(b // 256, math.ceil((top + span) / 256)):
+        for col in range(a // 256, math.ceil((left + span) / 256)):
+            n = row * wide + col
+            path = os.path.join(game, 'data', '75', folder, '%02X' % (n >> 8), '%02X.DAT' % (n & 255))
+            with open(path, 'rb') as f:
+                t = xiv1.texture(f.read())
+            if (t.width, t.height, t.format) != (256, 256, 'dxt1'):
+                raise xiv1.FormatError('expected a parchment tile at ' + path)
+            tile = Image.frombytes('RGBA', (256, 256), t.mips[0], 'bcn', (1, 'DXT1'))
+            sheet.paste(tile, (col * 256 - a, row * 256 - b))
+    box = (left - a, top - b, left - a + span, top - b + span)
+    return np.asarray(sheet.resize((side, side), Image.Resampling.LANCZOS, box=box))
+
+
+def ground(out, path, game=None):
     with open(path, 'rb') as f:
         d = f.read()
     wide, long = struct.unpack_from('>HH', d, 4)
     cell, x0, z0, lowest, unit = struct.unpack_from('>5f', d, 8)
+    side, most = 1024, max(wide, long) * cell
+    metres = most * 1.08 / side
+    left, top = (side * metres - wide * cell) / 2, (side * metres - long * cell) / 2  # It lies in the middle, with some room around it.
+    key = os.path.splitext(os.path.basename(path))[0]
+    def save(rgb):
+        data = dxt1(rgb)
+        with open(out, 'wb') as f:
+            f.write(struct.pack('>4sI3f12x', b'XMP1', side, metres, x0 - left, z0 - top) + data)
+    if game and key in CHARTS:
+        save(parchment(game, key, x0 - left, z0 - top, metres, side))
+        print('parchment:', key)
+        return
     h = np.frombuffer(d, '>u2', wide * long, 64).reshape(long, wide).astype(float)
     free = h != 65535
     h = np.where(free, h * unit, np.nan)
     # Where one can walk is light, with a dark line around it, and slopes are shaded as on an old map.
-    side, most = 1024, max(wide, long) * cell
-    metres = most * 1.08 / side
-    left, top = (side * metres - wide * cell) / 2, (side * metres - long * cell) / 2  # It lies in the middle, with some room around it.
     down, across = (((np.arange(side) + .5) * metres - n) / cell - .5 for n in (top, left))
     inside = np.outer((down > -.5) & (down < long - .5), (across > -.5) & (across < wide - .5))
 
@@ -283,8 +312,7 @@ def ground(out, path):
     rgb = rgb * (1 - .45 * deep * (1 - s)) * (1 + slope * .3)[..., None]
     line = np.clip(1 - np.abs(share - .5) / .3, 0, 1)[..., None]
     rgb = rgb * (1 - .7 * line) + np.array([66, 40, 18.]) * .7 * line + grain[..., None]
-    with open(out, 'wb') as f:
-        f.write(struct.pack('>4sI3f12x', b'XMP1', side, metres, x0 - left, z0 - top) + dxt1(np.clip(rgb, 0, 255)))
+    save(np.clip(rgb, 0, 255))
     print('map: %d points of %.2f m' % (side, metres))
 
 
@@ -292,6 +320,6 @@ if __name__ == '__main__':
     if len(sys.argv) == 3:
         interface(sys.argv[1], sys.argv[2])
     elif len(sys.argv) == 4:
-        ground(sys.argv[2], sys.argv[3])
+        ground(sys.argv[2], sys.argv[3], sys.argv[1])
     else:
         sys.exit(__doc__)

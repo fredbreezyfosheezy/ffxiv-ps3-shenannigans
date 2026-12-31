@@ -205,12 +205,21 @@ static void raster(const Corner *c) {
 			const float U = v[1][0], T = v[1][1], *s_ = v[2]; V a, b; auto pic = [&](int i, float dx, float dy, bool mix, float *q) { point(unit[i], U + dx * s_[0], T + dy * s_[1], mix, q); };
 			if (p == smallFragmentShader) { o[0] = o[1] = o[2] = o[3] = 0; for (int i = 0; i < 4; i++) { pic(0, i & 1 ? 1 : -1, i & 2 ? 1 : -1, true, a); for (int k = 0; k < 3; k++) o[k] += a[k] * a[3] * .25f; o[3] += a[3] * .25f; } }
 			else if (p == softFragmentShader) { static const float w[5][2] = {{0, .227f}, {1.3846f, .3162f}, {-1.3846f, .3162f}, {3.2308f, .0703f}, {-3.2308f, .0703f}}; o[0] = o[1] = o[2] = o[3] = 0; for (auto &g : w) { pic(0, g[0], g[0], true, a); for (int k = 0; k < 4; k++) o[k] += a[k] * g[1]; } }
-			else if (p == layFragmentShader) mixed(unit[0], U, T, o);
+			else if (p == layFragmentShader) {
+				for (int k = 0; k < 4; k++) o[k] = 0;
+				for (int i = 0; i < 4; i++) {
+					mixed(unit[0], U + (i & 1 ? s_[0] : -s_[0]), T + (i & 2 ? s_[1] : -s_[1]), a);
+					for (int k = 0; k < 4; k++) o[k] += a[k] * .25f;
+				}
+			}
 			else if (p == creaseFragmentShader) { // Reads the depth of the screen, of which only every second point and row is there.
 				check(unit[0].offset == depth_offset && unit[0].width == 1280, "the depth of the screen"); static const int skip = getenv("DESK_WHOLE") ? ~0 : ~1; const float *q_ = v[2];
 				auto here = [&](float u, float w_) { int X = floorf(u * 1280), Y = floorf(w_ * 720); X = (X < 0 ? 0 : X > 1279 ? 1279 : X) & skip, Y = (Y < 0 ? 0 : Y > 719 ? 719 : Y) & skip; const float z = fminf(1, depth[Y * 1280 + X]); return 10 - 9.99983333f * z; };
-				const float h = fmaxf(here(U, T), .0001f), sq = 1 / (h * h), rx = fminf(q_[0] * h * .55f, .05f), ry = fminf(q_[1] * h * .55f, .0889f); static const float w[4][2] = {{1, .12f}, {.38f, .62f}, {-.28f, .96f}, {-.52f, .3f}}; float dark = 0;
-				for (auto &g : w) { float s_ = 0; for (int i = -1; i < 2; i += 2) { float a = (here(U + i * rx * g[0], T + i * ry * g[1]) - h) * sq; if (a > .9f) a = 0; s_ += fmaxf(a, -.6f); } dark += clamp1(s_ * 2.2f - .07f) * .25f; }
+				const float h = fmaxf(here(U, T), .0001f), sq = 1 / (h * h), rx = fminf(q_[0] * h * .36f, .025f), ry = fminf(q_[1] * h * .36f, .0444444f); static const float w[4][2] = {{1, .12f}, {.38f, .62f}, {-.28f, .96f}, {-.52f, .3f}}; float dark = 0;
+				for (auto &g : w) {
+					const float a = (here(U + rx * g[0], T + ry * g[1]) - h) * sq, b = (here(U - rx * g[0], T - ry * g[1]) - h) * sq;
+					dark += clamp1((a + b) * clamp1(2 - 3 * fmaxf(fabsf(a), fabsf(b))) * 3.6f - .07f) * .25f;
+				}
 				const float left = clamp1((h - q_[3]) * 30) * q_[2]; o[0] = 1 - .78f * dark * left, o[1] = 1 - .72f * dark * left, o[2] = 1 - .62f * dark * left, o[3] = 1;
 			}
 			else if (p == moveFragmentShader) {
@@ -232,14 +241,15 @@ static void raster(const Corner *c) {
 		at0(0, t); float edge = 1;
 		if (edged) { texel(unit[2], v[1][2], v[1][3], turn1 * w3, m); edge = layered ? 1 + (m[0] - 1) * v[3][1] : m[0]; }
 		const float part = layered ? v[3][0] * edge : 0;
-		if (layered) { at0(1, e); for (int k = 0; k < 3; k++) t[k] += (e[k] - t[k]) * part; }
+		auto other = [&](int u, V to) { if (v[3][1] > .5f) at0(u, to); else texel(unit[u], v[1][2], v[1][3], turn1 * w3, to); };
+		if (layered) { other(1, e); for (int k = 0; k < 3; k++) t[k] += (e[k] - t[k]) * part; }
 		float seen[8] = {t[0], t[1], t[2], v[5][2], v[6][2]};
 		if (near) { // near.fcg, nearedged.fcg, nearlayered.fcg
-			V u, u2; at0(3, u); if (layered) { at0(4, u2); for (int k = 0; k < 2; k++) u[k] += (u2[k] - u[k]) * part; }
+			V u, u2; at0(3, u); if (layered) { other(4, u2); for (int k = 0; k < 2; k++) u[k] += (u2[k] - u[k]) * part; }
 			float n[3] = {(u[0] - .5f) * v[3][2], (u[1] - .5f) * v[3][2]}; n[2] = 1 - n[0] * n[0] - n[1] * n[1];
 			auto along = [&](int i, float s) { return (n[0] * v[i][0] + n[1] * v[i][1] + n[2] * v[i][2]) * s; };
 			const float sunny = clamp1(along(5, 1)), open = along(6, 1) * .5f + .5f; float g = 0;
-			if (!kind.what) { V s; at0(5, s); const float *h = v[7]; g = clamp1(along(7, 1 / sqrtf(h[0] * h[0] + h[1] * h[1] + h[2] * h[2]))); g *= g, g *= g, g *= g, g *= g; g *= s[0]; }
+			if (!kind.what) { V s; at0(5, s); const float *h = v[7]; const float length = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]); g = clamp1(along(7, 1 / length / sqrtf(h[0] * h[0] + h[1] * h[1] + h[2] * h[2]))); g *= g, g *= g, g *= g, g *= g; g *= s[0]; }
 			seen[5] = n[0], seen[6] = n[1], seen[7] = sunny;
 			static const std::vector<float> &hs = held["sunlight"], &hb = held["below"], &hr = held["rise"], &hl = held["glowing"]; const float *S = hs.data(), *B = hb.data(), *R = hr.data(), *H = hl.data();
 			for (int k = 0; k < 3; k++) t[k] = t[k] * (B[k] + R[k] * open + S[k] * sunny * sees + (kind.lamp ? H[k] * glim * (.56f + .44f * open) : 0)) + S[k] * g * sees;

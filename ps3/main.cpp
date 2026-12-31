@@ -73,7 +73,7 @@ SYS_PROCESS_PARAM(1001, 0x100000);
 #define TELL 5000000 // Millionths of a second between two lines in the log.
 #endif
 #ifndef WAYS
-#define WAYS 10 // In how many ways, see below.
+#define WAYS 12 // In how many ways, see below.
 #endif
 
 extern "C" u8 mapVertexShader[], nearVertexShader[], mapFragmentShader[], plainFragmentShader[], edgedFragmentShader[], nearFragmentShader[], nearedgedFragmentShader[], nearlayeredFragmentShader[], domeVertexShader[], domeFragmentShader[], cloudVertexShader[], cloudFragmentShader[],
@@ -234,6 +234,7 @@ static const float Bumps = 30; // Metres. Further away nothing has bumps or shin
 
 struct Map {
     PackHead head;
+    bool lowerLaNoscea = false;
     std::vector<u8> tables;            // Everything before the corners, in main memory.
     std::vector<u32> begin;            // The first place of every model, places being in the order of models.
     std::vector<u8> plant;             // Models of nothing but cards with holes.
@@ -345,10 +346,14 @@ struct Seen { Person *p; float away; };
 static std::vector<Seen> seen;
 static Cast gear;    // Beasts and weapons, out of fight.chr
 static Person spear; // His
+#include "cues.h"
+static Cues cues;
 #include "battle.h"
 static Battle battle;
 
-static void setPicture(u8 unit, const PackTexture *p, u32 at, u32 rows = 0) { // rows: how far one is from the next, where that is not its width
+static u32 sceneryQuality = 0;
+
+static void setPicture(u8 unit, const PackTexture *p, u32 at, u32 rows = 0, u32 quality = 0) { // rows: how far one is from the next, where that is not its width
     gcmTexture t;
     memset(&t, 0, sizeof t);
     t.dimension = GCM_TEXTURE_DIMS_2D, t.cubemap = GCM_FALSE, t.depth = 1, t.location = GCM_LOCATION_RSX;
@@ -367,8 +372,11 @@ static void setPicture(u8 unit, const PackTexture *p, u32 at, u32 rows = 0) { //
         }
     }
     rsxLoadTexture(context, unit, &t);
-    rsxTextureControl(context, unit, GCM_TRUE, 0, (t.mipmap - 1) << 8, t.mipmap > 1 ? GCM_TEXTURE_MAX_ANISO_4 : GCM_TEXTURE_MAX_ANISO_1);
-    rsxTextureFilter(context, unit, 0, t.mipmap > 1 ? GCM_TEXTURE_LINEAR_MIPMAP_LINEAR : GCM_TEXTURE_LINEAR, GCM_TEXTURE_LINEAR, GCM_TEXTURE_CONVOLUTION_QUINCUNX);
+    // Signed bias in 256ths of a mip level. Keep the finer picture half a level longer, or a whole level.
+    const u16 bias = t.mipmap > 1 ? u16(-128 * int(quality)) : 0;
+    const u8 samples = quality == 2 ? GCM_TEXTURE_MAX_ANISO_16 : quality ? GCM_TEXTURE_MAX_ANISO_8 : GCM_TEXTURE_MAX_ANISO_4;
+    rsxTextureControl(context, unit, GCM_TRUE, 0, (t.mipmap - 1) << 8, t.mipmap > 1 ? samples : GCM_TEXTURE_MAX_ANISO_1);
+    rsxTextureFilter(context, unit, bias, t.mipmap > 1 ? GCM_TEXTURE_LINEAR_MIPMAP_LINEAR : GCM_TEXTURE_LINEAR, GCM_TEXTURE_LINEAR, GCM_TEXTURE_CONVOLUTION_QUINCUNX);
     rsxTextureWrapMode(context, unit, GCM_TEXTURE_REPEAT, GCM_TEXTURE_REPEAT, GCM_TEXTURE_REPEAT, 0, GCM_TEXTURE_ZFUNC_LESS, 0);
 }
 
@@ -378,9 +386,9 @@ void Programs::hang(u8 unit) const {
     rsxTextureWrapMode(context, unit, GCM_TEXTURE_CLAMP_TO_EDGE, GCM_TEXTURE_CLAMP_TO_EDGE, GCM_TEXTURE_CLAMP_TO_EDGE, 0, GCM_TEXTURE_ZFUNC_LESS, 0);
 }
 
-static void setPicture(u8 unit, s32 number) {
+static void setPicture(u8 unit, s32 number, u32 quality = 0) {
     if (number < 0) setPicture(unit, nullptr, 0);
-    else setPicture(unit, &map.textures[number], map.pixels(map.textures[number]));
+    else setPicture(unit, &map.textures[number], map.pixels(map.textures[number]), 0, quality);
 }
 
 struct Camera {
@@ -420,7 +428,9 @@ struct Camera {
         forward[0] = sinf(yaw) * c, forward[1] = sinf(pitch), forward[2] = cosf(yaw) * c;
         right[0] = -cosf(yaw), right[1] = 0, right[2] = sinf(yaw);
         up[0] = right[1] * forward[2] - right[2] * forward[1], up[1] = right[2] * forward[0] - right[0] * forward[2], up[2] = right[0] * forward[1] - right[1] * forward[0];
-        tall = 1.7320508f, across = tall / aspect_ratio;
+        // Widest third-person lens from the 1.23b camera. Keep the wider view for scouting in flight.
+        tall = walking ? 2.f * 18.f / 15.0876f : 1.7320508f;
+        across = tall / aspect_ratio;
         const float z = (f + n) / (f - n), w = -2 * f * n / (f - n);
         for (int i = 0; i < 3; i++) row[0][i] = across * right[i], row[1][i] = tall * up[i], row[2][i] = z * forward[i], row[3][i] = forward[i];
         row[0][3] = -across * dot(right, eye), row[1][3] = -tall * dot(up, eye), row[2][3] = w - z * dot(forward, eye), row[3][3] = -dot(forward, eye);
@@ -441,6 +451,21 @@ struct Counts { u32 places, draws, triangles; };
 // The light for the next picture: of the day where the sky is open, or else what tools/maps.py says. And that of the lamps.
 static bool deepShade(); // Whether the shadows are deep, see Shadows.
 static void environment();
+// Tilt the sky light away from the sun so the shaded side still shows the direction of a bump.
+// Both near and distant surfaces use this same direction, in their own coordinates.
+static float skyLight[3];
+static void ambientLight(Light &l) {
+    const float tilt = deepShade() ? .45f : 0;
+    skyLight[0] = -tilt * l.toSun[0], skyLight[2] = -tilt * l.toSun[2];
+    skyLight[1] = sqrtf(fmaxf(0, 1 - skyLight[0] * skyLight[0] - skyLight[2] * skyLight[2]));
+    if (deepShade()) for (int k = 0; k < 3; k++) {
+        // Keep a level surface at its old brightness. Give the sky a little of the ground's light.
+        const float take = .18f * l.below[k];
+        l.below[k] -= take;
+        l.rise[k] = (l.rise[k] + take) * (2 / (1 + skyLight[1]));
+    }
+    programs.light(l);
+}
 static void lightUp() {
     static constexpr f32 Strong = 2.4f; // Twice what stands in their picture, and a little more
     if ((programs.lit = lamps.live(walking ? hero.at : camera.eye, sky ? sky.hour : 12))) {
@@ -453,15 +478,20 @@ static void lightUp() {
         sky.light(l, ahead, camera.right, camera.across);
         if (deepShade()) { // Darker in the shade, and a sun one can feel
             static const f32 sun[3] = {1.24f, 1.15f, 1.02f}, shade[3] = {.89f, .91f, .95f};
-            for (int k = 0; k < 3; k++) l.sunlight[k] *= sun[k], l.below[k] *= shade[k], l.rise[k] *= shade[k];
+            // In the field leave less sky light under the trees, without darkening the towns or the night.
+            const f32 day = map.lowerLaNoscea ? fminf(1, fmaxf(0, sky.sun[1] * 2)) : 0;
+            for (int k = 0; k < 3; k++) {
+                const f32 ambient = shade[k] * (1 - day * (k == 2 ? .07f : .14f));
+                l.sunlight[k] *= sun[k] * (1 + .06f * day), l.below[k] *= ambient, l.rise[k] *= ambient;
+            }
         }
-        return programs.light(l);
+        return ambientLight(l);
     }
     Light l = {};
     for (int k = 0; k < 3; k++) l.toSun[k] = map.head.toSun[k], l.sunlight[k] = map.head.sunlight[k], l.below[k] = map.head.below[k], l.rise[k] = map.head.rise[k], l.haze[k] = l.west[k] = l.east[k] = map.head.sky[k] / 255.f;
     if (programs.lit) for (f32 *v : {l.sunlight, l.below, l.rise}) for (int k = 0; k < 3; k++) v[k] *= .42f; // Without them it had to be brighter.
     l.shape[1] = 1 / 1600.f, l.shape[2] = 2, l.shape[3] = .85f;
-    programs.light(l);
+    ambientLight(l);
 }
 // For the clock, one thing at a time turned off or done another way: what is known to be hidden drawn too, no bumps and shine, and a picture of eight points, which leaves only the corners' work.
 static struct { bool all, flat, corners, thick, whole; } ways; // thick: four looks at the shadows everywhere. whole: the RSX gets nothing before all of a picture is there.
@@ -702,7 +732,7 @@ static bool deepShade() { return shadows.wanted() && shadows.deep; }
 // gone is worked out for the corners of 32 x 18 squares, as if everything stood on the ground he stands on, or 40 m away where
 // there is none. He himself stays sharp.
 struct Focus {
-    static constexpr f32 Begin = 26, Full = 220, Most = .72f; // Metres: where it begins and where it is at its worst. And how bad that is.
+    static constexpr f32 Begin = 26, Full = 220, Most = .18f; // Metres: where it begins and where it is at its worst. And how bad that is.
     enum { Shrink = 4, Wide = 32, High = 18, Corners = (Wide + 1) * (High + 1), Turns = 3 };
     u32 at[2] = {}, wide = 0, high = 0, cornersAt = 0, indexAt = 0;
     bool on = true, moves = true, room = false;
@@ -855,6 +885,8 @@ struct Creases {
         rsxSetColorMask(context, GCM_COLOR_MASK_R | GCM_COLOR_MASK_G | GCM_COLOR_MASK_B);
         rsxSetBlendEnable(context, GCM_TRUE), rsxSetBlendFunc(context, GCM_ZERO, GCM_SRC_COLOR, GCM_ZERO, GCM_ONE);
         f = &programs.use(Programs::Lay);
+        const f32 spread[4] = {.65f / wide, .65f / high, 0, 0};
+        programs.set(Programs::Step, spread);
         Focus::look(f->unit[Programs::Base], at, wide, high, pitch(), true);
         rsxDrawIndexArray(context, GCM_TYPE_TRIANGLES, focus.indexAt, 6, GCM_INDEX_TYPE_16B, GCM_LOCATION_RSX);
         environment();
@@ -982,11 +1014,11 @@ static void drawShine(Counts &count) {
 // Everybody and their shadows. After what is solid in the map and before what one can see through.
 static void drawPeople(Counts &count) {
     if (seen.empty()) return;
-    const float up[4] = {0, 1, 0, 0}, kind[4] = {0, 0, 1 / 1600.f, 0}, one[4] = {1, 1, 1, 1}, hint[4] = {1, 1, 1, .5f}, none[4] = {}, him = map.head.him * (deepShade() ? 1.16f : 1); // Nobody should get lost in the shade.
+    const float kind[4] = {0, 0, 1 / 1600.f, 0}, one[4] = {1, 1, 1, 1}, hint[4] = {1, 1, 1, .5f}, none[4] = {}, him = map.head.him * (deepShade() ? 1.16f : 1); // Nobody should get lost in the shade.
     rsxInvalidateVertexCache(context);
     auto begin = [&](int place) {
         programs.begin(place);
-        programs.set(Programs::Up, up), programs.set(Programs::Kind, kind), programs.set(Programs::Tint, one);
+        programs.set(Programs::Kind, kind), programs.set(Programs::Tint, one);
         if (place == Programs::Near) programs.set(Programs::Size, one);
         else programs.set(Programs::Glow, none);
         return &programs.use(Programs::Plain);
@@ -1005,7 +1037,9 @@ static void drawPeople(Counts &count) {
         const float *light = programs.day.toSun;
         float sun[4] = {};
         for (int k = 0; k < 3; k++) sun[k] = (light[0] * w[0][k] + light[1] * w[1][k] + light[2] * w[2][k]) * n;
-        programs.set(Programs::Sun, sun);
+        float up[4] = {};
+        for (int k = 0; k < 3; k++) up[k] = (skyLight[0] * w[0][k] + skyLight[1] * w[1][k] + skyLight[2] * w[2][k]) * n;
+        programs.set(Programs::Up, up), programs.set(Programs::Sun, sun);
         if (programs.shaded) for (int a = 0; a < 3; a++) {
             const float *v = shadows.row(a);
             float row[4];
@@ -1056,9 +1090,13 @@ static void drawPeople(Counts &count) {
                     setPicture(f->unit[Programs::Base], t, body.pixelsAt + t[0].at);
                     if (near) setPicture(f->unit[Programs::Bump], t + 1, body.pixelsAt + t[1].at), setPicture(f->unit[Programs::Shine], t + 2, body.pixelsAt + t[2].at);
                 }
-                const float *own = p.tint[m.part], tint[4] = {own[0] * him, own[1] * him, own[2] * him, p.shown};
+                // The extra light for people burns out the white breast. Keep the feather material's own cutout.
+                const bool feathers = p.girth > 0 && m.part == 1;
+                const float gain = p.girth > 0 ? him * .62f : him;
+                const float *own = p.tint[m.part], tint[4] = {own[0] * gain, own[1] * gain, own[2] * gain, p.shown};
                 programs.set(Programs::Tint, tint);
-                part(body, p.shown < 1 ? m.flags | Blend : m.flags, p.shown < 1 ? 4 : m.flags & Blend ? 60 : m.limit, m.first, m.indices, v.away < Focus::Begin * 1.5f);
+                const u32 limit = (m.flags & Blend) && !feathers ? 60 : m.limit;
+                part(body, p.shown < 1 ? m.flags | Blend : m.flags, p.shown < 1 ? 4 : limit, m.first, m.indices, v.away < Focus::Begin * 1.5f);
             }
         }
     }
@@ -1251,7 +1289,7 @@ static Counts draw() {
             Placed q;
             for (int a = 0; a < 4; a++) along(camera.row[a], p, model, q.r[a]);
             if (programs.shaded) for (int a = 0; a < 3; a++) along(shadows.row(a), p, model, q.l[a]);
-            for (int k = 0; k < 3; k++) q.sun[k] = light[0] * p.row[0][k] + light[1] * p.row[1][k] + light[2] * p.row[2][k], q.up[k] = p.row[1][k];
+            for (int k = 0; k < 3; k++) q.sun[k] = light[0] * p.row[0][k] + light[1] * p.row[1][k] + light[2] * p.row[2][k], q.up[k] = skyLight[0] * p.row[0][k] + skyLight[1] * p.row[1][k] + skyLight[2] * p.row[2][k];
             const float s = 1 / fmaxf(sqrtf(dot(q.sun, q.sun)), 1e-6f), u = 1 / fmaxf(sqrtf(dot(q.up, q.up)), 1e-6f);
             for (int k = 0; k < 3; k++) q.sun[k] *= s, q.up[k] *= u;
             q.sun[3] = q.up[3] = 0, q.place = &p, q.away = away - p.ball[3];
@@ -1286,8 +1324,9 @@ static Counts draw() {
         if (round.what == Through && round.beyond) {
             programs.shaded = shaded, programs.lit = lit;
             drawSky(count);
-            drawPeople(count);
+            // Creases belong to the scenery. A moving body in the depth samples leaves copies of its outline.
             creases.lay();
+            drawPeople(count);
             programs.shaded = programs.lit = false;
             rsxSetBlendEnable(context, GCM_TRUE), rsxSetDepthWriteEnable(context, GCM_FALSE);
             rsxSetPolygonOffsetFillEnable(context, GCM_TRUE), rsxSetPolygonOffset(context, -1, -2);
@@ -1316,7 +1355,7 @@ static Counts draw() {
                     for (int i = 0; i < Programs::Cast; i++) { // The shadows are there already.
                         if (f.unit[i] < 0) continue;
                         if (i == Programs::Shine && a.shine < 0) setPicture(f.unit[i], nullptr, blackAt);
-                        else setPicture(f.unit[i], pictures[i]);
+                        else setPicture(f.unit[i], pictures[i], (i == Programs::Base || i == Programs::Second) ? sceneryQuality : 0);
                     }
                     const float kind[4] = {a.second >= 0 ? 1.f : 0.f, a.mask >= 0 ? 1.f : 0.f, 1 / reach, 0};
                     float tint[4] = {a.tint[0], a.tint[1], a.tint[2], a.tint[3]};
@@ -1458,6 +1497,7 @@ static bool open(u32 n) {
     if (const char *wrong = map.open(path.c_str())) { printf("VIEW %s %s\n", path.c_str(), wrong); return false; }
     printf("VIEW %s: %u textures, %u materials, %u meshes, %u models, %u places, %.1f MB of video memory, %.1f s\n", map.head.name, map.head.textures,
            map.head.materials, map.head.meshes, map.head.models, map.head.places, (map.head.size - map.head.at[5]) / 1048576., (sysGetSystemTime() - before) * 1e-6);
+    map.lowerLaNoscea = names[n] == "lower-la-noscea";
     if (map.head.spots) camera.stand(map.head.spot[0]);
     if (map.head.open) sky.over(map.head.open - 1);
     walking = false;
@@ -1513,9 +1553,12 @@ static void __attribute__((unused)) curtain(u32 n, const char *says = "One momen
     }
     play.ui.begin();
 }
-static float far = 3.4f; // From the eye to him.
+// Third-person distance before wall collision. See docs/retail.md.
+static constexpr float usualDistance = 5.9f, nearestDistance = 1.5f, furthestDistance = 10.f;
+static float far = usualDistance;
 
 static int finish(int code) {
+    cues.close();
     waitRsx();
     ioPadEnd();
     sysUtilUnregisterCallback(0);
@@ -1580,7 +1623,7 @@ int main() {
     else if (!poses.open({&cast, &gear}, Most)) printf("VIEW no room for poses\n");
     if (!cast.bodies.empty() && !poses.of[0].empty()) {
         if (gear.bodies.size() > 3) spear = Person(gear.bodies[3]), printf("VIEW for fights: %u bodies, %.1f MB of pictures\n", u32(gear.bodies.size()), gear.head.size / 1048576.);
-        hero = Person(cast.bodies[0]), hero.firm = true;
+        hero = Person(cast.bodies[0]), hero.firm = true, hero.player = true;
         if (gear.bodies.size() > 3 && !gear.teach(*hero.body, 0)) printf("VIEW he cannot learn to fight\n");
         u32 corners[Body::Levels] = {}, rooms = 0;
         for (const Body *b : cast.bodies) for (u32 l = 0; l < b->levels.size(); l++) corners[l] += b->levels[l].corners;
@@ -1618,8 +1661,9 @@ int main() {
             }
             // The screen only ever waits for whole sixtieths, so a few more, each to its end before the next: what the
             // main processor needs, and what it takes until the RSX is done as well. Then the same for the other ways.
-            static const char *const names6[] = {"as it is", "what is hidden drawn too", "no shadows", "all in focus", "no shadows and all in focus", "four looks at the shadows everywhere", "without bumps and shine", "only corners", "light shadows", "dark creases"};
+            static const char *const names6[] = {"as it is", "what is hidden drawn too", "no shadows", "all in focus", "no shadows and all in focus", "four looks at the shadows everywhere", "without bumps and shine", "only corners", "light shadows", "dark creases", "scenery High", "scenery Very High"};
             for (int way = 0; way < WAYS && running; way++) {
+                sceneryQuality = way == 10 ? 1 : way == 11 ? 2 : 0;
                 ways.all = way == 1, shadows.on = way != 2 && way != 4, focus.on = focus.moves = way != 3 && way != 4, ways.whole = true, ways.thick = way == 5, ways.flat = way == 6, ways.corners = way == 7;
                 if (shadows.deep != (way != 8)) shadows.deep = way != 8, shadows.forget();
                 creases.turn(way == 9);
@@ -1634,6 +1678,11 @@ int main() {
                     waitRsx();
                     both += sysGetSystemTime() - a, processor += b - a;
                     if (!way && i == TIMED - 1 && !save("test-" + names[n] + "-" + char('1' + s) + ".ppm")) failed = 4;
+#ifndef REAL_PS3
+                    if (way == 9 && i == TIMED - 1 && !save("test-" + names[n] + "-creases-" + char('1' + s) + ".ppm")) failed = 4;
+                    if (sceneryQuality && i == TIMED - 1 && !save("test-" + names[n] + (sceneryQuality == 1 ? "-high-" : "-very-high-") + char('1' + s) + ".ppm")) failed = 4;
+                    if (way == 3 && i == TIMED - 1 && !save("test-" + names[n] + "-sharp-" + char('1' + s) + ".ppm")) failed = 4;
+#endif
                     flip();
                 }
                 if (!way) printf("VIEW %s spot %u: %.1f ms a picture, %.1f when it is handed over in one piece, %.1f with four looks at the shadows as well\n", names[n].c_str(), s + 1, shown[0], shown[1], shown[2]);
@@ -1641,6 +1690,7 @@ int main() {
                        processor / 1000. / TIMED, both / 1000. / TIMED);
                 if (!way && programs.shaded) printf("VIEW   its shadows: %u draws, %u triangles in one picture, %u in all, %u bodies\n", shadows.draws, shadows.triangles, shadows.all, shadows.bodies);
             }
+            sceneryQuality = play.settings.scenery;
             ways = {}, shadows.on = focus.on = focus.moves = true, creases.turn(false);
             if (!shadows.deep) shadows.deep = true, shadows.forget();
         }
@@ -1710,10 +1760,10 @@ int main() {
         people = {}, swinging = true;
         // What lies over the picture: how it looks and what it costs.
         if (play.ui && (names[n] == "uldah" || names.size() == 1)) {
-            static const char *const looks[] = {"walk", "menu", "desk", "map", "aim", "talk"};
+            static const char *const looks[] = {"walk", "menu", "desk", "map", "aim", "talk", "configuration"};
             auto press = [](std::initializer_list<u32> keys) { for (u32 k : keys) play.press(k, .02f), play.press(0, .02f); };
             hero.put(ground, ground.head.stand[0], ground.head.stand[2]);
-            for (int look = 0; look < 6 && running; look++) {
+            for (int look = 0; look < 7 && running; look++) {
                 if (look == 0) play.say("Welcome to " + std::string(Play::title()) + ".", Play::Hello), turn(), pose(), play.show(.02f);
                 if (look == 1) press({Play::Menu, Play::Down, Play::Down});
                 if (look == 2) press({Play::No, Play::Menu, Play::Up, Play::Up, Play::Up, Play::Yes, Play::Down, Play::Down});
@@ -1728,6 +1778,7 @@ int main() {
                     turn(), pose(), press({Play::Yes});
                 }
                 if (look == 5) press({Play::Yes});
+                if (look == 6) play.end(), play.opened.clear(), play.open(Play::Config, 1);
                 s64 showing = 0, with = 0, without = 0;
                 for (int i = 0; i < 2 * TIMED && running; i++) { // By turns with it and without it
                     const bool now = i & 1;
@@ -1762,7 +1813,7 @@ int main() {
                 for (int i = -3; i < TIMED && running; i++) {
                     polled();
                     hero.step(ground, 0, 0, 0, 1 / 60.f), crowd.live(ground, &hero, 1 / 60.f);
-                    camera.yaw = way > 1 ? l.yaw + .04f * (i + 3) : l.yaw, camera.pitch = -.05f, camera.follow(hero.at, far, hero.body->tall * .77f), passed = 1 / 30.f;
+                    camera.yaw = way > 1 ? l.yaw + .04f * (i + 3) : l.yaw, camera.pitch = -.05f, camera.follow(hero.at, far, hero.body->tall * hero.size * .96f), passed = 1 / 30.f;
                     pose(), play.ui.begin(), play.flames(), waitRsx();
                     const s64 a = sysGetSystemTime();
                     c = draw();
@@ -1790,6 +1841,12 @@ int main() {
             const Person &p = battle.body(battle.foes[0]);
             for (int i = 0; i < 16; i++) if (hero.put(ground, p.at[0] + 2 * sinf(i * .3926991f), p.at[2] + 2 * cosf(i * .3926991f))) break;
             hero.yaw = atan2f(p.at[0] - hero.at[0], p.at[2] - hero.at[2]);
+            // Catch the turning marker before it changes to three points in the fight.
+            play.aimAt(battle.foes[0].who);
+            camera.yaw = hero.yaw + .8f, camera.pitch = -.15f, camera.follow(hero.at, far, hero.body->tall * hero.size * .96f);
+            pose(), play.show(.25f), draw(), waitRsx();
+            if (!save("test-" + names[n] + "-selected.ppm", 1)) failed = 4;
+            flip();
             battle.engage(0), battle.grow(11, 4859), battle.self.hp = battle.self.mostHp;
             s64 thinking = 0, all = 0;
             int i = 0;
@@ -1799,7 +1856,7 @@ int main() {
                 for (u32 k = 0; k < Battle::Skills; k++) if (battle.drawn && !battle.wrong(k)) battle.use(k);
                 thinking += sysGetSystemTime() - a;
                 if (i % 30 != 29 && i > 90) continue; // Pictures of the beginning, and later one a second
-                polled(), camera.yaw = hero.yaw + .8f, camera.pitch = -.15f, camera.follow(hero.at, far, hero.body->tall * .77f);
+                polled(), camera.yaw = hero.yaw + .8f, camera.pitch = -.15f, camera.follow(hero.at, far, hero.body->tall * hero.size * .96f);
                 const s64 b = sysGetSystemTime();
                 pose(), battle.watch(spear), play.show(1 / 30.f), draw(), waitRsx();
                 all += sysGetSystemTime() - b;
@@ -1846,17 +1903,24 @@ int main() {
 #else
     play.settings.load(play.settingsPath.c_str()), play.apply(), wear(play.settings.me);
     battle.grow(play.settings.level, play.settings.exp), battle.self.hp = battle.self.mostHp;
-    u32 at = 0;
-    for (; at < names.size(); at++) { curtain(at); if (open(at)) break; }
-    if (at == names.size()) return finish(3);
+    u32 at = 0, tried = 0;
+    for (u32 i = 0; i < names.size(); i++) if (names[i] == "limsa") { at = i; break; }
+    for (; tried < names.size(); tried++) {
+        curtain(at);
+        if (open(at)) break;
+        at = (at + 1) % names.size();
+    }
+    if (tried == names.size()) return finish(3);
+    cues.open(ASSETS "ui.ui");
     play.say("Welcome to Eorzea!", Play::Hello);
     padData now = {};
     Meant meant;
+    Orbit orbit;
     f32 left = 0; // For how long the view has been left to itself
     u32 pictures = 0, beside = 0;
     s64 bending = 0, making = 0, slowest = 0, over = 0;
     u32 made = 0, inView = 0;
-    if (walking) camera.yaw = hero.yaw, camera.pitch = -.15f;
+    if (walking) camera.yaw = hero.yaw, orbit = {}, camera.pitch = orbit.pitch(far);
     s64 before = sysGetSystemTime(), told = before, counted = before;
     while (running) {
         sysUtilCheckCallback();
@@ -1873,14 +1937,19 @@ int main() {
             u32 down = 0;
             for (const auto &k : keys) if (k.is) down |= k.key;
             play.press(down, seconds);
-            auto stick = [](u32 v) { const float s = (int(v) - 128) / 127.f; return fabsf(s) < .2f ? 0 : s; };
+            auto stick = [](u32 v) { const float s = (int(v) - 128) / 127.f; return fabsf(s) < .2f ? 0 : fmaxf(-1, s); };
             const float x = stick(now.ANA_L_H), z = -stick(now.ANA_L_V), y = int(now.BTN_R2) - int(now.BTN_L2);
             if (play.charting()) play.look(x, z, y, seconds);
             else {
-                camera.yaw -= stick(now.ANA_R_H) * 2.2f * seconds;
-                camera.pitch = fmaxf(-1.4f, fminf(walking ? .5f : 1.4f, camera.pitch - stick(now.ANA_R_V) * 1.6f * seconds));
-                if (walking) far = fmaxf(1.2f, fminf(9, far - y * 4 * seconds));
-                if (walking && now.BTN_L1) camera.yaw = hero.yaw, camera.pitch = -.15f;
+                if (walking) {
+                    far = fmaxf(nearestDistance, fminf(furthestDistance, far - y * 4 * seconds));
+                    orbit.turn(camera.yaw, stick(now.ANA_R_H), stick(now.ANA_R_V), seconds);
+                    if (now.BTN_L1) camera.yaw = hero.yaw, orbit = {};
+                    camera.pitch = orbit.pitch(far);
+                } else {
+                    camera.yaw -= stick(now.ANA_R_H) * 2.2f * seconds;
+                    camera.pitch = fmaxf(-1.4f, fminf(1.4f, camera.pitch - stick(now.ANA_R_V) * 1.6f * seconds));
+                }
                 // Whom he fights stays in view, unless somebody looks elsewhere just now.
                 left = stick(now.ANA_R_H) || stick(now.ANA_R_V) || !battle.foe() ? 0 : left + seconds;
                 if (left > .8f) {
@@ -1892,11 +1961,15 @@ int main() {
             camera.aim();
             if (walking) {
                 const float push = play.still() || battle.rooted() ? 0 : sqrtf(x * x + z * z), s = sinf(camera.yaw), c = cosf(camera.yaw);
-                meant.hear(s * z - c * x, c * z + s * x, push < .1f ? 0 : push < .8f ? 1 : 2, seconds);
+                meant.hear(s * z - c * x, c * z + s * x, push, seconds);
                 f32 wx, wz;
                 if (push >= .1f) battle.closing = false;
                 if (!meant.how && !battle.rooted() && !play.still() && battle.approach(wx, wz, seconds)) hero.step(ground, wx, wz, 2, seconds, &crowd.people);
-                else hero.step(ground, meant.x, meant.z, meant.how, seconds, people.away ? nullptr : &crowd.people);
+                else {
+                    const Battle::Foe *target = battle.foe();
+                    const Person *opponent = target && battle.drawn && !battle.fallen && !people.away ? &battle.body(*target) : nullptr;
+                    hero.step(ground, meant.x, meant.z, meant.how, seconds, people.away ? nullptr : &crowd.people, opponent);
+                }
             } else if (!play.still()) {
                 const float speed = (now.BTN_R1 ? 45 : 11) * seconds;
                 for (int i = 0; i < 3; i++) camera.eye[i] += (camera.forward[i] * z + camera.right[i] * x) * speed;
@@ -1914,7 +1987,7 @@ int main() {
             if (!hero.body || ground.cells.empty()) break;
             play.end(), play.letGo();
             if (walking) walking = false, battle.put();
-            else if (hero.put(ground, camera.eye[0], camera.eye[2])) walking = true, hero.yaw = camera.yaw, camera.pitch = -.15f;
+            else if (hero.put(ground, camera.eye[0], camera.eye[2])) walking = true, hero.yaw = camera.yaw, orbit = {}, camera.pitch = orbit.pitch(far);
             else play.say("There is no ground to land on.", Play::Told);
             break;
         case Play::Wish::Travel: {
@@ -1923,7 +1996,7 @@ int main() {
             curtain(at);
             while (!open(at) && ++tries < names.size()) at = (at + 1) % names.size();
             if (!map.local) running = false;
-            if (walking) camera.yaw = hero.yaw, camera.pitch = -.15f;
+            if (walking) camera.yaw = hero.yaw, orbit = {}, camera.pitch = orbit.pitch(far);
             before = sysGetSystemTime();
             break;
         }
@@ -1935,14 +2008,26 @@ int main() {
         if (hero.gazing) { const Person &p = crowd.people[play.target]; hero.gaze[0] = p.at[0], hero.gaze[1] = p.at[1] + p.body->tall * p.size * .9f, hero.gaze[2] = p.at[2]; }
         const s64 a = sysGetSystemTime();
         if (!people.away) crowd.live(ground, walking ? &hero : nullptr, seconds);
+        cues.second = play.settings.voice == 1;
+        const bool stepping = walking && hero.body && !battle.fallen && !play.still();
+        float leftFoot = 0, rightFoot = 0;
+        if (stepping) {
+            const auto &motion = hero.how();
+            leftFoot = motion.firm(hero.soles, hero.soles, 0, seconds);
+            rightFoot = motion.firm(hero.soles, hero.soles, 1, seconds);
+        }
+        if (cues.step(stepping, hero.at[0], hero.at[2], rightFoot > leftFoot, seconds, fmaxf(leftFoot, rightFoot)))
+            cues.play(Cues::Sound((play.key == "limsa" ? Cues::Stone : Cues::Grass) + cues.alternate),
+                      .48f + .42f * fminf(1, hero.speed / 5));
         if (!people.away) battle.live(seconds);
         if (!people.away && walking) crowd.along(ground, hero, [](float x, float y, float z) { const float ball[4] = {x, y + 1, z, 2}; return !camera.sees(ball, 400); });
-        if (walking) camera.follow(hero.at, far, hero.body->tall * .77f, seconds);
+        if (walking) camera.follow(hero.at, orbit.range(far), hero.body->tall * hero.size * .96f, seconds);
         if (sky) sky.live(seconds, true);
         pose();
         if (walking) battle.watch(spear);
         const s64 b = sysGetSystemTime();
         bending += b - a, made += poses.made, inView += seen.size();
+        cues.update();
         play.show(seconds), passed = seconds;
         const s64 d = sysGetSystemTime();
         over += d - b;

@@ -191,8 +191,10 @@ class Character:
                         self.tone = tone
                     out[..., :3] *= SKINS[self.wears['body']] * np.clip(self.tone / np.maximum(tone, .01), .7, 1.3)
             self.pictures[key] = np.clip(out, 0, 1)
-            # How much a point shines, in grey: cloth and skin as the game says, hair and face held back, eyes wet.
+            # The normalized highlight washes out cheeks at close range. Keep the eyes separate.
             much = dict(h=shine[..., 0] * .22, i=np.full(shine.shape[:2], .8)).get(family[1] if family != 'fi' else 'i', shine[..., 1])
+            if family == "fs":
+                much = much * .28
             self.shines[key] = np.concatenate([np.repeat(np.clip(much, 0, 1)[..., None], 3, 2), np.ones_like(shine[..., :1])], 2)
             self.bumps[key] = pictures[maps['n']]
         return key
@@ -327,10 +329,12 @@ def simpler(c, slim):
                 got[k] = np.concatenate([m[k] for m in of])
             got['uv'] = np.concatenate([place(m) if one else m['uv'] for m in of])
             indices = np.concatenate([m['indices'] + n for m, n in zip(of, starts)])
-            told = struct.pack('=2If', len(got['places']), len(indices), may * {0: .5, 1: .7}.get(of[0]['part'], 1)) + np.concatenate([apart(got['places'], got['normals']), got['normals'], got['uv']], 1).astype('=f4').tobytes() + indices.astype('=u4').tobytes()
-            left = np.frombuffer(subprocess.run([slim], input=told, stdout=subprocess.PIPE, check=True).stdout[8:], '=u4').astype(int)
-            if of[0]['small'] and not one:  # The eyes stay whole.
+            # Pruning drops whole groups of a dodo's feathers. They form the breast itself.
+            if any(m.get('feathers') for m in of) or (of[0]['small'] and not one):
                 left = indices
+            else:
+                told = struct.pack('=2If', len(got['places']), len(indices), may * {0: .5, 1: .7}.get(of[0]['part'], 1)) + np.concatenate([apart(got['places'], got['normals']), got['normals'], got['uv']], 1).astype('=f4').tobytes() + indices.astype('=u4').tobytes()
+                left = np.frombuffer(subprocess.run([slim], input=told, stdout=subprocess.PIPE, check=True).stdout[8:], '=u4').astype(int)
             if not len(left):
                 continue
             used, first, indices = np.unique(left, return_index=True, return_inverse=True)

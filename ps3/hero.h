@@ -4,6 +4,9 @@
 // The main processor bends the bodies, because the RSX has more than enough to do with the scenery. The Cast is everybody
 // in hero.chr. A Body is there once for all who look like that, a Person is one of them, Poses is the room for the bent
 // bodies, and a Crowd is people with a will of their own. Beasts and weapons are bodies like all others, out of fight.chr.
+#include "travel.h"
+#include "acts.h"
+#include "grip.h"
 #include <malloc.h>
 #include <math.h>
 #include <stdio.h>
@@ -215,14 +218,14 @@ struct Body {
     struct Motion { char name[24]; u32 at, size; };
     struct Level { u32 mesh, meshes, corner, corners; f32 off; u32 bumps, spare[2]; }; // The full body, and simpler ones for the distance
     static_assert(sizeof(Head) == 128 && sizeof(Joint) == 48 && sizeof(Mesh) == 16 && sizeof(Corner) == 28 && sizeof(Motion) == 32 && sizeof(Level) == 32, "chara.py says otherwise");
-    // The first three go on and on, the others are played once.
+    // The first six go on and on, the others are played once.
     // Everybody can do these, and who carries a weapon has a second set of them, for when it is in the hand.
     enum { Peace, Battle, Manners };
-    enum { Stand, Walk, Run, Loops, WalkStart = Loops, RunStart, WalkStopL, WalkStopR, RunStopL, RunStopR, TurnL, TurnR, TurnBackL, TurnBackR, Clips, Levels = 4, Look = 12, Parts = 6 };
+    enum { Stand, Walk, Run, StrafeL, StrafeR, Retreat, Loops, WalkStart = Loops, RunStart, WalkStopL, WalkStopR, RunStopL, RunStopR, TurnL, TurnR, TurnBackL, TurnBackR, Clips, Levels = 4, Look = 12, Parts = 6 };
     // What a joint is for, as in ROLES of chara.py. Those up to Cloth swing by themselves.
     // What is done once, over whatever the legs do. The second half of an act, if it has one, stands behind all the first ones.
-    enum Act { Draw, Sheathe, Hit1, Hit2, Hit3, Slash, Thrust, Able, Hurt, HurtBack, Fall, Cheer, Acts };
-    static const char *actName(int a) { static const char *const all[Acts] = {"draw", "sheathe", "hit1", "hit2", "hit3", "slash", "thrust", "able", "hurt", "back", "fall", "cheer"}; return all[a]; }
+    enum Act { Draw, Sheathe, Hit1, Hit2, Hit3, Slash, Thrust, Able, Hurt, HurtBack, HurtLeft, HurtRight, Fall, Cheer, Acts };
+    static const char *actName(int a) { static const char *const all[Acts] = {"draw", "sheathe", "hit1", "hit2", "hit3", "slash", "thrust", "able", "hurt", "back", "left", "right", "fall", "cheer"}; return all[a]; }
     enum Role { Plain, Hair, Tail, Ornament, Ear, Pouch, Cloth, Root, Chest, Neck, Head, FootL, FootR, Roles };
     // How it swings, each sixtieth of a second: how much it is drawn back to where the motion has it, how much of its speed is left,
     // how much of its weight it feels, and how far it gets at most (the cosine). The game has springs of its own for all of this, one
@@ -237,20 +240,20 @@ struct Body {
     std::vector<s16> swingOf; // Of a joint, or -1
     // Where his toes are, seen from him, for every frame of a motion: what stands on the ground stays there, and so they say how fast he
     // is. Of standing there is only the first frame, and of turning round none.
-    struct Soles { float y[2], z[2], heel[2]; }; // heel: how high the ankle is
+    struct Soles { float x[2], y[2], z[2], heel[2]; }; // heel: how high the ankle is
     struct Move { Clip clip; std::vector<Clip::Channel> turning[Levels], moving[Levels]; explicit operator bool() const { return clip.length > 0; } }; // And which of its channels a level needs
     struct Manner {
     Move moves[Clips];
     std::vector<Soles> soles[Clips];
     std::vector<float> pace[Clips]; // How fast he is by them, metres a second, in a motion that is played once. While he is in the air it goes from what was to what comes.
-    float rest = 0, raised = 0, way[Loops] = {0, 2, 5}; // How high both are when he stands, and metres a second in the motions that go on and on
+    float rest = 0, raised = 0, way[Loops] = {0, 2, 5, 2, 2, 2}; // How high both are when he stands, and metres a second in the motions that go on and on
     float length(int c) const { return moves[c].clip.length; }
     Soles soled(int c, float frame) const {
         const std::vector<Soles> &all = soles[c].empty() ? soles[Stand] : soles[c];
         const u32 n = all.size(), f = std::min(u32(fmaxf(0, frame)), n - 1), g = c < Loops ? (f + 1) % n : std::min(f + 1, n - 1);
         const float t = fmaxf(0, fminf(1, frame - f));
         Soles s = all[f];
-        for (int i = 0; i < 2; i++) s.y[i] += (all[g].y[i] - s.y[i]) * t, s.z[i] += (all[g].z[i] - s.z[i]) * t, s.heel[i] += (all[g].heel[i] - s.heel[i]) * t;
+        for (int i = 0; i < 2; i++) s.x[i] += (all[g].x[i] - s.x[i]) * t, s.y[i] += (all[g].y[i] - s.y[i]) * t, s.z[i] += (all[g].z[i] - s.z[i]) * t, s.heel[i] += (all[g].heel[i] - s.heel[i]) * t;
         return s;
     }
     // How firmly a foot stands from one moment to the next: the whole of it, or only the toes, or not at all, which is so too if it swings forward.
@@ -261,6 +264,7 @@ struct Body {
     } manners[Manners];
     Move acts[2 * Acts];
     s32 hand = -1, back_ = -1;      // The joints a weapon is held by, and hangs on. None without a second manner.
+    Grip gripFrames;
     float hung[4][3] = {}, long_ = 1; // How it hangs there, as rows, and how large it is for these people
     std::vector<u8> arms;           // Of a joint: whether it belongs to the arms, the chest or the head
 
@@ -327,7 +331,7 @@ struct Body {
             kept[l].used.assign(used, used + head.joints);
         }
         if (!learn(motions.data(), head.motions, clip.data(), clip.size(), head.levels)) return "has a motion that cannot be read";
-        if (head.motions) for (int c = 0; c < Loops; c++) if (!manners[Peace].moves[c]) return "has a motion that cannot be read";
+        if (head.motions) for (int c = 0; c <= Run; c++) if (!manners[Peace].moves[c]) return "has a motion that cannot be read";
         for (u32 j = 0; j < head.joints; j++) for (int r = 0; r < 4; r++) back[j][r] = (V4){columns[12 * j + r], columns[12 * j + 4 + r], columns[12 * j + 8 + r], r == 3 ? 1.f : 0.f};
         for (int i = 0; i < 256; i++) { const float w = i / 255.f; bench.share[i] = (V4){w, w, w, w}; }
         swinging(corners);
@@ -371,7 +375,7 @@ struct Body {
 
     // Motions by their names: as the game calls them for peace, with '=' before that for battle, and with '!' for an act.
     static const char *motionName(int c) {
-        static const char *const names[Clips] = {"cbnm_id0", "cbnm_01f_lp0", "cbnm_02f_lp0", "cbnm_01f_f_ls", "cbnm_02f_f_ls", "cbnm_01f_stp_ls", "cbnm_01f_stp_rs", "cbnm_02f_stp_ls", "cbnm_02f_stp_rs",
+        static const char *const names[Clips] = {"cbnm_id0", "cbnm_01f_lp0", "cbnm_02f_lp0", "cbbm_03l_lp0", "cbbm_03r_lp0", "cbbm_03b_lp0", "cbnm_01f_f_ls", "cbnm_02f_f_ls", "cbnm_01f_stp_ls", "cbnm_01f_stp_rs", "cbnm_02f_stp_ls", "cbnm_02f_stp_rs",
                                                  "cbnm_trn_l", "cbnm_trn_r", "cbnm_trn_bl", "cbnm_trn_br"};
         return names[c];
     }
@@ -396,10 +400,11 @@ struct Body {
     struct Arms { u32 at, size, motions, hand, back, arm; f32 large; u32 none; f32 hung[3][4]; u32 spare[12]; };
     bool arm(FILE *f, const Arms &a) {
         static_assert(sizeof(Arms) == 128, "fight.py says otherwise");
-        if (a.hand >= head.joints || a.back >= head.joints || a.arm >= head.joints || a.motions > 256 || a.size > 4u << 20 || a.size < 32 * a.motions) return false;
+        if (!a.hand || a.hand >= head.joints || a.back >= head.joints || a.arm >= head.joints || a.motions > 256 || a.size > 4u << 20 || a.size < 32 * a.motions) return false;
         std::vector<u8> all(a.size);
         if (fseek(f, a.at, SEEK_SET) || fread(all.data(), a.size, 1, f) != 1) return false;
-        for (s32 j : {s32(a.hand), s32(a.back)}) for (; j >= 0; j = joints[j].parent) kept[0].used[j] = true;
+        // All nine skeletons have n_buki_l immediately before n_buki_r (checked by contacts.py).
+        for (s32 j : {s32(a.hand - 1), s32(a.hand), s32(a.back)}) for (; j >= 0; j = joints[j].parent) kept[0].used[j] = true;
         kept[0].joints.clear();
         for (u32 j = 0; j < head.joints; j++) if (kept[0].used[j]) kept[0].joints.push_back(j);
         arms.assign(head.joints, 0);
@@ -462,13 +467,18 @@ struct Body {
             soles.resize(c == Stand ? 1 : std::max(1u, u32(clip.length)));
             for (u32 f = 0; f < soles.size(); f++) {
                 posed(leg, p), clip.apply(f, p, turning, moving), joined(leg, p, now, nullptr);
-                for (int i = 0; i < 2; i++) soles[f].y[i] = now[foot[i]][3][1], soles[f].z[i] = now[foot[i]][3][2], soles[f].heel[i] = now[ankle[i]][3][1];
+                for (int i = 0; i < 2; i++) soles[f].x[i] = now[foot[i]][3][0], soles[f].y[i] = now[foot[i]][3][1], soles[f].z[i] = now[foot[i]][3][2], soles[f].heel[i] = now[ankle[i]][3][1];
             }
             if (c == Stand) m.rest = (soles[0].y[0] + soles[0].y[1]) / 2, m.raised = (soles[0].heel[0] + soles[0].heel[1]) / 2;
             else if (c < Loops) {
                 float sum = 0, gone = 0;
                 for (u32 f = 0; f < soles.size(); f++) {
-                    const Soles &a = soles[f], &b = soles[(f + 1) % soles.size()];
+                    Soles a = soles[f], b = soles[(f + 1) % soles.size()];
+                    // Project the planted toe onto the direction of this stride.
+                    for (Soles *footprint : {&a, &b}) for (int i = 0; i < 2; i++) {
+                        if (c == StrafeL || c == StrafeR) footprint->z[i] = footprint->x[i] * (c == StrafeL ? 1 : -1);
+                        if (c == Retreat) footprint->z[i] *= -1;
+                    }
                     for (int i = 0; i < 2; i++) { const float w = m.firm(a, b, i, 1 / 30.f); sum += w, gone += w * (a.z[i] - b.z[i]); }
                 }
                 if (sum > 1 && gone > .01f * sum) m.way[c] = 30 * gone / sum;
@@ -572,6 +582,7 @@ struct Cast {
         Body::Arms arms;
         const u32 whom = head.spare[0], cast = head.spare[1], count = head.spare[2];
         const bool can = who < count && !fseek(f, cast + who, SEEK_SET) && fread(&people, 1, 1, f) == 1 && !fseek(f, whom + 128 * people, SEEK_SET) && fread(&arms, sizeof arms, 1, f) == 1 && b.arm(f, arms);
+        if (can) b.gripFrames = Grip::forBody(people);
         fclose(f);
         return can;
     }
@@ -597,10 +608,13 @@ struct Person {
     std::vector<Strand> strands;        // One for everything that swings on his body
     bool swings = false;                // Whether he is near enough for that
     float waited = 0;                   // Seconds since he was last bent
+    Footwork feet;
+    bool player = false;
+    Pace pace;
     bool firm = false;                  // Whether he walks on the triangles of the game, see walls.h
     float crowded = 0;                  // For how long others have been in his way. After a while they let him through.
     int manner = Body::Peace;
-    struct { s32 which = -1; float time = 0, much = 0, rate = 1; bool more = false, stays = false; float most = 1; } act; // more: in its second half. stays: as it ends, as when he has fallen. most: how much of it there is at most
+    Act act;
     float legs = 1;                     // Whether they take part in what he does. Not while he runs.
     std::vector<Pose> last, held;       // How he was a moment ago, for who can do more than walk, and how he was when something else began
     float fading = 0, fade = 1;         // For how long there will still be something of that
@@ -631,13 +645,14 @@ struct Person {
         const float phase = a.length(Body::Walk) > 0 ? time[Body::Walk] / a.length(Body::Walk) : 0;
         soften(.16f), manner = m, once = -1;
         time[Body::Stand] = 0, time[Body::Walk] = phase * b.length(Body::Walk), time[Body::Run] = phase * b.length(Body::Run);
-        for (int c = Body::Loops; c < Clips; c++) part[c] = 0;
+        feet = {};
+        for (int c = Body::StrafeL; c < Clips; c++) part[c] = 0;
         soles = soled();
     }
-    bool perform(int which, float rate = 1, bool stays = false) {
+    bool perform(int which, bool stays = false) {
         if (!body->acts[which]) return false;
         if (act.which >= 0) soften(.12f);
-        act = {which, 0, act.which >= 0 ? 1.f : 0.f, rate, false, stays};
+        act = {which, 0, act.which >= 0 ? 1.f : 0.f, false, stays};
         return true;
     }
     bool busy(int which) const { return act.which == which; }
@@ -649,12 +664,17 @@ struct Person {
         const float want = speed > .4f && !body->arms.empty() ? 0 : 1;
         legs += fmaxf(-seconds / .12f, fminf(seconds / .12f, want - legs));
         if (act.which < 0) return;
-        act.time += 30 * act.rate * seconds, act.much = fminf(1, act.much + seconds / .09f);
-        const float left = doing()->clip.length - 1 - act.time;
-        if (!act.more && body->acts[act.which + Body::Acts]) { if (left <= 0) act.more = true, act.time = -left; return; }
-        if (act.stays) act.time = fminf(act.time, doing()->clip.length - 1);
-        else if (left <= 0) act.which = -1;
-        else act.much = fminf(act.much, left / 6);
+        act.advance(seconds, body->acts[act.which].clip.length, body->acts[act.which + Body::Acts].clip.length);
+    }
+    float tracking() const {
+        // Ignore-look-at commands in the battle MCBs. Dodo bites and spear skills have a recovery clip.
+        if (act.which < Body::Hit1 || act.which > Body::Fall) return 1;
+        float until = doing()->clip.length;
+        if (act.which == Body::Fall || (!act.more && body->acts[act.which + Body::Acts])) return 1 - act.much;
+        if (act.more) until = 15;
+        else if (act.which >= Body::Hurt && act.which <= Body::HurtRight) until = girth > 0 ? 35 : 15;
+        else if (act.which <= Body::Hit3 && !girth) until -= 10;
+        return act.tracking(until);
     }
     float room() const { return girth > 0 ? girth * size : fmaxf(.17f, fminf(.32f, body->wide * .3f)) * size; } // Half of how wide he is where one bumps into him
 
@@ -707,7 +727,9 @@ struct Person {
     static float wrap(float a) { return a - 6.2831853f * floorf(a / 6.2831853f + .5f); }
     void turnTo(float way) { facing = true, face = way; }
     void play(int c, float at) { once = c, time[c] = at; }
-    float top(int fast) const { // Metres a second. The smallest cannot walk as fast as the others.
+    float top(int fast) const {
+        // The client starts with the same speeds for every build. Stride below adjusts the cadence.
+        if (player && manner == Body::Peace) return fast == 2 ? 5.f : 2.f;
         if (manner == Body::Battle && !body->arms.empty()) return fast == 2 ? fmaxf(4, fminf(5, 1.15f * how().way[Body::Run] * size)) : 2.6f;
         return fast == 2 ? body->arms.empty() ? fminf(5, 1.15f * how().way[Body::Run] * size) : 5.f : fminf(2, 1.15f * how().way[Body::Walk] * size);
     }
@@ -716,7 +738,7 @@ struct Person {
         for (int c = 0; c < Clips; c++) {
             if (part[c] <= .001f) continue;
             const Body::Soles o = how().soled(c, time[c]);
-            for (int i = 0; i < 2; i++) s.y[i] += part[c] * o.y[i], s.z[i] += part[c] * o.z[i], s.heel[i] += part[c] * o.heel[i];
+            for (int i = 0; i < 2; i++) s.x[i] += part[c] * o.x[i], s.y[i] += part[c] * o.y[i], s.z[i] += part[c] * o.z[i], s.heel[i] += part[c] * o.heel[i];
         }
         return s;
     }
@@ -729,7 +751,7 @@ struct Person {
         for (u32 f = 0; f < n && f <= most; f++) {
             const Body::Soles &s = all[f], &t = all[c < Body::Loops ? (f + 1) % n : std::min(f + 1, n - 1)];
             float d = 0;
-            for (int i = 0; i < 2; i++) { const float y = s.y[i] - soles.y[i], z = s.z[i] - soles.z[i], v = t.z[i] - s.z[i] - went[i]; d += y * y + z * z + 4 * v * v; }
+            for (int i = 0; i < 2; i++) { const float y = s.y[i] - soles.y[i], z = s.z[i] - soles.z[i], v = t.z[i] - s.z[i] - went[i]; const float x = manner == Body::Battle ? s.x[i] - soles.x[i] : 0; d += x * x + y * y + z * z + 4 * v * v; }
             if (d < wrong) wrong = d, at = f;
         }
         return at;
@@ -765,20 +787,48 @@ struct Person {
             if (can) play(c + k, at[k]);
         }
         gait = how, late = 0;
-        if (once >= Body::Loops && once < Body::TurnL) return; // Then his feet say how fast he is, see step().
+        if ((player && manner == Body::Peace) || (once >= Body::Loops && once < Body::TurnL)) return; // Player travel and foot-driven clips set speed in step().
         speed += fmaxf(-20 * seconds, fminf(20 * seconds, (how ? top(how) : 0) - speed));
     }
     // Where he wants to go, as a direction and 0, 1 or 2 for how fast. Walls let him slide along.
-    void step(const Ground &g, float x, float z, int how, float seconds, const std::vector<Person> *others = nullptr) {
+    void step(const Ground &g, float x, float z, int how, float seconds, const std::vector<Person> *others = nullptr, const Person *opponent = nullptr) {
         const Body::Manner &b = this->how();
         const float before = yaw;
+        const bool travelling = player && manner == Body::Peace;
         waited += seconds, goOn(seconds);
         const bool shod = !b.soles[Body::Stand].empty();
-        gather(how, seconds);
+        const bool locked = opponent && player && manner == Body::Battle && b.moves[Body::Retreat] && b.moves[Body::StrafeL] && b.moves[Body::StrafeR];
+        const float aim = locked ? atan2f(opponent->at[0] - at[0], opponent->at[2] - at[2]) : yaw;
+        if (player && how && act.recovered() && (busy(Body::Slash) || busy(Body::Thrust))) stop();
+        const Footwork::Direction previous = feet.direction;
+        if (!locked) feet = {};
+        else if (how) feet.choose(atan2f(x, z), aim);
+        else if (speed < .1f) feet.direction = Footwork::Forward;
+        const int sideways = feet.direction == Footwork::Left ? Body::StrafeL : feet.direction == Footwork::Right ? Body::StrafeR : feet.direction == Footwork::Back ? Body::Retreat : -1;
+        if (sideways >= 0) {
+            // The forward takeoff and braking clips would push him towards the enemy.
+            if (previous != feet.direction || !gait) {
+                float wrong;
+                if (how && shod) time[sideways] = alike(sideways, ~0u, wrong);
+            }
+            once = -1, gait = how, late = 0;
+            const float want = how ? fminf(top(how), b.way[sideways] * size * (how == 2 ? 1.15f : .7f)) : 0;
+            speed += fmaxf(-20 * seconds, fminf(20 * seconds, want - speed));
+        } else {
+            if (locked && previous != Footwork::Forward && how && shod) fall(Body::Run);
+            gather(how, seconds);
+        }
         if (how) {
             facing = false;
             const float turn = wrap(atan2f(x, z) - yaw);
-            yaw += turn * fminf(1, (once >= 0 ? 9 : 12) * seconds);
+            if (locked) {
+                const float limit = 7 * seconds;
+                yaw += fmaxf(-limit, fminf(limit, wrap(aim - yaw)));
+            } else if (travelling) {
+                // The movement vector changes before the body has finished turning.
+                pace.direction = yaw + turn;
+                yaw += turn * (1 - powf(once >= 0 ? .7f : .6f, 30 * seconds));
+            } else yaw += turn * fminf(1, (once >= 0 ? 9 : 12) * seconds);
         } else if (facing && once < Body::TurnL && speed < .1f) { // Round he goes: with steps if it is far enough
             facing = false, from = yaw, by = wrap(face - yaw);
             const int c = fabsf(by) > 2 ? (by > 0 ? Body::TurnBackL : Body::TurnBackR) : by > 0 ? Body::TurnL : Body::TurnR;
@@ -787,6 +837,8 @@ struct Person {
         }
         if (once >= Body::TurnL) { const float t = fmaxf(0, fminf(1, (time[once] / b.length(once) - .02f) / .5f)); yaw = from + by * t * t * (3 - 2 * t); }
         yaw = wrap(yaw);
+        if (travelling) speed = pace.advance(how, speed, how ? top(how) : 0, seconds);
+        else pace.gait = -1;
         const float ofWalk = fmaxf(1, b.length(Body::Walk)), ofRun = fmaxf(1, b.length(Body::Run)), ofStand = fmaxf(1, b.length(Body::Stand));
         const bool footed = shod && once >= Body::Loops && once < Body::TurnL;
         const int played = once;
@@ -796,7 +848,7 @@ struct Person {
             else if (shod) fall(once == Body::RunStart ? Body::Run : Body::Walk);
             once = -1;
         }
-        const int now = once >= 0 ? once : speed > 3.5f ? Body::Run : speed > .3f ? Body::Walk : Body::Stand;
+        const int now = once >= 0 ? once : sideways >= 0 && speed > .3f ? sideways : speed > 3.5f ? Body::Run : speed > .3f ? Body::Walk : Body::Stand;
         float sum = 0;
         for (int c = 0; c < Clips; c++) part[c] = fmaxf(0, fminf(1, part[c] + (c == now ? 1 : -1) * seconds / (once >= 0 ? .13f : .2f))), sum += part[c];
         for (int c = 0; c < Clips; c++) part[c] = sum > 0 ? part[c] / sum : c == now;
@@ -805,6 +857,8 @@ struct Person {
         time[Body::Stand] = fmodf(time[Body::Stand] + 30 * seconds, ofStand);
         time[Body::Walk] = fmodf(time[Body::Walk] / ofWalk + stride, 1) * ofWalk;
         time[Body::Run] = time[Body::Walk] / ofWalk * ofRun;
+        for (int c = Body::StrafeL; c <= Body::Retreat; c++) if (part[c] > 0 && b.length(c) > 0)
+            time[c] = fmodf(time[c] + 30 * seconds * speed / (b.way[c] * size), b.length(c));
         if (shod) { // The toes that stand stay where they are, and he goes on over them.
             const Body::Soles to = soled();
             float sure = 0, gone = 0;
@@ -812,7 +866,7 @@ struct Person {
                 const float w = b.firm(soles, to, i, seconds), d = soles.z[i] - to.z[i];
                 sure += w, gone += w * d, went[i] = -d / fmaxf(30 * seconds, .03f);
             }
-            if (footed) {
+            if (footed && !travelling) {
                 const std::vector<float> &pace = b.pace[played];
                 const float held = fminf(1, 2 * sure), air = pace[std::min(u32(time[played]), u32(pace.size() - 1))] * size;
                 const float want = sure > 0 ? fmaxf(0, fminf(1.2f * top(2), gone / sure * size / fmaxf(seconds, .001f))) : 0;
@@ -830,11 +884,12 @@ struct Person {
             if (fabsf(side) < 1.9f) to[0] = fmaxf(-1.2f, fminf(1.2f, side)), to[1] = fmaxf(-.6f, fminf(.6f, atan2f(d[1], sqrtf(d[0] * d[0] + d[2] * d[2]))));
         }
         for (int i = 0; i < 2; i++) look[i] += (to[i] - look[i]) * fminf(1, 5 * seconds);
+        const float heading = travelling ? pace.direction : locked && (how || sideways >= 0) ? feet.heading : yaw;
         if (firm && g.walls) {
             const int many = std::max(1, int(ceilf(speed * seconds / .1f))); // Never so far at once that he would be through a wall
-            if (speed > .01f || others) for (int i = 0; i < many; i++) walk(g, sinf(yaw) * speed * seconds / many, cosf(yaw) * speed * seconds / many, others, seconds / many);
+            if (speed > .01f || others) for (int i = 0; i < many; i++) walk(g, sinf(heading) * speed * seconds / many, cosf(heading) * speed * seconds / many, others, seconds / many);
         } else if (speed > .01f) {
-            float dx = sinf(yaw) * speed * seconds, dz = cosf(yaw) * speed * seconds, y;
+            float dx = sinf(heading) * speed * seconds, dz = cosf(heading) * speed * seconds, y;
             auto free = [&](float px, float pz) {
                 float h;
                 for (int i = 0; i < 8; i++) if (!g.at(px + .22f * sinf(i * .7853982f), pz + .22f * cosf(i * .7853982f), h)) return false;
@@ -850,18 +905,6 @@ struct Person {
             const float px = at[0] + c * sx + s * sz, pz = at[2] - s * sx + c * sz;
             ground[i] = ((firm ? g.under(px, pz, at[1], y) : g.at(px, pz, y)) ? fmaxf(-.35f, fminf(.35f, y - at[1])) : 0) + .015f;
         }
-    }
-};
-
-// What is meant with the left stick. It comes by walking on its way back to the middle, and sometimes jumps a little beyond it.
-struct Meant {
-    int how = 0;
-    float x = 0, z = 1, since = 1; // Where to, and for how long the stick has been saying something else
-    void hear(float to_x, float to_z, int now, float seconds) {
-        since = now == how ? how ? 0 : since + seconds : how && !now ? 0 : since + seconds;
-        if (now && (how == 2 ? now == 1 : !how && now == 1) && since < .12f) return;
-        how = now;
-        if (now) x = to_x, z = to_z, since = 0;
     }
 };
 
@@ -931,7 +974,7 @@ inline void Body::joined(const Kept &k, const Pose &p, V4 (*out)[4], Person *who
             static const float up3[3] = {0, 1, 0}, ahead[3] = {0, 0, 1};
             if (role == Root) turned(turn[j], ahead, -who->lean);
             else if (role >= Chest && role <= Head && fabsf(who->look[0]) + fabsf(who->look[1]) > .004f) { // The head does half of it.
-                const float much = role == Chest ? .16f : role == Neck ? .34f : .5f, way = who->look[0], across[3] = {-cosf(way), 0, sinf(way)};
+                const float much = who->tracking() * (role == Chest ? .16f : role == Neck ? .34f : .5f), way = who->look[0], across[3] = {-cosf(way), 0, sinf(way)};
                 turned(turn[j], up3, way * much), turned(turn[j], across, who->look[1] * much);
             } else if (role <= Cloth && swings && swingOf[j] >= 0) swing(this->swings[swingOf[j]], who->strands[swingOf[j]], *who, out[j][3], turn[j], steps, fresh);
         }
@@ -977,6 +1020,12 @@ inline void Body::shape(Person &who, u32 level, u8 *to) {
     if (hand >= 0) for (int r = 0; r < 4; r++) for (int i = 0; i < 3; i++) {
         const V4 (&b)[4] = now[back_];
         who.grip[0][r][i] = now[hand][r][i], who.grip[1][r][i] = hung[r][0] * b[0][i] + hung[r][1] * b[1][i] + hung[r][2] * b[2][i] + (r == 3 ? b[3][i] : 0);
+    }
+    if (hand > 0 && level == 0 && who.manner == Battle && who.part[Stand] > 0) {
+        const V4 palm = now[hand - 1][3];
+        const float left[] = {palm[0], palm[1], palm[2]};
+        const float action = who.doing() ? who.act.much * who.act.most : 0;
+        steadySpear(who.grip[0], left, who.part[Stand] * (1 - action));
     }
     for (u32 j : k.joints) for (int r = 0; r < 4; r++) {
         const V4 b = back[j][r];

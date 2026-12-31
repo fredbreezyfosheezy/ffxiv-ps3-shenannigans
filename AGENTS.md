@@ -4,13 +4,13 @@ For Codex, for Claude, and for anybody else who changes something here. Fred own
 
 ## What it is
 
-A new client for the original FINAL FANTASY XIV (1.23b), written from nothing for a real PlayStation 3. It reads the files of Fred's own install. It is for one player, him, with AI companions. No server and no sign-in so far. The aim: the adventurer arrives in the city, does the first steps, and then does guildleves with companions, with Fred's own leves at the heart of it.
+A new client for the original FINAL FANTASY XIV (1.23b), written from nothing for a real PlayStation 3. It reads the files of Fred's own install. It is for one player, him, with AI companions. **Permanently offline.** Gameplay, saves, progression and AI run locally, including on first launch. No server, sign-in, telemetry or network dependency. Fred’s separate transfer and results commands remain his to start. The aim: the adventurer arrives in the city, does the first steps, and then does guildleves with companions, with Fred's own leves at the heart of it.
 
 The programs: Python and C++ tools on the Mac turn the game's files into packs (`tools/`, output in `work/`). A C++17 program for the PS3 draws them and holds the rules (`ps3/`). A page in the browser shows maps on the Mac (`mac/index.html`).
 
 ## Rules that hold always
 
-1. **Nothing is translated from Square Enix's program or its shaders.** Do not disassemble or decompile them, and do not bring in code that was. Reading data files is what we do. The window lay-outs in `client/sqwt` (`.form`, `.tpl`, `.skin`, `.style`) are encrypted and stay locked.
+1. **Retail reference.** Aim for Windows 1.23b behaviour on PS3, with offline play, AI companions and Fred's own guildleves as deliberate differences. Use [XIV on Anything](https://github.com/ff-on-anything/xiv-on-anything) as the primary client reference. Local reverse engineering of Fred's install is allowed, including disassembly, decompilation, shader analysis and static recompilation. Keep generated code, dumps and captures in ignored `work/`. Record the revision and measurements in `docs/retail.md`. Distinguish client observations from server rules and our own guesses. Leave encrypted layouts locked.
 2. **Licences.** The Bahamut server and the XIVLegacy decomp are AGPL: facts from them (numbers, ids, places, the meaning of a field) are fine, code and texts are not. Whatever is new gets its line in `docs/sources.md`.
 3. **Game data stays on this Mac and on Fred's PS3.** That is `work/`, `mac/maps/`, the recording (`*.mov`), every picture of the viewer, and the game's folder. Never commit it, upload it, paste it into a web page or send it anywhere. `.gitignore` leaves it out: keep it so.
 4. **Secrets.** Do not open, search or print `work/private.password` or `work/bahamut/.env` in the Bahamut project, `work/ps3/helper.txt` in the Vana port, or any other password or key. If something needs one, Fred types it in himself.

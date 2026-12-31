@@ -57,6 +57,10 @@ They are PWIB files: at 8 where the directory begins, at 12 where the pixels beg
 | `cbnm_01f_lp0` | walking, 2 m a second by its feet | 32 |
 | `cbnm_02f_lp0` | running, 5 m a second by its feet | 20 |
 
+## Dodo feathers
+
+The breast depends on the feather mesh. Simplifying it dropped whole groups and exposed a dark band about seven metres from the camera. Keep all 680 feather triangles at each distance. The rest of the body still gets simpler. In the near models the alpha cutoff is 19/255 from the material. The distant models use the atlas cutout. The body and feathers share 62% of the usual character gain so the two meet without a bright line and show more detail in sun. Rebuild `fight.chr` with `tools/fight.py` or `tools/maps.py`.
+
 ## Pictures
 
 - Clothes: `_d` colour, `_s` shine with what one can see through in its alpha, `_n` normals, red to the side and green up as in the maps. **The blue of `_n` marks the part of the cloth that takes the second dye.**
@@ -84,3 +88,7 @@ That is the first of the cast. On average the 21 have 6296, 2996, 1633 and 604 c
 ## Not yet
 
 The game's table of dyes (the colours are ours, in `tools/chara.py`), the parts to leave out, blinking and faces that move, weapons.
+
+## Face shine, December 31
+
+Fred saw plastic-looking faces. In tools/chara.py the fs material used the full green channel of the shine picture. Try 28% before compression. This is a visual choice. Eye highlights, brows, clothes and the world shader stay as they were. A fresh build with the old tool and one with this change differed in one shine texture per character across all 21. Check cheeks and forehead in sunlight and shade, with the targeting glow off.

@@ -27,14 +27,20 @@ A tail has every joint twice: `n_sippo_a` is turned by the motions, `n_sippo_phx
 
 - Standing, walking and running go on and on. Ten more motions are played once: starting to walk (1.4 s) and to run (1.2 s), stopping on the left or the right foot (1.6 s from a walk, 2.3 s from a run), turning by a quarter or a half to either side.
 - `Body::feet` watches the toes when a body is loaded, as they go last from the ground: how high they and the ankle are and how far ahead of him, for every frame of walking, running, starting and stopping. A foot stands if its toes are low, more so if the ankle is low too, and not if it swings forward.
-- While he starts or stops, the foot that stands stays where it is and he goes on over it (`Person::step`). In the air his speed goes from what it was to what the landing foot will have.
-- A stop begins with the foot and at the frame that fits best how his feet are and go (`Person::alike`). If nothing fits, he takes up to 0.07 s more of a run, or 0.2 s of a walk. A run ends after 1.2 to 1.6 m.
-- The smallest cannot walk as fast as the others: their feet go 1.2 m a second, the others' 2. So they walk 1.4 m a second, with their steps a little quicker. Everybody runs 5.
-- A stick that is let go comes by walking on its way back to the middle, for one or two pictures. Taken at its word, he stopped from a walk at the speed of a run, and slid (Fred saw it). `Meant` waits 0.12 s before it believes in walking after running. And a stick on its way out to running begins the run, not the walk.
-- How far a standing foot slides after the stick is let go from a run, mean of 24 moments: 60 to 100 cm before, 2 to 4 cm now, for four bodies of different height.
-- A button is felt at once: the first moments of starting to walk, which only shift the weight, are left out, and a stop can be broken off at any time.
-- People of the crowd do all this too. They turn round with steps when they are spoken to.
+- For the crowd and in battle, the planted foot guides starting and stopping (`Person::step`). In the air his speed goes from what it was to what the landing foot will have.
+- A stop begins with the foot and at the frame that fits best how his feet are and go (`Person::alike`). If nothing fits, he takes up to 0.07 s more of a run, or 0.2 s of a walk. The old foot-driven run ended after 1.2 to 1.6 m. Player travel now uses the [client speed curves](retail.md) while the stop clip plays.
+- Outside battle the player now aims for 2 m/s walking and 5 running, from the [client movement table](retail.md). The smallest used to walk at about 1.4. Their steps now cycle faster. Other people keep their stride limits.
+- A stick that is let go comes by walking on its way back to the middle, for one or two pictures. Taken at its word, he stopped from a walk at the speed of a run, and slid (Fred saw it). `Meant` waits three ticks (0.1 s) before accepting a walk from rest or a run. And a stick on its way out to running begins the run, not the walk.
+- How far a standing foot slides after the stick is let go from a run, mean of 24 moments: 60 to 100 cm before, 2 to 4 cm with the previous foot-driven build, for four bodies of different height.
+- When a walk starts, the first moments of starting to walk, which only shift the weight, are left out, and a stop can be broken off at any time.
+- People in the crowd keep the previous movement rules. They turn round with steps when they are spoken to.
 
 ## Heads
 
 He looks at the one he aims at. People look at him when he comes within 4.5 m, some of them and for a few seconds, those who stand together look at each other, and whoever talks to him looks at him, down or up as need be.
+
+## Battle clips
+
+The viewer plays the motions at their stored 30 frames a second. A two-part attack uses the whole first clip, then carries any fraction of a frame into recovery. The spear changes hands on the WeaponAutoConst frame for the body, between frames 7 and 8 when drawn and 23 and 26 when put away.
+
+During IgnoreLookAt the pose controls the head and chest. We ease target tracking back in over the last four frames. A skill keeps its pose through the first clip and 15 frames of recovery. See [the offline measurements](retail.md). Run the clock check with `c++ -std=c++17 ps3/desk/acts.cpp -o work/scratch/acts && work/scratch/acts`.

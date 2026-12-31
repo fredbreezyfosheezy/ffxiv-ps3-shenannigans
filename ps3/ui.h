@@ -18,7 +18,7 @@ static inline Colour faded(Colour c, f32 much) { return (c & ~255u) | u32((c & 2
 struct Ui {
     // In the order of tools/ui.py.
     enum Sprite { Blue, Ornate, Weave, Row, Button, Pressed, Star, Line, Strip, Soft, Edge, Swoosh, Gauge, Point0, Point1, Point2, Point3, Hp, Mp, Tp, HpFlow, MpFlow, TpFlow, More, Checked, Unchecked,
-                  White, Dot, Me, Cross, Circle, Triangle, Square, Sun, Moon, Close, Lance, Dart, Flare, Sprites };
+                  Horn, Dart, Select, Weapon, Hostile, Ready, Distant, White, Dot, Me, Cross, Circle, Triangle, Square, Sun, Moon, Close, Flare, Lance, True, Vorpal, Feint, Blood, Heavy, Sprites };
     enum Size { Large, Middle, Small, Sizes };
     enum { Room = 4096, Turns = 4, First = 32, Letters = 224 }; // Room: squares in one picture
     struct Head { char magic[4]; u32 width, height, sprites, sizes, first, letters, spriteAt, sizeAt, pointsAt; } head;
@@ -188,12 +188,23 @@ struct Ui {
     // The map around a place of the world, north up. scale: metres of a point on the screen
     void round(f32 x, f32 y, f32 r, f32 soft, Colour c, bool map, f32 wx, f32 wz, f32 scale) {
         enum { Parts = 40 };
+        struct CirclePoints {
+            f32 x[Parts + 1], y[Parts + 1];
+            CirclePoints() {
+                for (int i = 0; i <= Parts; i++) {
+                    const f32 a = i * 6.2831853f / Parts;
+                    x[i] = sinf(a), y[i] = -cosf(a);
+                }
+            }
+        };
+        static const CirclePoints circle;
         const f32 in = r - soft, k = map ? scale / (chart.metres * chart.side) : 0, u = map ? (wx - chart.x) / (chart.metres * chart.side) : (places[White].x + 2.f) / head.width, v = map ? (wz - chart.z) / (chart.metres * chart.side) : (places[White].y + 2.f) / head.height;
         run(map, false);
         for (int i = 0; i < Parts; i++) {
             f32 p[4][2], q[4][2];
             for (int j = 0; j < 4; j++) {
-                const f32 a = (i + (j & 1)) * 6.2831853f / Parts, d = j & 2 ? r : in, dx = sinf(a) * d, dy = -cosf(a) * d;
+                const int n = i + (j & 1);
+                const f32 d = j & 2 ? r : in, dx = circle.x[n] * d, dy = circle.y[n] * d;
                 p[j][0] = x + dx, p[j][1] = y + dy, q[j][0] = u + dx * k, q[j][1] = v + dy * k;
             }
             square({{x, y}, {p[0][0], p[0][1]}, {p[1][0], p[1][1]}, {p[1][0], p[1][1]}}, {{u, v}, {q[0][0], q[0][1]}, {q[1][0], q[1][1]}, {q[1][0], q[1][1]}}, {c, c, c, c});

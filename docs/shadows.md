@@ -20,18 +20,24 @@ Fred's wish, after a picture of the PC version: trees and people with real shado
 - **Three rings instead of two**: 20, 60 and 180 m around, 1024 x 1024 points each, side by side in one picture of 3072 x 1024. A point is 4, 12 and 35 cm large, where from 20 m on it was 31. They are made bit by bit as before, over 24 pictures instead of 16, so that one picture has no more to do than with two rings.
 - **People, beasts and the spear throw shadows of their own shape** within 10 m. They move, so they have a picture of their own (1024 x 1024, 2 cm a point), made anew for every picture on the screen from the bodies as they were just bent, which costs the main processor nothing. The spot under them stays, half as dark, as what the sky's light leaves out. They also throw shadows on themselves and each other.
 - **A stronger, warmer sun**: 24 % more in its red, 2 % in its blue, and what comes from all around is 5 to 11 % weaker. Much darker shade was tried first and made whole streets of Ul'dah gloomy. People are a sixth brighter, so that nobody gets lost in it.
-- `shade.fcg` with `-DRICH`: 43 steps for a plain point of the screen instead of 29, and 64 instead of 50 for one with bumps. Far away (`THIN`) 23 as before.
+- `shade.fcg` with `-DRICH`: 43 steps for a plain point of the screen instead of 29, and 65 instead of 53 for one with bumps. Far away (`THIN`) 23 as before.
 - Video memory: 12 MB instead of 8 for the rings, and 2 for the bodies.
+
+## Light in the shade
+
+With Deep, the bright side of the sky leans away from the sun. Its horizontal component is −0.45 times the horizontal part of the sun direction. This gives the normal maps a direction to catch even when a wall blocks the sun. Take 18% of the light from below and adjust the sky contribution so a flat upward surface keeps its brightness. The same direction goes into the local frame of each body and each piece of the map. No extra texture read.
 
 ## Dark creases
 
 A switch of its own. Where things meet, under plants and at the foot of walls, less of the sky's light arrives.
 
-- `crease.fcg` looks at the depth of the finished world at half the size, from every point four times to both sides within 55 cm. One over the distance grows evenly along everything that is flat, so on a flat place the middle of two such looks is what the point itself has, however it leans. If it is more, the place is hollow. So it needs to know nothing about which way a surface faces. 80 steps with 9 looks for 640 x 360 points.
-- `lay.fcg` lays that over the picture and makes it darker. From 42 m on there is none.
-- The RSX keeps the depth in a shorter form that only it can read. That is turned off while the creases are on (`setTiles`), which makes everything a little slower. That is why this is the expensive part. **Whether the console reads its depth the way this expects has not been tried.** If the picture looks wrong with it, turn it off, and tell.
+- `crease.fcg` looks at the depth of the scenery at half the size, before people, beasts and their weapons. The old order left copies of outlines near the feet and the beak. Four pairs reach up to 36 cm, capped at 32 screen pixels per axis. Both sides fade together when either side is more than about a third of a metre away in depth. At two thirds the pair contributes nothing. One over the distance grows evenly along everything that is flat, so on a flat place the middle of two such looks is what the point itself has, however it leans. If it is more, the place is hollow. So it needs to know nothing about which way a surface faces. 80 steps with 9 looks for 640 x 360 points.
+- `lay.fcg` softens the screen-space ambient occlusion as it enlarges it. Four bilinear reads at ±0.65 of a crease texel on each axis average the shading alone. That is 1.3 screen pixels in each direction at 720p. No extra picture or drawing pass. From 42 m on there is none.
+- The RSX keeps the depth in a shorter form that only it can read. That is turned off while the creases are on (`setTiles`), which makes everything a little slower. That is why this is the expensive part. The earlier console timings predate the shorter reach. Compare the numbered RPCS3 views with `-creases-1` and `-creases-2`. Check again on hardware while moving.
 
 ## Out of focus
+
+Distance blur now tops out at 0.18 on all maps.
 
 - Every point writes next to its colour how far out of focus it is: 0 up to 26 m, 1 from 220 m on. So the depth need not be read back, which nobody has tried on this console.
 - `small.fcg` makes a picture of a quarter of the size, in which only what is out of focus counts, or people would have a rim of their own colour around them. `soft.fcg` blurs it across and down. `lens.fcg` mixes: sharp, a little soft, and blurred.
@@ -44,3 +50,9 @@ A switch of its own. Where things meet, under plants and at the foot of walls, l
 
 - `tools/seen.cpp KEY.zone KEY.ground KEY.seen SIZE EYES` puts eyes all over the ground one can walk on, at three heights up to 11 m, draws what each sees all around with 320 points a side, and writes down which places were seen from each square. `seen ... check 1000` looks from 1000 other places and says what would be missing.
 - A long run can be cut: `SEEN_PART=0/4`, `1/4`, `2/4`, `3/4`, and `4/4` puts it together.
+
+## Highlights on nearby surfaces, December 31
+
+In `near.fcg` the bump normal used for diffuse light can be short. Its length used to enter the highlight raised to power 16. At squared lateral length 0.5 the strongest highlight was only 0.75 to power 8, about 10% of the material's setting. Normalize for shine alone. Flat surfaces, diffuse light, layered and edged materials keep their old treatment. This is our experiment, with no measured retail match yet.
+
+With the project compiler, steps before and after in `desk/shaders.py` were 30→30 plain, 50→53 Light, 46→48 lamps, 69→70 both, 64→65 Deep and 82→82 Deep with lamps. Same texture reads. No new textures or passes. Check for sparkling or wet-looking stone while turning and a change at 30 m. Compare the same console views at the same hour and shadow setting before judging cost.

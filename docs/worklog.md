@@ -52,11 +52,69 @@ Fred decides. The size says how much of the program one has to know for it.
 | Icons of the skills, the game's own maps: somewhere in `data/`, not found yet | middle, `tools/` | Codex |
 | Bending bodies on the SPUs: 3 to 5 ms of the main processor back | large, `hero.h` | later |
 | Rain and sandstorm, dyes, lifts and doors | middle each | either |
-| Signing in to the private Bahamut | large | later, Fred first |
+| Local character save with journal and rewards | large | with the first leve |
 
 A good way to share: one makes the pack and its page in `docs/`, the other makes the PS3 use it. The page is the contract between both.
 
 ## Entries
+
+### Visual changes from the main workspace
+
+Merged the terrain coordinates, parchment, scenery filtering, camera framing, combat interface, feather detail, lighting and softened creases. Kept the local orbit controls, damage feedback, icon order and audio. NPCs and enemies share the turning crescents from the recording. The existing zones and maps matched. The installed fight pack already has 680 feather triangles in all four levels. Kept its local motion revisions. Rebuilt ui.ui with the existing sound bank.
+
+Both viewer programs built with existing unused code warnings. Three PPU syntax checks, shader maths and all 13 configuration rows passed in a temporary copy. No emulator or hardware check of this merge. Compare NPC selection with a dodo, check the parchment and listen for cues when changing scenery quality.
+
+### December 31, 2026 — Codex, target swirl and sound choices
+
+Three tapered trails close into the targeting darts. Support Desk previews and saves voice and close choices. Footsteps follow foot contact and speed. Close and skill effects are synthesized pending isolated references. Both PS3 builds compiled with unused code warnings. Desk audio, cadence at 30/60/120 fps, settings round trip, play/look patch generation and an isolated three-frame arc preview checked. No RPCS3 or console run. Check close sound and target tracking in motion next.
+
+### December 31, 2026 — Codex, local effects
+
+Rebuilt ui.ui and both PS3 programs with SFX2. Main menu closing uses 04 pending a recording of Start alone. Added steps, spear swings and impacts, dodo and character sounds. See docs/retail.md for guesses. Desk playback of 24 clips, step checks and play/look patch generation passed. Existing unused code warnings remain. No emulator or console run. Listen for overlap, voice choice and foot timing next.
+
+### Dec 31, 2026 — Local interface effects, lancer icons and menu motion
+
+Traced file lookup with XIV on Anything and compared with the recording. Packed five system effects and five lancer icons into ui.ui. Keep the 44-sprite pack with these executables. Blood for Blood is fourth and Heavy Thrust fifth. Adjusted the main menu fade, slide, interaction row, target HP and selection ring. Verified all five packed icon images, playback across the ring at four strides, mute and HP tests, both desk patches, diff whitespace and both PS3 builds. Existing unused-code warnings remain. No RPCS3, console or desk render. Check menu volume and skill order. Three skill cues are still synthesized.
+
+### Dec 31, 2026 — Battle bar, damage gauges and UI sounds
+
+Added action feedback, cooldown rings, a moving gold cursor and HP loss animation. Seven original synthesized cues use CellAudio. The sound setting defaults on. Existing settings keys remain intact. Both PS3 builds passed with existing unused-code warnings. Verified the interactive ELF imports cellAudio. Desk cues.cpp, patch generation and diff check passed. No desk render, emulator or hardware playback test. Check the first menu sound, mute persistence and battle timing. Retail sound bank identification is open.
+
+### Dec 31, 2026 — Spear trails and impacts
+
+Traced the directional reaction selector and swing scheduler. Added two side reactions to each of 12 motion sets (+336,240 bytes). Existing clips and texture bytes matched. Added a bright edge, short contact flash and spark streaks. Effects no longer draw combat rolls. Checked contacts.py, desk acts.cpp, play and look patch generation, diff whitespace and both PS3 builds (existing unused-code warnings). A local C++ check with stub projection exercised 32 overlapping bursts, the particle cap and expiry. No desk render, RPCS3 or console test. Check the second swing, a flank hit and a thrust in bright daylight.
+
+### Dec 31, 2026 — Target-relative battle movement and recovery
+
+Traced one battle direction callback. Added 27 loops to fight.chr (+298,656 bytes), checked existing motions byte for byte and kept the original models and pictures when the full repack produced different meshes and NumPy warnings. Both PS3 builds passed with existing unused-code warnings. Passed desk acts.cpp, play and look patch generation and diff check. Docker unavailable. No render, emulator or console test. Check diagonal changes, feet on release and the trial recovery cutoff after a thrust.
+
+### Dec 31, 2026 — Two-handed spear stance
+
+Kept both weapon joints in the full pose. The left grip guides the spear while standing ready. Attack timing is unchanged. Ran contacts.py and a local C++ check of steadySpear on all 1,447 stance frames, covering nine bodies. The shaft passed through both grips and kept its orthonormal axes. Both PS3 builds passed with existing warnings. No render, emulator or console check. Look at Johnny’s left palm and the transition into the first swing.
+
+### Dec 31, 2026 — Lancer and dodo motions
+
+Used local motion commands for weapon handling and head tracking. Fixed the recovery clock, changed the second trail to follow the spear butt and aligned hits with estimated contact. Check the longer skill recovery and dodo bites in Lower La Noscea. All nine bodies and the dodo passed contacts.py (49 reach samples across attacks). The standalone clock test, desk patch generation, diff check and both PS3 builds passed with existing compiler warnings. No desk render, RPCS3 or console test.
+
+### December 31, 2026, camera, travel and faces (Codex)
+
+Traced the right stick, movement direction and fallback speed curves. See [retail](retail.md). Reduced face highlights in tools/chara.py. Both PS3 builds compiled with unused symbol warnings. Checked the executable constants and both desk patches. Travel test passed at 30, 60 and 120 Hz. Rebuilt the mine in scratch. NumPy warned during matrix products. Two new hero packs matched. A baseline comparison found one changed shine texture per character. Installed the new pack and builds in work/. No new RPCS3 or console run. Check full stick, stop slides, close zoom and face highlights.
+
+### December 31, 2026, Limsa and the missing menu (Codex)
+
+Interactive builds try Limsa first. Start opens the existing menu. Teleport goes down one row to Lower La Noscea. The walk log showed the copied UI pack was rejected. Rebuilt work/ui.ui locally with 39 sprites instead of 62. Checked the interface layout and both chart headers and sizes. Built Viewer.elf with unused symbol warnings. No new emulator or console run. Check the HUD on launch and make the trip both ways.
+
+### December 31, 2026, offline camera and movement (Codex)
+
+Matched Fred's executable to XIV on Anything's 1.23b index. [Measurements and assumptions](retail.md). Changed walking lens, zoom and ordinary player pace. Checked constants with desk/retail.py, generated both desk patches and verified 35 pack files against the local originals. Built Viewer.elf and ViewerTest.elf with unused symbol warnings. No RPCS3, console or retail run. Try the short adventurer's walk and both zoom limits first.
+
+### December 31, 2026, first retail comparison and highlights (Codex)
+
+AGENTS.md now allows local reverse engineering and keeps play offline. Compared movement conventions and sampler settings with XIV on Anything. Generated both movement scripts, see [retail](retail.md). Adjusted nearby shine, see [shadows](shadows.md). PS3 build completed with unused symbol warnings. Checked compiled shaders. No Docker daemon, no desk pictures, no RPCS3, reference client or console run. Check the shine in motion and compare console timings before keeping it permanently.
+
+### December 31, 2026, offline retail audit (Codex)
+
+[Retail comparison](retail.md) against the source, XIV on Anything documentation and earlier Square Enix notes. Removed server sign-in from the roadmap. Check final patch lancer rules before tuning the first leve. Documentation only. Checked links to local files and git whitespace. No emulator, console or client run.
 
 ### December 30, 2026, evening: Limsa fits, checks for everybody (Claude)
 

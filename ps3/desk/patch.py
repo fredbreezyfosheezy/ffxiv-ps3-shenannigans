@@ -25,7 +25,7 @@ if what == 'look':
             wear(getenv("ME") ? atoi(getenv("ME")) : play.settings.me); if (getenv("ALONE")) people.away = true; play.arrived = getenv("ARRIVED") ? atof(getenv("ARRIVED")) : 1e9f; play.rate = 59.6f; if (atof(getenv("YAW")) > -90) camera.yaw = hero.yaw = atof(getenv("YAW")); camera.pitch = atof(getenv("PITCH"));
             play.say("Welcome to Eorzea!", Play::Hello);
             for (int i = 0; i < 30; i++) crowd.live(ground, &hero, 1 / 30.f), hero.step(ground, 0, 0, 0, 1 / 30.f);
-            bool fixed = false; auto see = [&]() { if (walking && !fixed) camera.follow(hero.at, far, hero.body->tall * .77f); pose(); battle.watch(spear); };
+            bool fixed = false; auto see = [&]() { if (walking && !fixed) camera.follow(hero.at, far, hero.body->tall * hero.size * .96f); pose(); battle.watch(spear); };
             auto tick = [&](float x, float z, int how, float dt) { crowd.live(ground, &hero, dt), battle.live(dt), hero.step(ground, x, z, battle.rooted() ? 0 : how, dt, &crowd.people); see(); play.show(dt); };
             see(); play.show(.02f);
             for (const char *k = getenv("KEYS"); *k; k++) {
@@ -52,7 +52,7 @@ if what == 'look':
                         cuts.small = h[0], cuts.plants = h[1], cuts.coarse = h[2]; u32 places = 0, draws = 0, most = 0, mostT = 0; double triangles = 0; int n = 0; u32 histogram[6] = {};
                         for (auto &a : at) for (int y = 0; y < 8; y++) {
                             if (!hero.put(ground, a[0], a[1])) continue;
-                            camera.yaw = y * .7853982f, camera.pitch = -.05f, camera.follow(hero.at, far, hero.body->tall * .77f); pose(); const Counts c = draw(); if (&h == how && c.draws > most) printf("LOOK most so far at %.1f %.1f yaw %.2f: %u draws\\n", a[0], a[1], camera.yaw, c.draws);
+                            camera.yaw = y * .7853982f, camera.pitch = -.05f, camera.follow(hero.at, far, hero.body->tall * hero.size * .96f); pose(); const Counts c = draw(); if (&h == how && c.draws > most) printf("LOOK most so far at %.1f %.1f yaw %.2f: %u draws\\n", a[0], a[1], camera.yaw, c.draws);
                             places += c.places, draws += c.draws, triangles += c.triangles, most = std::max(most, c.draws), mostT = std::max(mostT, c.triangles), n++;
                             for (const Group &g : groups) for (u32 i = g.first; i < g.end; i++) histogram[std::min(5, int(placed[i].away / 60))] += map.models[g.model].count;
                         }
@@ -77,7 +77,7 @@ if what == 'look':
                         if (i % 1500 == 1499) printf("LOOK %5d: %.1f %.1f %.1f, %.0f m, %u stuck\\n", i, hero.at[0], hero.at[1], hero.at[2], sum, stuck);
                     }
                     printf("LOOK wandered %.0f m, stuck %u of 36000, farthest in one step %.3f, nearest to somebody %.2f, triangles at hand %.0f, at most %u, room %.2f wide %.2f\\n", sum, stuck, jump, close, tests / 36000, most, hero.room(), hero.body->wide); continue; }
-                if (*k == 'v') { far = far < 2.5f ? 3.4f : 1.9f; continue; }
+                if (*k == 'v') { far = far < 2.5f ? usualDistance : 1.9f; continue; }
                 if (*k == 'n') { hero.gazing = play.there(play.target); if (hero.gazing) { const Person &p = crowd.people[play.target]; hero.gaze[0] = p.at[0], hero.gaze[1] = p.at[1] + p.body->tall * .9f, hero.gaze[2] = p.at[2]; } continue; }
                 if (*k == 't') { s32 who = play.target; if (who < 0) { f32 best = 1e9f; for (u32 i = 0; i < crowd.people.size(); i++) if (play.away(i) < best) best = play.away(i), who = i; } const Person &p = crowd.people[who]; for (int i = 0; i < 16; i++) if (hero.put(ground, p.at[0] + 1.5f * sinf(p.yaw + i * .3926991f), p.at[2] + 1.5f * cosf(p.yaw + i * .3926991f))) break; hero.yaw = atan2f(p.at[0] - hero.at[0], p.at[2] - hero.at[2]), camera.yaw = hero.yaw + .5f; see(); continue; }
                 play.press(*k == 'U' ? Play::Up : *k == 'D' ? Play::Down : *k == 'L' ? Play::Left : *k == 'R' ? Play::Right : *k == 'X' ? Play::Yes : *k == 'O' ? Play::No : *k == 'S' ? Play::Menu : *k == 'T' ? Play::Chart : *k == 'A' ? Play::Arm : Play::Hide, .02f), play.press(0, .02f);
