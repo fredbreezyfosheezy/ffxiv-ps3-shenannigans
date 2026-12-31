@@ -1,8 +1,10 @@
 # FFXIV 1.23b on PS3
 
-A new client for the original FINAL FANTASY XIV, for one player offline with planned AI companions. It reads the files of your own 1.23b install. Square Enix's program does not run on the PS3, and nothing here is translated from it.
+A new client for the original FINAL FANTASY XIV, for one player offline, with AI companions. It reads the files of your own 1.23b install. Square Enix's program does not run on the PS3, and nothing here is translated from it.
 
-Started December 29, 2026. So far it is five maps to walk around in and dodos to fight, with no server and no sign-in. See [the 1.23b comparisons](docs/retail.md) for the offline reference workflow.
+Started December 29, 2026. So far it is five maps to walk around in, dodos to fight, and a first guildleve with a companion, with no server and no sign-in. See [the 1.23b comparisons](docs/retail.md) for the offline reference workflow.
+
+**New here?** [Getting started](docs/getting-started.md) says what you need to bring, first of all your own 1.23b install, and how to build it. Agents such as Codex and Claude Code find their rules in [AGENTS.md](AGENTS.md).
 
 ## Use it
 
@@ -84,7 +86,7 @@ That needs Python 3 with numpy and Pillow, and a C and C++ compiler. `work/` and
 | Face lighting | Reduced the skin highlight on faces. The eyes keep their shine. See [characters](docs/characters.md). |
 | Battle interface | Animated damage gauges and cooldown rings of our own. Skill icons in the order of the recording. Preview Battle voice and Menu close under Start → Support Desk. Turn effects off under Start → Configuration → Sound effects. [Details](docs/interface.md) |
 | [Sound](docs/sound.md) | Music for four maps and battles, menu sounds, footsteps, spear swings and hits, five lancer skills, dodos and two player voices, all from the install. The mine has no music. Prepare with `python3 tools/sound.py "$HOME/Games/FINAL FANTASY XIV"` |
-| Offline play | Local fights and progress. Ambient sound, companions and guildleves still to come. See the [retail audit](docs/retail.md) |
+| Offline play | Local fights, progress, and one guildleve with a companion. Ambient sound and more guildleves still to come. See the [retail audit](docs/retail.md) |
 
 ## Folders
 
@@ -103,9 +105,9 @@ Not the whole of FINAL FANTASY XIV, but a small one of its own, as Fred has it i
 
 1. Try the combined viewer in RPCS3 and on the console. Limsa ran at 38 to 42 pictures a second there.
 2. Target rings and level up with the game's own effects, then ambience. See the audit in `docs/retail.md`.
-3. Companions who fight beside him, and the first leve: so many dodos in so much time, with the window of Fred's recording.
+3. More guildleves, and the game's own light and jingles for their beginning and end.
 4. Feet that stand on steps and slopes (`asi_fix_ik` in the game's skeletons).
-5. Keep party, journal and rewards in a local character save.
+5. An inventory, and items as reward. Gil, gear and the plate are kept already.
 6. The arrival in the city. The game's own gates for it are there already, see `docs/collision.md`.
 7. Rain and sandstorm, dyes, lifts and doors that move, more maps when a leve wants them, the game's own maps if they turn up.
 

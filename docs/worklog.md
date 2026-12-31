@@ -56,6 +56,10 @@ A good way to share: one makes the pack and its page in `docs/`, the other makes
 
 ## Entries
 
+### December 31, 2026, a repository to share (Claude)
+
+Fred shares the code on GitHub. New: `docs/getting-started.md`, `CLAUDE.md` (points to `AGENTS.md`), and "On another machine" in `AGENTS.md`. `ps3/setup.sh` sets the library path of Fred's toolchain only where it exists. Agents push only when he asks. All files and the history were searched for game data, addresses and passwords. No licence has been chosen yet.
+
 ### December 31, 2026, the first guildleve, gear, motion of bodies (Claude)
 
 After Fred's console run ("everything worked great").
