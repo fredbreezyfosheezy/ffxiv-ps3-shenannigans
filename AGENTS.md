@@ -2,11 +2,23 @@
 
 For Codex, for Claude, and for anybody else who changes something here. Fred owns the project and decides. Read this, then `docs/worklog.md` (where things stand and who has which files), and then the page in `docs/` about the part you touch. `README.md` says what the viewer can do and how to steer it.
 
+New here, or not on Fred's Mac? Read "On another machine" below as well, and [docs/getting-started.md](docs/getting-started.md) for how to set it up.
+
 ## What it is
 
 A new client for the original FINAL FANTASY XIV (1.23b), written from nothing for a real PlayStation 3. It reads the files of Fred's own install. It is for one player, him, with AI companions. **Permanently offline.** Gameplay, saves, progression and AI run locally, including on first launch. No server, sign-in, telemetry or network dependency. Fred’s separate transfer and results commands remain his to start. The aim: the adventurer arrives in the city, does the first steps, and then does guildleves with companions, with Fred's own leves at the heart of it.
 
 The programs: Python and C++ tools on the Mac turn the game's files into packs (`tools/`, output in `work/`). A C++17 program for the PS3 draws them and holds the rules (`ps3/`). A page in the browser shows maps on the Mac (`mac/index.html`).
+
+## On another machine
+
+This page was written on Fred's Mac, and other people work with it too. If you are an agent on somebody else's machine:
+
+- **Fred** in the rules on asking, sending, starting and committing means the person you work for. What the project should become is still Fred Brown's to decide: put larger changes of direction to him in an issue or a pull request first.
+- **The paths are his.** `~/Games/FINAL FANTASY XIV` is where his install is, `~/Documents/Codex/...` his toolchain and other projects. Ask where the same things are here, and pass them on: `PS3DEV` for the toolchain, `RPCS3` for the emulator, the first word of `tools/maps.py` for the game. Do not write somebody's own paths into the scripts.
+- **`work/` is empty in a fresh copy**, and so there is no recording and no log from a console either. Where a page here says "the recording" or "the log", take its numbers as given. Do not look for the files, and never offer to download the game, its files, keys or firmware: everybody brings their own.
+- **Without the game** you can still compile everything (`bash ps3/desk/docker.sh syntax`), run `ps3/desk/leve.cpp` and `travel.cpp`, and work on rules, texts and docs. Say which checks could not run for want of packs.
+- **Before anything is pushed**, look at `git status` and at what is new: no picture, sound, pack or text out of the game, no address, no password. That holds in issues, pull requests and their screenshots too.
 
 ## Rules that hold always
 
@@ -108,7 +120,7 @@ Change both, or it breaks in quiet ways.
 ## Working together
 
 1. **Before**: read `docs/worklog.md`. If somebody has claimed a file you need, ask Fred. Otherwise write your line under "Who has what" with the files you will change.
-2. **Start from what is on this Mac**, not from an older copy. With git: look at `git status` first. What is changed there and not yours belongs to somebody, so ask. Commit only what your task changed, with Fred's yes, and never push anywhere.
+2. **Start from what is on this Mac**, not from an older copy. With git: look at `git status` first. What is changed there and not yours belongs to somebody, so ask. Commit only what your task changed, with Fred's yes, and push only when he asks for it.
 3. **One subject at a time**, small enough that Fred can try it in ten minutes.
 4. **After**: run the checks, look at the pictures, bring the page in `docs/` and the table in `README.md` up to date, take your line out of "Who has what", and write an entry at the top of the log: what changed, how it was checked, what was not, what the next one should know.
 5. **For Fred**, at the end: what to open, what he should see, what to look out for. Plain words.

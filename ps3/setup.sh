@@ -1,7 +1,8 @@
 # Shared by the commands here. Where the PS3 tools and RPCS3 are.
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; WORK="$ROOT/work"; RES="$WORK/results"
 VANA="$HOME/Documents/Codex/2026-12-26/wou/work" # The toolchain of the Vana port. Only read.
-export PS3DEV="${PS3DEV:-$VANA/ps3dev}" DYLD_LIBRARY_PATH="$VANA/gmp/6.3.0/lib"
+export PS3DEV="${PS3DEV:-$VANA/ps3dev}" # Set PS3DEV and RPCS3 yourself on another machine, see docs/getting-started.md.
+if [ -d "$VANA/gmp" ]; then export DYLD_LIBRARY_PATH="$VANA/gmp/6.3.0/lib"; fi
 APP="${RPCS3:-$HOME/Documents/rpcs3-v0.0.38-18375-7f684270_macos_arm64 2/RPCS3.app}"
 TTY="$HOME/Library/Caches/rpcs3/TTY.log"; RLOG="$HOME/Library/Caches/rpcs3/RPCS3.log"
 stop(){ echo; echo "STOP $*"; echo "You can close this window."; exit 1; }
