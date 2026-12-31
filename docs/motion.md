@@ -44,3 +44,11 @@ He looks at the one he aims at. People look at him when he comes within 4.5 m, s
 The viewer plays the motions at their stored 30 frames a second. A two-part attack uses the whole first clip, then carries any fraction of a frame into recovery. The spear changes hands on the WeaponAutoConst frame for the body, between frames 7 and 8 when drawn and 23 and 26 when put away.
 
 During IgnoreLookAt the pose controls the head and chest. We ease target tracking back in over the last four frames. A skill keeps its pose through the first clip and 15 frames of recovery. See [the offline measurements](retail.md). Run the clock check with `c++ -std=c++17 ps3/desk/acts.cpp -o work/scratch/acts && work/scratch/acts`.
+
+## Running on, and the view behind him
+
+Fred's wishes of December 31, not the 1.23b client's. All of it is in `ps3/travel.h`, and `ps3/desk/travel.cpp` checks it at 30, 60 and 120 Hz.
+
+- **L1** lets him run on to where the view looks (`Autorun`), so the right stick steers. The left stick steers as well. L1 again or the left stick pulled back ends it, as do talking, falling, flying and travelling. The large map only makes him wait.
+- **R2** brings the view back behind him (`Center`): a damped spring, there in about half a second, at most 3% too far. Held, it stays behind him. The right stick takes over at once.
+- **L2 held** turns the right stick's up and down into nearer and further (`zoomed`), as in A Realm Reborn. Left and right still turn.

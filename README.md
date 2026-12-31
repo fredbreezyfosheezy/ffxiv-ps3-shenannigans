@@ -26,8 +26,9 @@ On the PS3 and in RPCS3:
 | Left stick | Walk, or run when pushed all the way | Fly |
 | Camera at the start | 5.9 m back, aimed near head height. Walls bring it closer | At the map’s first view |
 | Right stick | Look around him | Look |
-| R2, L2 | Nearer, further | Up, down |
-| L1 | Look where he looks | |
+| R2 | The view goes back behind him, softly. The right stick takes it over at any time | Up |
+| L2 held | Right stick up and down: nearer, further | Down |
+| L1 | Run on by himself. Either stick steers. Once more, or left stick back: stop | |
 | R1 | Take the spear in the hand, or put it away | Faster |
 | ✕ | Next to somebody: aim at them. Once more: talk to them | Next spot |
 | ✕ | Up to 16 m from a dodo: aim at it. Once more: fight it. Living dodos keep a gap even if you hold forward. Damage digits appear together and bounce from left to right. After that: use the skill that is chosen | |
@@ -105,7 +106,7 @@ Not the whole of FINAL FANTASY XIV, but a small one of its own, as Fred has it i
 
 1. Try the combined viewer in RPCS3 and on the console. Limsa ran at 38 to 42 pictures a second there.
 2. Target rings and level up with the game's own effects, then ambience. See the audit in `docs/retail.md`.
-3. More guildleves, and the game's own light and jingles for their beginning and end.
+3. More guildleves (how to make one: `docs/making-guildleves.md`), and the game's own light and jingles for their beginning and end.
 4. Feet that stand on steps and slopes (`asi_fix_ik` in the game's skeletons).
 5. An inventory, and items as reward. Gil, gear and the plate are kept already.
 6. The arrival in the city. The game's own gates for it are there already, see `docs/collision.md`.

@@ -1,6 +1,6 @@
 #!/bin/bash
 # The PS3 viewer in RPCS3, to walk and fly around in. You begin as the character: left stick walks or runs, right stick
-# looks around him, L2 and R2 go further and nearer. Next to somebody cross aims at them, and once more it talks to them,
+# looks around him, R2 brings the view back behind him, L2 held and the right stick goes nearer and further, L1 lets him run on. Next to somebody cross aims at them, and once more it talks to them,
 # start opens the menu, triangle the map, square changes to flying and back, select hides everything that lies over the picture.
 # Exit Game in the menu quits. What it wrote is in work/results/walk.log afterwards.
 cd "$(dirname "$0")" || exit 1

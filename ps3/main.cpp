@@ -2008,6 +2008,8 @@ int main() {
     padData now = {};
     Meant meant;
     Orbit orbit;
+    Center center;
+    Autorun autorun;
     f32 left = 0; // For how long the view has been left to itself
     u32 pictures = 0, beside = 0;
     s64 bending = 0, making = 0, slowest = 0, over = 0;
@@ -2030,20 +2032,24 @@ int main() {
             for (const auto &k : keys) if (k.is) down |= k.key;
             play.press(down, seconds);
             auto stick = [](u32 v) { const float s = (int(v) - 128) / 127.f; return fabsf(s) < .2f ? 0 : fmaxf(-1, s); };
-            const float x = stick(now.ANA_L_H), z = -stick(now.ANA_L_V), y = int(now.BTN_R2) - int(now.BTN_L2);
+            float x = stick(now.ANA_L_H), z = -stick(now.ANA_L_V);
+            const float y = int(now.BTN_R2) - int(now.BTN_L2);
             if (play.charting()) play.look(x, z, y, seconds);
             else {
                 if (walking) {
-                    far = fmaxf(nearestDistance, fminf(furthestDistance, far - y * 4 * seconds));
-                    orbit.turn(camera.yaw, stick(now.ANA_R_H), stick(now.ANA_R_V), seconds);
-                    if (now.BTN_L1) camera.yaw = hero.yaw, orbit = {};
+                    const float across = stick(now.ANA_R_H), up = stick(now.ANA_R_V);
+                    if (now.BTN_L2) far = zoomed(far, up, nearestDistance, furthestDistance, seconds); // As in A Realm Reborn: held, the right stick goes nearer and further.
+                    if (across || (up && !now.BTN_L2)) center.on = false;
+                    else if (now.BTN_R2) center.begin();
+                    orbit.turn(camera.yaw, across, now.BTN_L2 ? 0 : up, seconds);
+                    center.live(camera.yaw, orbit.height, hero.yaw, now.BTN_R2, seconds);
                     camera.pitch = orbit.pitch(far);
                 } else {
                     camera.yaw -= stick(now.ANA_R_H) * 2.2f * seconds;
                     camera.pitch = fmaxf(-1.4f, fminf(1.4f, camera.pitch - stick(now.ANA_R_V) * 1.6f * seconds));
                 }
                 // Whom he fights stays in view, unless somebody looks elsewhere just now.
-                left = stick(now.ANA_R_H) || stick(now.ANA_R_V) || !battle.foe() ? 0 : left + seconds;
+                left = stick(now.ANA_R_H) || stick(now.ANA_R_V) || center.on || !battle.foe() ? 0 : left + seconds;
                 if (left > .8f) {
                     const Person &p = battle.body(*battle.foe());
                     const f32 off = Person::wrap(atan2f(p.at[0] - hero.at[0], p.at[2] - hero.at[2]) - camera.yaw), much = fmaxf(0, fabsf(off) - .55f);
@@ -2051,7 +2057,10 @@ int main() {
                 }
             }
             camera.aim();
+            autorun.press(walking && now.BTN_L1);
+            if (!walking || play.talking() || battle.fallen || people.away) autorun.on = false;
             if (walking) {
+                if (!play.still()) autorun.hear(x, z);
                 const float push = play.still() || battle.rooted() ? 0 : sqrtf(x * x + z * z), s = sinf(camera.yaw), c = cosf(camera.yaw);
                 meant.hear(s * z - c * x, c * z + s * x, push, seconds);
                 const Battle::Foe *target = battle.foe();
@@ -2065,6 +2074,7 @@ int main() {
         } else if (walking) hero.step(ground, 0, 0, 0, seconds, people.away ? nullptr : &crowd.people);
         const Play::Wish wish = play.wish;
         play.wish = {};
+        if (wish.what) autorun.on = center.on = false;
         switch (wish.what) {
         case Play::Wish::End: running = false; break;
         case Play::Wish::Go: go(wish.n); break;

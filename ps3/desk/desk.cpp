@@ -70,16 +70,16 @@ s32 ioPadGetData(u32, padData *d) {
     d->len = 24, d->ANA_L_H = d->ANA_R_H = d->ANA_R_V = 128, d->ANA_L_V = 0;
     // What is pressed, a letter for every four pictures, held for two of them: arrows U D L R, cross X, circle O, start S, triangle T, square Q, select E, R2 2. A dot is a pause.
     static const char usual[] = "RX.O.SDDDDDDDDDDX" "DRRRDRRRDRRR" "S" // Aims at somebody, Support Desk: the time, the weather, who he is
-        "T2222O" "Q..XX..Q" "XXXXXXXOOOO" "E..E" // The large map; flying, to the next spots, landing; talking; everything away
+        "T2222O" "Q..XX..Q" "XXXXXXXOOOO" "E..E" "h1.....1.f2.." // The large map; flying, to the next spots, landing; talking; everything away; running on by himself, and the view behind him
         "SDDDDDDDDXDX....X...XX.OO" // Teleport, to the next map; whoever is near
         "SDDDDDDDDXXDX....SDDDDDDDDDXUX...." "SDDDDDDDDDDDXXDXDXXOO" // Teleport, to another place of it; back to where one comes in; Configuration
         "OOOOOO" "SDDDDDDDDDDDDXUX......"; // Out of any talk, for the levemete asks something; Exit Game
-    // Another one can be given: DESK_SCRIPT. There h lets go of the stick, f pushes it forward again, and A is R1.
+    // Another one can be given: DESK_SCRIPT. There h lets go of the stick, f pushes it forward again, A is R1 and 1 is L1.
     static const char *const script = getenv("DESK_SCRIPT") ? getenv("DESK_SCRIPT") : usual; static const int long_ = strlen(script); static bool halt = false;
     const int step = call / 4; char key = step < long_ && call % 4 < 2 ? script[step] : '.'; if (key == 'h' || key == 'f') halt = key == 'h', key = '.'; if (halt) d->ANA_L_V = 128;
     if (key != '.' && call % 4 == 0) printf("DESK %d: %c\n", call, key);
     if (step > long_ + 300) { printf("DESK wrong: the buttons are used up and it still runs\n"); fflush(stdout); _Exit(1); }
-    (key == 'U' ? d->BTN_UP : key == 'D' ? d->BTN_DOWN : key == 'L' ? d->BTN_LEFT : key == 'R' ? d->BTN_RIGHT : key == 'X' ? d->BTN_CROSS : key == 'O' ? d->BTN_CIRCLE : key == 'S' ? d->BTN_START : key == 'T' ? d->BTN_TRIANGLE : key == 'Q' ? d->BTN_SQUARE : key == 'E' ? d->BTN_SELECT : key == 'A' ? d->BTN_R1 : d->BTN_R2) = key != '.';
+    (key == 'U' ? d->BTN_UP : key == 'D' ? d->BTN_DOWN : key == 'L' ? d->BTN_LEFT : key == 'R' ? d->BTN_RIGHT : key == 'X' ? d->BTN_CROSS : key == 'O' ? d->BTN_CIRCLE : key == 'S' ? d->BTN_START : key == 'T' ? d->BTN_TRIANGLE : key == 'Q' ? d->BTN_SQUARE : key == 'E' ? d->BTN_SELECT : key == 'A' ? d->BTN_R1 : key == '1' ? d->BTN_L1 : d->BTN_R2) = key != '.';
     return 0;
 #else
     return -1;

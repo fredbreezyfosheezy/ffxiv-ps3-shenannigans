@@ -662,13 +662,31 @@ struct Play {
             ui.right(U::Small, 1130, b + 25, print("%d", all[i].hp).c_str(), Pale, Slant), ui.right(U::Small, 1240, b + 25, print("%d", all[i].mp).c_str(), Pale, Slant);
         }
     }
+    // Where the beasts of a guildleve are, on a map: a yellow circle of r points around (x, y). What lies outside of a second circle, that of the round map, is cut off.
+    void zone(f32 x, f32 y, f32 r, f32 mx = 0, f32 my = 0, f32 mr = 0) {
+        enum { Parts = 48 };
+        const f32 dx = x - mx, dy = y - my, d = sqrtf(dx * dx + dy * dy);
+        f32 ox = x, oy = y; // From here one sees all of the rim. It is in both circles.
+        if (mr > 0 && d > .01f) { const f32 a = fmaxf(-mr, d - r), b = fminf(mr, d + r); if (a >= b) return; ox = mx + dx / d * (a + b) * .5f, oy = my + dy / d * (a + b) * .5f; }
+        auto out = [&](f32 cx, f32 cy, f32 cr, f32 s, f32 c) { const f32 px = ox - cx, py = oy - cy, m = px * s + py * c; return -m + sqrtf(fmaxf(0, m * m - px * px - py * py + cr * cr)); };
+        f32 at[2][2][2], last = 0;
+        for (int i = 0; i <= Parts; i++) {
+            const f32 a = i * 6.2831853f / Parts, s = sinf(a), c = cosf(a), own = out(x, y, r, s, c), edge = mr > 0 ? out(mx, my, mr, s, c) : 1e9f, far = fminf(own, edge), rim = own <= edge ? 1 : 0;
+            for (int k = 0; k < 2; k++) { const f32 l = k ? fmaxf(0, far - 2.5f) : far; at[1][k][0] = ox + s * l, at[1][k][1] = oy + c * l; }
+            if (i) {
+                ui.bent({{ox, oy}, {at[0][0][0], at[0][0][1]}, {at[1][0][0], at[1][0][1]}, {at[1][0][0], at[1][0][1]}}, {0xffe03838u, 0xffe03858u, 0xffe03858u, 0xffe03858u});
+                ui.bent({{at[0][0][0], at[0][0][1]}, {at[1][0][0], at[1][0][1]}, {at[0][1][0], at[0][1][1]}, {at[1][1][0], at[1][1][1]}}, {faded(0xffec70e0u, last), faded(0xffec70e0u, rim), faded(0xffd830a0u, last), faded(0xffd830a0u, rim)});
+            }
+            memcpy(at[0], at[1], sizeof at[0]), last = rim;
+        }
+    }
     void around() { // The round map, on the right above
         const f32 x = 1150, y = 172, r = 98, scale = .5f, *me = walking ? hero.at : camera.eye, facing = walking ? hero.yaw : camera.yaw;
         ui.disc(x, y, r + 5, 22, 0x00000070u);
         if (ui.chart.at) ui.round(x, y, r, 26, 0xfffffff0u, true, me[0], me[2], scale);
-        const bool runs = battle.here == Leve::map() && battle.leve.state == Leve::Running;
+        const bool runs = battle.here == Leve::map() && (battle.leve.state == Leve::Taken || battle.leve.state == Leve::Running);
         const f32 lx = (Leve::X - me[0]) / scale, ly = (Leve::Z - me[2]) / scale, far = sqrtf(lx * lx + ly * ly);
-        if (runs && far * scale < Leve::Around + 8) ui.disc(x, y, r, 26, 0xc8d83058u); // He is in the area.
+        if (runs) zone(x + lx, y + ly, Leve::Around / scale, x, y, r - 10);
         auto turned = [](f32 yaw) { return 3.1415927f - yaw; }; // North is up, and at yaw 0 one looks south.
         ui.view(x, y, turned(camera.yaw), .62f, 70, 0xffffffc0u);
         if (!people.away) for (u32 i = 0; i < crowd.people.size(); i++) {
@@ -1052,7 +1070,7 @@ struct Play {
         const f32 rim = 10 * k;
         ui.across(l, t, rim, b - t, x(ui.chart.x) < 0 ? none : all, none), ui.across(r - rim, t, rim, b - t, none, x(ui.chart.x + side) > 1280 ? none : all);
         ui.fill(l, t, r - l, rim, y(ui.chart.z) < 0 ? none : all, none), ui.fill(l, b - rim, r - l, rim, none, y(ui.chart.z + side) > 720 ? none : all);
-        if (battle.here == Leve::map() && (battle.leve.state == Leve::Taken || battle.leve.state == Leve::Running)) { const f32 r = Leve::Around * 1.35f * k; ui.put(U::Area, x(Leve::X) - r, y(Leve::Z) - r, 2 * r, 2 * r, 0xffffffc0u); }
+        if (battle.here == Leve::map() && (battle.leve.state == Leve::Taken || battle.leve.state == Leve::Running)) { const f32 r = Leve::Around * 1.35f * k; ui.put(U::Area, x(Leve::X) - r, y(Leve::Z) - r, 2 * r, 2 * r, 0xffffffc0u), zone(x(Leve::X), y(Leve::Z), Leve::Around * k); }
         for (int i = 0; i * 50 <= side; i++) { // Squares of 50 m with their numbers
             const f32 sx = floorf(x(ui.chart.x + i * 50)), sy = floorf(y(ui.chart.z + i * 50));
             if (sx > 0 && sx < 1280) ui.fill(sx, 0, 1, 720, 0xfff4d030u);

@@ -68,8 +68,8 @@ After the fight in Fred's recording (5:40 to 6:30), with letters a little larger
 
 ## Guildleve, gear and party
 
-- Plate, frame and signs come from the game's icons (`SIGNS` in `tools/ui.py`, in the order of the last sprites in `ui.h`). The yellow area on the large map is `mapMarker`.
-- While it runs: plate, title, clock and count on the left above, as in the recording. A sign before the names of those who take part. On the round map the whole circle is tinted inside the area, and outside a sign on the rim points there.
+- Plate, frame and signs come from the game's icons (`SIGNS` in `tools/ui.py`, in the order of the last sprites in `ui.h`). The yellow light on the large map is `mapMarker`.
+- While it runs: plate, title, clock and count on the left above, as in the recording. A sign before the names of those who take part. Both maps show a yellow circle of 30 m where the dodos are (`Play::zone`), from the moment the plate is taken. On the round map it is cut off at the rim, and while he is further away a sign on the rim points there. The recording tints the whole round map instead; the circle is Fred's wish.
 - The column of light where it began and ended is squares of our own, not the game's effect. That one has not been looked for yet.
 - Gear is a list. The game shows him in the middle with the places around him, and a list of what he owns. That waits for an inventory. The names of the pieces are descriptions of ours, as their item numbers are not known.
 - Names, HP and MP of the party stand on the right below, away while a menu is open.

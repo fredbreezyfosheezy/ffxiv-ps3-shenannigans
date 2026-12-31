@@ -39,3 +39,37 @@ struct Meant {
         }
     }
 };
+
+// Back behind him, as if on a rubber band: fast at first, a hair too far, and there. Whoever moves the right stick has the view again.
+struct Center {
+    bool on = false;
+    float turning = 0, rising = 0; // How fast it goes now
+    void begin() { if (!on) on = true, turning = rising = 0; }
+    void live(float &yaw, float &height, float behind, bool held, float seconds) {
+        if (!on) return;
+        static constexpr float Pull = 9, Damp = .8f, Usual = .5f; // Usual: the height of an Orbit that nobody has moved
+        float off = remainderf(yaw - behind, 6.2831853f), high = height - Usual;
+        for (float left = seconds; left > 0; left -= 1 / 120.f) { // In small steps, so that it is the same at 30 and at 60
+            const float t = fminf(left, 1 / 120.f);
+            turning -= (Pull * Pull * off + 2 * Damp * Pull * turning) * t, off += turning * t;
+            rising -= (Pull * Pull * high + 2 * Damp * Pull * rising) * t, high += rising * t;
+        }
+        if (!held && fabsf(off) < .002f && fabsf(high) < .005f && fabsf(turning) < .02f && fabsf(rising) < .05f) on = false, off = high = 0;
+        yaw = behind + off, height = Usual + high;
+    }
+};
+
+// He runs on by himself to where the view looks, so the right stick steers. The left one steers too, and pulled back it ends it.
+struct Autorun {
+    bool on = false, was = false;
+    void press(bool down) { if (down && !was) on = !on; was = down; }
+    void hear(float &x, float &z) {
+        if (!on) return;
+        if (z < -.7f) on = false;
+        else if (x == 0 && z <= 0) x = 0, z = 1;
+        else { const float n = sqrtf(x * x + z * z); x /= n, z /= n; }
+    }
+};
+
+// Nearer with the stick up, further with it down, by the same share everywhere.
+static inline float zoomed(float distance, float stick, float nearest, float furthest, float seconds) { return fmaxf(nearest, fminf(furthest, distance * expf(stick * 1.8f * seconds))); }
