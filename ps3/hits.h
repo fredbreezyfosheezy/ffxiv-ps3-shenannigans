@@ -6,7 +6,7 @@
 #include <stdint.h>
 
 namespace Hits {
-    enum Set { Large = 5, Critical, Normal, Kill, Thrust, Blunt, Evade, Sets }; // After the five skills, in the order of HITS in particles.py
+    enum Set { Large = 5, Critical, Normal, Kill, Thrust, Blunt, Evade, Cut, Sets }; // After the five skills, in the order of HITS in particles.py
     enum Where { Self, Facing, Standing }; // On him; on the one hit, turned to the eye; on the one hit, as it stands in the world
     struct Layer { uint32_t set, sprite, first, count; float start, where, turn[3]; };
     struct Sample { float rgba[4], width, height; };

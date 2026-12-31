@@ -1,54 +1,148 @@
-# Equipment for the viewer
+# Weapons and classes: how the armoury works, and how to add to it
 
-One fight pack describes one shared set. Johnny and his companion each have their own copy on screen. The original pack needs no change. Gear still shows Main Hand and the Bone Harpoon. Draw it, make three plain attacks, then put it away. Check both fighters and try turning motion blur on. A paired set appears as Weapon Set and the same button equips or removes both pieces.
+For agents who are asked for another class or another weapon, and for whoever wants to know how it hangs together. As in 1.0 **the weapon in the main hand is the class**. Two are there: the lancer (Bone Harpoon) and the gladiator (Bronze Gladius and Bronze Hoplon). The gladiator is the example on this page.
 
-This is a loader for prepared models and motions. Lancer skills, skill effects, damage and reach still apply. There is no class switch or shield block. The viewer has one effects bank for both fighters.
+**Everything comes out of the person's own install.** Models, how they are held, motions, timing, icons and sounds are all in there, and `tools/` reads them. Nobody has to supply GLB, FBX or WAV files. Do not stretch another weapon into the shape, and do not make motions up. What gets committed is the tool that reads it, never what it read.
 
-## What to supply for a sword and shield
+## What to ask for
 
-Keep any game files on the Mac. For a new set, original or otherwise shareable materials can be supplied in these interchange formats. Filenames are suggestions. They need conversion before the viewer can use them.
+What is left open the agent chooses, and says so.
 
-| Material | Useful files and details |
-| --- | --- |
-| Sword and shield | Two GLB files, or one with two named objects. Include textures and materials. Mark the grip point and orientation on each model. Give the size in metres and show where each item rests when stowed. |
-| Rig | A bind pose, joint hierarchy, right and left attachment joints and back joint. The animation file can include all of this. For a first fit, supply one body and identify it. Both fighters need compatible rigs for a full test. |
-| Motion | GLB or FBX with named clips. Start with combat idle, draw, sheathe and three basic attacks. For a full set add walk, run, strafe both ways, retreat, starts, stops, turns, skill actions, flinches and fall. Include a guard pose and block reaction for future blocking. |
-| Timing | Source frame rate, grip change on draw and sheathe, voice, swing and contact on each attack. Note where each loop starts and ends. |
-| Effects | Separate dry WAV files for two swing variations and one impact. Optional draw, sheathe and block sounds can be kept for later. Prefer mono 16-bit PCM at 48 kHz. No music needed. |
+```
+Add a class to the FFXIV PS3 project. Follow AGENTS.md and docs/equipment.md.
 
-## Preparing a viewer pack
-
-The current input to the viewer is still fight.chr, hero.chr and effects.pcm. The following example describes an already prepared fight.chr with the main item at index 3 and a second item at 7. Entries 0–2 and 4–6 belong to beasts. Both items must already have their grip origin and orientation baked into their meshes. Back uses the body's stowed transform. Hidden removes the item until drawn.
-
-Save the example as set.json. Its numbers are illustrative. All frames use the viewer's 30 Hz clock. Each attack lists voice, swing and hit in that order.
-
-```json
-{
-  "name": "Sword and Shield",
-  "draw": 6,
-  "sheathe": 17,
-  "items": [
-    {"model": 3, "drawn": "right", "stowed": "back", "percent": 100},
-    {"model": 7, "drawn": "left", "stowed": "left", "percent": 100}
-  ],
-  "attacks": [[5, 8, 12], [4, 7, 10], [4, 7, 10]]
-}
+Class:            (one of 1.23b)
+Weapon:           (its name in 1.23b, one for a beginner)
+Skills:           (five; without a wish those of the lowest levels)
+Level it begins:  (10 fits the beasts by Cedarwood, which are 9 to 14)
 ```
 
-Run `python3 tools/equipment.py work/scratch/prepared.chr work/scratch/set.json work/scratch/test.chr`. It creates a new file, leaves the source alone and changes only bytes 28 through 127. It cannot add a missing mesh, import GLB or FBX, retarget clips or convert WAV files. The seven-entry Lancer pack has no index 7. A rebuild with tools/fight.py still produces the regular Lancer set.
+## Where everything stands
 
-The existing motion table supplies the clips for every body. Custom sets using the left hand require a distinct nonzero support joint. The existing Swing, Reverse and Impact slots in effects.pcm supply the sounds. Only the three plain attacks use the new timing table. There are no new sound slots.
+| What | Where |
+| --- | --- |
+| Name, bar and five skills of a class | `ps3/armoury.h`: `Work`, `work()`, `skill()` |
+| How a skill is played out | `ps3/battle.h`, by the bits in `Armoury::Rule` |
+| Model of the weapon | `THINGS` in `tools/fight.py`, always at the end |
+| Motions, how it is held, frames of the blows | `SETS` in `tools/fight.py`, in the order of `Work` |
+| Icons and badge | `SIGNS` in `tools/ui.py`, in the order of `enum Sprite` in `ps3/ui.h`; `icon()` and `badge()` in `ps3/play.h` |
+| Sounds | `tools/sound.py`, in the order of `enum Sound` in `ps3/cues.h` |
+| Level and experience of each class | `Settings` in `ps3/play.h`: two numbers, two lines in `his()`, one in `grown()` |
+| Changing | Gear → Main Hand. `Play::arm` goes to the next one, `Battle::become` does the rest |
 
-## Header and checks
+## Step by step
 
-At byte 28 of the XCHP header, four zero bytes select the original model 3, left-hand grip with right-hand fallback, back transform and per-body draw timing. Otherwise the following offsets are relative to byte 28. Numeric fields in this extension are unsigned bytes.
+### 1. The model
+
+Weapons are in `client/chara/wep/wNNN/equ/eNNN`: `top_mdl/0001` the model, `top_tex2/NNNN` its looks, `top_snd/NNNN` its sounds. Which number belongs to which name is in the game's item tables. The `item_graphics` table of the Bahamut server has them too, and as facts they may be used (put them into `sources.md`). **The look is the variant divided by ten**: the Bronze Gladius has variant 100 and so look `0010`.
+
+| Item | Weapon | Equipment | Look |
+| --- | --- | --- | --- |
+| Bone Harpoon | w161 | e001 | 0000 |
+| Bronze Gladius | w076 | e001 | 0010 |
+| Bronze Hoplon | w031 | e008 | 0000 |
+
+Add a row to `THINGS`, behind all others. The numbers 0 to 6 are the dodos, the spear and the hunts, and are used by number elsewhere.
+
+### 2. The motions
+
+`client/chara/pc/c001` to `c009` are the nine peoples, and `act/` in each has a folder for every way of fighting. These have a stance, blows and weapon skills: `2sp_emp` (spear), `swd_sld` (sword and shield), `swd_emp`, `2ax_emp`, `2bw_emp`, `2st_emp`, `clw_clw`, `stf_emp`, `stf_sld`. Only the first two have been used. The rest goes by their names.
+
+**Spear and sword use the same names for files and clips**, so `STANCE` and `ACTS` serve both. Try them on the new folder first. What differs gets a small table of its own, as `SWORD_ACTS`. A new act needs its place in `Body::Act` and `actName` in `ps3/hero.h`, at the end, before `Acts`.
+
+| Act | File | Clip | Frames for c001 |
+| --- | --- | --- | --- |
+| Three blows | `atk/base/0001` | `cbbm_atk1`, `2`, `3` | 35, 39, 33 |
+| Weapon skill | `wsc/base/0001` | `cbbm_ws_z_1`, `_2` | 65 and 45 |
+| Block | `bid/base/0001` | `cbbm_grd1_f_1`, `_2` | 10 and 35 |
+| Rampart | `mgc/base/0002` | `cbbm_abl_3_pow` | 90 |
+| Aegis Boon | `mgc/base/0022` | `cbbm_abls_3` | 90 |
+
+### 3. How it is held
+
+The skeleton has joints for weapons in the hand and put away. Do not place anything by eye. Drawing and putting away have a command, `RaptureWeaponAutoConstClip`, for the frame in which the weapon changes hands (its last number: 0 main hand, 1 off hand). **In that frame both joints lie on each other**, so `hand · inverse(put away)` is how it hangs. `sword()` in `tools/fight.py` works that out for each people, and stops if drawing and putting away differ by more than 8 cm.
+
+| | In the hand | Put away | Seen from there |
+| --- | --- | --- | --- |
+| Sword | `n_buki_r` | `j_buki_kosi_l`, left hip | X = (0, 1, 0), Y = (1, 0, 0), about −.15 m along X |
+| Shield | `n_buki_tate_l` | `j_buki_sebo_l`, back | X = (0, −1, 0), Y = (−1, 0, 0), about .20 m along X |
+| Spear | `n_buki_l` | `j_buki_sebo_r`, back | X = (0, −1, 0), Y = (−1, 0, 0), about .15 m along X |
+
+The spear is not drawn that way yet: it still hangs as the recording shows it, see [battle](battle.md).
+
+`sword()` is made for something at the hip and something on the back. Another pair of joints needs a function beside it. The viewer knows the mounts left, back, right, hidden and hip (`Equipment::Mount`).
+
+### 4. The frames of the blows
+
+`SETS` has voice, swing and hit of the three blows, 30 frames a second. Voice and swing are commands in `atk/base/0001` (`swing_cues` in `tools/contacts.py` reads them). The hit is ours: a frame after the blade is fastest. For the sword: 6, 10, 12 and 9, 11, 13 and 6, 10, 12.
+
+### 5. The skills
+
+Names, levels, TP and waits are those of 1.23b. Every skill has a folder in `client/vfx`: `wsc/` for weapon skills, `abl/` for the others. Its schedule says in which frame the sound begins, when it calls its target, and how many frames later the damage comes. Those are the last three numbers of a skill in `armoury.h`.
+
+| Skill | Schedule | Sound, frame | Target | Damage | Sound of the hit | Icon |
+| --- | --- | --- | --- | --- | --- | --- |
+| Fast Blade | wsc/1023 | 33fe0077, 0 | 30 | +1 | 33fe0080 | 41122 |
+| Savage Blade | wsc/1025 | 33fe0078, 20 | 34 | 0 | 33fe0079 | 41124 |
+| Phalanx | wsc/0032 | 33fe006a, 27 | 30 | +2 | 33fe00a5 | 41130 |
+| Rampart | abl/0536 | 33fc0069, 0 | | | | 41118 |
+| Aegis Boon | abl/0583 | 33fc0082, 0 | | | | 41117 |
+
+What is special about a skill is one of the bits in `Armoury::Rule`: never misses, only after a miss or a block, stronger after another one, for himself alone. Use those that are there. A new one is a line in `Rule` and one place in `Battle::wrong`, `use` or `strike`. How much it does is ours, as the server knew that.
+
+### 6. Icons and sounds
+
+- Icons are 44 x 44 points in `data/1C`. The number of the file is `0x1c590000 + 0x10000 * (icon / 10000) + icon % 10000`. The fifteen of the gladiator are 41116 to 41130. **Which is which was taken from their order**, not from a table.
+- Badges: `0x1c5d04fb` sword, `fc` fist, `fd` axe, `fe` spear, `ff` bow.
+- The sheet of the interface is **full: 640 of 640 rows**. The next class needs a larger `HEIGHT` in `tools/ui.py`. 64 rows are 256 KB of video memory, and Limsa has little to spare.
+- `top_snd` of a weapon is a table of sound numbers. Slots 4 and 5 are the swings, slot 0 the hit.
+
+### 7. Put it together and check
+
+```bash
+c++ -std=c++11 -O2 -o work/scratch/slim tools/slim.cpp tools/meshoptimizer/*.cpp
+```
+
+```bash
+python3 tools/fight.py "$HOME/Games/FINAL FANTASY XIV" work/fight.chr work/scratch/slim
+```
+
+```bash
+python3 tools/sound.py "$HOME/Games/FINAL FANTASY XIV" --effects-only
+```
+
+```bash
+python3 -c "import sys; sys.path.insert(0, 'tools'); import ui; ui.interface(sys.argv[1], 'work/ui.ui')" "$HOME/Games/FINAL FANTASY XIV"
+```
+
+Seconds each, with numpy and Pillow. Viewer and packs belong together: a new viewer refuses an old `ui.ui`. An old `fight.chr` still works and has the lancer only.
+
+- `c++ -std=c++17 -o work/scratch/equipment ps3/desk/equipment.cpp && work/scratch/equipment`: every skill has its place, mounts, frames of the hands.
+- `bash ps3/desk/docker.sh syntax`, then `quick`. The self test has every class fight a beast. Look for `a fight as a ...` and that every skill was used.
+- Pictures, with `CLASS=1` for the gladiator: `CLASS=1 NOWORLD=1 bash ps3/desk/docker.sh look lower-la-noscea 0.6 -0.1 "cccA;;" 0`. Look at him with the weapon put away, drawn, in a blow, and as a Lalafell and a Roegadyn (`ME=3`, `ME=5`). `b` lifts the shield.
+- As both Miqo'te women (`ME=2`, `ME=11`). One of them is also the body of K'rhesa, and two people cannot share one body with two weapons.
+
+## What is ours
+
+A shield catches one blow in five from the front, seven in ten with Aegis Boon, and lets 40 % through. Not while he strikes. Rampart takes a quarter off for a minute, for a companion within 8 m as well. A follow-up counts for 8 seconds. The gladiator begins at level 10 where the game begins at 1, as the beasts here are 9 to 14.
+
+## What is missing
+
+- **The skills of the gladiator have no light of their own**, only that of the hit (`dkpa_zan`, the cut all fights share). `tools/particles.py` reads the schedules of Phalanx and Rampart. In those of Fast Blade and Savage Blade it stops at models it has no pictures for, and in Aegis Boon at a link between generators.
+- No sound for a block, and none for drawing or putting away.
+- One weapon for each class, and no inventory to choose from.
+- K'rhesa is always a lancer.
+
+## The file
+
+`fight.chr` has `EQP2` at byte 28 of its head, then how many sets there are, where they begin, and that there are nine peoples. `write` in `tools/fight.py` has the details. Each set begins with these 100 bytes, or with zeros for the spear:
 
 | Offset | Meaning |
 | --- | --- |
 | 0 | EQP1 |
-| 4–6 | Item count, draw frame, sheathe frame |
-| 8 and 12 | Model index, drawn mount, stowed mount, scale in percent. Left 0, back 1, right 2, hidden 3. |
-| 16, 19 and 22 | Three attack triples |
-| 25 | Up to 24 printable ASCII bytes for Gear, padded with zeroes |
+| 4 to 6 | How many items, frame of drawing, frame of putting away |
+| 8 and 12 | Model, mount in the hand, mount put away, size in percent. Left 0, back 1, right 2, hidden 3, hip 4 |
+| 16, 19 and 22 | Voice, swing and hit of the three blows |
+| 25 | Name for Gear, up to 24 letters |
 
-Compile `c++ -std=gnu++17 ps3/desk/equipment.cpp -o work/scratch/equipment-test` and run `work/scratch/equipment-test work/fight.chr` with the original pack. A second optional path checks the example's header. This tests metadata only. Check hands, shadows, blur and memory on the console with each new set. A larger model can increase the memory needed by every pose slot.
+Before there were classes the head held one such set by itself. `tools/equipment.py` still puts one into such an older pack.

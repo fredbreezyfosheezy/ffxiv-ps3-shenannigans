@@ -5,7 +5,7 @@ from pathlib import Path
 import shutil
 import struct
 
-MOUNTS = ("left", "back", "right", "hidden")
+MOUNTS = ("left", "back", "right", "hidden", "hip")
 
 
 def descriptor(spec, models):
@@ -51,6 +51,10 @@ def write(source, spec, output):
         if not (4 <= count <= 64 and 128 + 16*count <= pixels and
                 pixels + size <= people < cast and actors and cast + actors <= total):
             raise ValueError("incomplete fight pack")
+        if header[28:32] == b"EQP2":
+            raise ValueError("this pack has classes: put the weapon into SETS in tools/fight.py instead")
+        if any(item["stowed"] == "hip" for item in spec["items"]):
+            raise ValueError("only tools/fight.py can say how something hangs at the hip")
         if header[28:32] not in (bytes(4), b"EQP1"):
             raise ValueError("unknown equipment format")
         data = descriptor(spec, count)

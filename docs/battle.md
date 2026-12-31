@@ -15,7 +15,7 @@ What a monster can do, how much a blow hurts and who wins was never in the game'
 
 ## Equipment
 
-See [equipment](equipment.md) for the optional two-item header, grip choices and plain attack timing. With the original fight pack the measurements below still apply.
+The weapon makes the class, see [equipment](equipment.md) for the gladiator and how to add another one. This page is about the lancer and what all of them share.
 
 ## Room to fight
 
@@ -30,7 +30,7 @@ The lancer stops approaching within spear reach. A living dodo and a person leav
 - The spear is the Bone Harpoon of Fred's recording: `client/chara/wep/w161`, clothes `e001`. Its parts `atr_tv_a`, `b` and `c` (another blade and feathers) are left out: the recording shows three pieces of bone and no feathers. It hangs on the joint `n_buki_l`. That joint is in the front hand and moves with the motion, also while the spear is drawn. The shaft lies along its second axis, and the hand behind is on it by itself: at most 3.3 cm off in the stance of all nine bodies (`tools/contacts.py`). Until December 31 we hung it on `n_buki_r`, the hand behind, and turned it towards the other one. So he held it near the tip.
 - How large it is: made for c001, for the others by how far apart the hands are in the stance (0.65 m for c001). That gives 0.55 for a Lalafell. Three pictures of the recording say 0.51 to 0.59. For the other peoples it is the same rule, not checked.
 - How somebody moves with a spear lies in `client/chara/pc/cNNN/act/2sp_emp` for every people: `bid` stance, battle run with its own start and stop, turning, drawing and putting away; `atk` three plain blows; `wsc/0001` and `0002` the slash and the thrust of the skills; `em1/2001` a cheer, which only some have.
-- The joints for a weapon on the back (`j_buki_sebo_l` and `_r`) hold it in a way that was not understood. So the way it hangs there follows Fred's recording: slantwise, the blade over the right shoulder, a sixth longer than he is tall.
+- The joints for a weapon on the back (`j_buki_sebo_l` and `_r`) hold it by a rule that is known by now, see [equipment](equipment.md). It was not when this was made, so the way it hangs there follows Fred's recording: slantwise, the blade over the right shoulder, a sixth longer than he is tall.
 
 `tools/fight.py` puts all of it into `work/fight.chr` (7.7 MB).
 
@@ -93,6 +93,7 @@ The light of a hit is the game's own. One hit plays three scenes out of data/15/
 | When | Scenes |
 | --- | --- |
 | Spear hits | dkpv_l, dkpa_totu, dkdt_norm |
+| Sword hits | dkpv_l, dkpa_zan, dkdt_norm |
 | Critical | dkpv_crit in place of dkpv_l |
 | The last one | dkdt_kill in place of dkdt_norm |
 | A dodo's bite | dkpv_l, dkpa_da, dkdt_norm |

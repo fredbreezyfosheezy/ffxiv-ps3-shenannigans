@@ -1,4 +1,6 @@
 #include "../equipment.h"
+#include "../acts.h"
+#include "../armoury.h"
 #include <cassert>
 #include <cstdio>
 #include <initializer_list>
@@ -37,10 +39,27 @@ int main(int argc, char **argv) {
         assert(!set.read(pair, 8) && set.count == 2);
         pair[bad] = before;
     }
+    pair[10] = Equipment::Hip; // Only where the pack says how something hangs there
+    assert(!set.read(pair, 8) && set.read(pair, 8, true) && set.items[0].mount(false) == Equipment::Hip);
     pair[10] = pair[14] = Equipment::Hidden;
     assert(set.read(pair, 8) && set.items[0].mount(false) == Equipment::Hidden);
     assert(set.read(old, 7) && !set.custom && set.count == 1);
     if (argc > 1) check(argv[1], false);
     if (argc > 2) check(argv[2], true);
+    // Sword and shield change hands in different frames.
+    const Grip sword{10, 21}, shield{16, 26};
+    assert(sword.holds(true, true, false, 12, false) && !shield.holds(true, true, false, 12, false));
+    assert(!sword.holds(false, false, true, 22, true) && shield.holds(false, false, true, 22, true));
+    assert(sword.holds(true, false, false, 0, false) && !sword.holds(false, false, false, 0, true));
+    // Every skill has its place on the bar, and what is said of it makes sense.
+    for (unsigned w = 0; w < Armoury::Works; w++) {
+        unsigned seen = 0;
+        for (unsigned i = 0; i < Armoury::Skills; i++) {
+            const Armoury::Skill &s = Armoury::skill(w, i);
+            seen |= 1u << Armoury::work(w).order[i];
+            assert(s.name && s.level && s.again > 0 && s.after < int(i) && (s.rules & Armoury::Alone ? !s.power : s.power > 0));
+        }
+        assert(seen == (1u << Armoury::Skills) - 1);
+    }
     puts("PASS equipment");
 }

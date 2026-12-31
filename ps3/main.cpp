@@ -347,8 +347,8 @@ static std::vector<Seen> seen;
 static Cast gear;    // Beasts and weapons, out of fight.chr
 struct Held {
     Person item[Equipment::Slots];
-    void load() {
-        for (u32 i = 0; i < gear.equipment.count; ++i) item[i] = Person(gear.bodies[gear.equipment.items[i].model]);
+    void load(u32 set) { // Which of the sets in fight.chr
+        for (u32 i = 0; i < gear.sets[set].count; ++i) item[i] = Person(gear.bodies[gear.sets[set].items[i].model]);
     }
     void drop() { for (Person &p : item) poses.drop(p); }
 };
@@ -985,13 +985,15 @@ static void pose() {
         if (p.level != s32(level) || (poses.picture + turn) % every == 0) poses.renew(p, level);
         if (p.level >= 0) seen.push_back({&p, away});
     };
-    auto carry = [&](Held &set, Person &who, bool inHand, bool has) {
+    auto carry = [&](Held &set, Person &who, u32 inHand, bool has) {
         if (!has || who.level < 0) return set.drop();
         const float away = &who == &hero ? 0 : seen.back().away;
-        for (u32 i = 0; i < gear.equipment.count; ++i) {
+        const Equipment &equipment = gear.sets[who.body->wields];
+        for (u32 i = 0; i < equipment.count; ++i) {
             Person &item = set.item[i];
-            const Equipment::Item &part = gear.equipment.items[i];
-            item.holds = part.mount(inHand);
+            if (!item.body) continue;
+            const Equipment::Item &part = equipment.items[i];
+            item.holds = part.mount(inHand >> i & 1);
             if (item.holds == Equipment::Hidden) { poses.drop(item); continue; }
             item.holder = &who, item.size = who.body->long_ * (part.percent / 100.f), item.shown = who.shown;
             memcpy(item.at, who.at, sizeof item.at);
@@ -1601,8 +1603,8 @@ static void __attribute__((unused)) wear(u32 who) { // Turns him into another on
     poses.drop(hero), hero.body = cast.bodies[play.settings.me = who % cast.bodies.size()];
     hero.act.which = -1, hero.manner = Body::Peace, hero.last.clear(), hero.held.clear(), hero.strands.clear(), hero.once = -1;
     for (int c = 0; c < Body::Clips; c++) hero.time[c] = fmodf(hero.time[c], fmaxf(1, hero.how().length(c)));
-    battle.drawn = battle.inHand = false, battle.engaged = battle.blow = -1;
-    if (gear.bodies.size() > 3 && !gear.teach(*hero.body, play.settings.me)) printf("VIEW he cannot learn to fight\n");
+    battle.drawn = false, battle.inHand = 0, battle.engaged = battle.blow = -1;
+    if (gear.bodies.size() > 3 && !gear.teach(*hero.body, play.settings.me, battle.work)) printf("VIEW he cannot learn to fight\n");
     if (gear.bodies.size() > 3) battle.learn();
 }
 // While a map is being read there is nothing else to see. Every one of the buffers for the screen gets this picture.
@@ -1699,7 +1701,7 @@ int main() {
     else if (const char *wrong = gear.open(ASSETS "fight.chr", true)) { printf("VIEW " ASSETS "fight.chr %s\n", wrong); if (!poses.open({&cast}, Most)) printf("VIEW no room for poses\n"); }
     else if (!poses.open({&cast, &gear}, Most)) printf("VIEW no room for poses\n");
     if (!cast.bodies.empty() && !poses.of[0].empty()) {
-        if (gear.bodies.size() > 3) weapons.load(), printf("VIEW for fights: %u bodies, %.1f MB of pictures\n", u32(gear.bodies.size()), gear.head.size / 1048576.);
+        if (gear.bodies.size() > 3) weapons.load(0), printf("VIEW for fights: %u bodies, %.1f MB of pictures\n", u32(gear.bodies.size()), gear.head.size / 1048576.);
         hero = Person(cast.bodies[0]), hero.firm = true, hero.player = true;
         if (gear.bodies.size() > 3 && !gear.teach(*hero.body, 0)) printf("VIEW he cannot learn to fight\n");
         u32 corners[Body::Levels] = {}, rooms = 0;
@@ -1986,6 +1988,31 @@ int main() {
                 if (running && (!won || !again || battle.leve.state != Leve::Lost)) printf("VIEW   the guildleve does not do what it should\n"), failed = 5;
                 battle.leve = {}, battle.paid = 0, battle.ally.weapons.drop(), crowd.leave(poses), gathered();
             }
+            // The first beast once more, as everything else he can be. He has to win, and with a shield he has to block.
+            for (u32 w = 1; w < Armoury::Works && w < gear.sets.size() && running; w++) {
+                battle.fallen = false, battle.enter();
+                if (!battle.become(w, 11, 0) || battle.foes.empty()) { printf("VIEW he cannot learn to fight as a %s\n", Armoury::work(w).plain), failed = 5; continue; }
+                battle.self.hp = battle.self.mostHp, battle.ally.with = false;
+                Battle::Foe &f = battle.foes[0];
+                const Person &p = battle.body(f);
+                f.hp = f.most = 2000;
+                for (int j = 0; j < 16; j++) if (hero.put(ground, p.at[0] + 2 * sinf(j * .3926991f), p.at[2] + 2 * cosf(j * .3926991f))) break;
+                battle.engage(0);
+                int steps = 0, blocks = 0, used[Battle::Skills] = {};
+                bool shielded = false;
+                for (; steps < 6000 && f.state != Battle::Dead && running; steps++) {
+                    if (steps % 300 == 0) polled();
+                    battle.self.hp = battle.self.mostHp;
+                    crowd.live(ground, &hero, 1 / 30.f), battle.live(1 / 30.f), hero.step(ground, 0, 0, 0, 1 / 30.f, &crowd.people);
+                    if (hero.busy(Body::Guard) && !shielded) blocks++;
+                    shielded = hero.busy(Body::Guard);
+                    for (u32 k = Battle::Skills; k--;) if (battle.drawn && !battle.wrong(k)) used[k] += battle.use(k); // The dear ones first, or they never get their turn.
+                }
+                const bool all = f.state == Battle::Dead && (blocks || !Armoury::work(w).shield);
+                printf("VIEW   a fight as a %s: %s after %.0f seconds, %d blocks, skills %d %d %d %d %d\n", Armoury::work(w).plain, all ? "won" : "NOT WON", steps / 30., blocks, used[0], used[1], used[2], used[3], used[4]);
+                if (running && !all) failed = 5;
+            }
+            battle.become(Armoury::Lancer, 11, 4859), battle.ally.with = true, battle.enter();
             battle.words.clear(), battle.fresh = false, battle.grow(11, 4859), battle.rise(), battle.ally.weapons.drop(), crowd.leave(poses), gathered(), play.log.clear(), play.rolled = 0, play.letGo(), play.ui.begin(), shine.who = nullptr;
         }
         // The sky at four hours of a day, and what it costs.
@@ -2023,7 +2050,7 @@ int main() {
     return finish(failed);
 #else
     play.settings.load(play.settingsPath.c_str()), play.apply(), wear(play.settings.me);
-    battle.grow(play.settings.level, play.settings.exp), battle.self.hp = battle.self.mostHp;
+    play.classed(), battle.self.hp = battle.self.mostHp;
     battle.leve = {}, play.keeps = true;
     if (play.settings.leve) battle.leve.take(play.settings.leve - 1);
     u32 at = 0, tried = 0;
@@ -2035,7 +2062,7 @@ int main() {
     }
     if (tried == names.size()) return finish(3);
 #ifdef VIEW_AUDIO
-    cues.pending = 0;
+    cues.pending[0] = cues.pending[1] = 0;
     sound.begin();
 #endif
     battle.vibration = {}; // Discard the self test's hits.

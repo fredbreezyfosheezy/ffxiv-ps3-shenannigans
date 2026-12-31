@@ -231,8 +231,8 @@ struct Body {
     enum { Stand, Walk, Run, StrafeL, StrafeR, Retreat, Loops, WalkStart = Loops, RunStart, WalkStopL, WalkStopR, RunStopL, RunStopR, TurnL, TurnR, TurnBackL, TurnBackR, Clips, Levels = 4, Look = 12, Parts = 6 };
     // What a joint is for, as in ROLES of chara.py. Those up to Cloth swing by themselves.
     // What is done once, over whatever the legs do. The second half of an act, if it has one, stands behind all the first ones.
-    enum Act { Draw, Sheathe, Hit1, Hit2, Hit3, Slash, Thrust, Able, Hurt, HurtBack, HurtLeft, HurtRight, Fall, Cheer, Acts };
-    static const char *actName(int a) { static const char *const all[Acts] = {"draw", "sheathe", "hit1", "hit2", "hit3", "slash", "thrust", "able", "hurt", "back", "left", "right", "fall", "cheer"}; return all[a]; }
+    enum Act { Draw, Sheathe, Hit1, Hit2, Hit3, Slash, Thrust, Able, Hurt, HurtBack, HurtLeft, HurtRight, Fall, Cheer, Boon, Guard, Acts }; // Boon and Guard: only with a shield
+    static const char *actName(int a) { static const char *const all[Acts] = {"draw", "sheathe", "hit1", "hit2", "hit3", "slash", "thrust", "able", "hurt", "back", "left", "right", "fall", "cheer", "boon", "guard"}; return all[a]; }
     enum Role { Plain, Hair, Tail, Ornament, Ear, Pouch, Cloth, Root, Chest, Neck, Head, FootL, FootR, Roles };
     // How it swings, each sixtieth of a second: how much it is drawn back to where the motion has it, how much of its speed is left,
     // how much of its weight it feels, and how far it gets at most (the cosine). The game has springs of its own for all of this, one
@@ -272,8 +272,10 @@ struct Body {
     } manners[Manners];
     Move acts[2 * Acts];
     s32 hand = -1, support = -1, back_ = -1;      // The joints of the hand behind, of the one that carries the weapon, and of the back. None without a second manner.
-    Grip gripFrames;
-    float hung[4][3] = {}, long_ = 1; // How it hangs there, as rows, and how large it is for these people
+    s32 hip = -1;                   // Where a sword hangs, if he has learned to use one
+    u32 wields = 0;                 // Which of the sets in fight.chr he has learned
+    Grip gripFrames[Equipment::Slots];
+    float hung[4][3] = {}, slung[4][3] = {}, long_ = 1; // How it hangs on the back and at the hip, as rows, and how large it is for these people
     std::vector<u8> arms;           // Of a joint: whether it belongs to the arms, the chest or the head
 
     bool ready = false;
@@ -408,25 +410,26 @@ struct Body {
     }
     // What he has to know to carry a weapon and to fight with it, out of fight.chr. For the full body alone, as only he has that.
     struct Arms { u32 at, size, motions, hand, back, arm; f32 large; u32 support; f32 hung[3][4]; u32 spare[12]; };
-    bool arm(FILE *f, const Arms &a) {
-        static_assert(sizeof(Arms) == 128, "fight.py says otherwise");
-        if (a.support >= head.joints || a.hand >= head.joints || a.back >= head.joints || a.arm >= head.joints || a.motions > 256 || a.size > 4u << 20 || a.size < 32 * a.motions) return false;
+    struct Hold { u32 hip; f32 slung[3][4]; u8 draw[2], sheathe[2]; u32 spare[2]; }; // For a set with something at the hip
+    bool arm(FILE *f, const Arms &a, const Hold &at) {
+        static_assert(sizeof(Arms) == 128 && sizeof(Hold) == 64, "fight.py says otherwise");
+        if (at.hip >= head.joints || a.support >= head.joints || a.hand >= head.joints || a.back >= head.joints || a.arm >= head.joints || a.motions > 256 || a.size > 4u << 20 || a.size < 32 * a.motions) return false;
         std::vector<u8> all(a.size);
         if (fseek(f, a.at, SEEK_SET) || fread(all.data(), a.size, 1, f) != 1) return false;
-        for (s32 j : {s32(a.hand), s32(a.back), s32(a.support)}) for (; j >= 0; j = joints[j].parent) kept[0].used[j] = true;
+        for (s32 j : {s32(a.hand), s32(a.back), s32(a.support), s32(at.hip)}) for (; j >= 0; j = joints[j].parent) kept[0].used[j] = true;
         kept[0].joints.clear();
         for (u32 j = 0; j < head.joints; j++) if (kept[0].used[j]) kept[0].joints.push_back(j);
         arms.assign(head.joints, 0);
         for (u32 j = 0; j < head.joints; j++) arms[j] = j == a.arm || (joints[j].parent >= 0 && arms[joints[j].parent]);
-        for (int r = 0; r < 4; r++) for (int c = 0; c < 3; c++) hung[r][c] = a.hung[c][r];
+        for (int r = 0; r < 4; r++) for (int c = 0; c < 3; c++) hung[r][c] = a.hung[c][r], slung[r][c] = at.slung[c][r];
         std::vector<Motion> table(a.motions);
         memcpy((void *)table.data(), all.data(), 32 * a.motions);
         if (!learn(table.data(), a.motions, all.data(), a.size, 1)) return disarm(), false;
-        hand = a.hand, support = a.support, back_ = a.back, long_ = a.large;
+        hand = a.hand, support = a.support, back_ = a.back, long_ = a.large, hip = at.hip ? s32(at.hip) : -1;
         feet(manners[Battle]);
         return true;
     }
-    void disarm() { hand = support = back_ = -1, manners[Battle] = Manner(); for (Move &m : acts) m = Move(); }
+    void disarm() { hand = support = back_ = hip = -1, wields = 0, manners[Battle] = Manner(); for (Move &m : acts) m = Move(); }
 
     void posed(const Kept &k, Pose &p) const {
         for (u32 j : k.joints) memcpy(p.moved[j], joints[j].moved, 12), memcpy(p.turn[j], joints[j].turn, 16), memcpy(p.scale[j], joints[j].scale, 12);
@@ -539,7 +542,8 @@ Body::Bench Body::bench;
 
 // Everybody there is, out of one file. Their pictures lie together, as several may wear the same.
 struct Cast {
-    Equipment equipment;
+    std::vector<Equipment> sets{Equipment()}; // What one can fight with, in the order of SETS in fight.py. Only in fight.chr
+    u32 holds = 0;               // Where that begins in the file, or 0 in an older one
     struct Head { char magic[4]; u32 count, at, size, spare[28]; } head;
     struct Entry { u32 at, size; f32 tall, wide; };
     std::vector<Body *> bodies;
@@ -557,7 +561,6 @@ struct Cast {
         static_assert(sizeof(Head) == 128 && sizeof(Entry) == 16, "chara.py says otherwise");
         if (fread(&head, sizeof head, 1, f) != 1 || memcmp(head.magic, "XCHP", 4)) return "is not a file of characters for this viewer (tools/maps.py makes it anew)";
         if (!head.count || head.count > 64 || head.size > 100u << 20) return "is damaged";
-        if (fight && !equipment.read(head.spare + 3, head.count)) return "has invalid equipment";
         std::vector<Entry> entries(head.count);
         if (fread(entries.data(), 16 * head.count, 1, f) != 1) return "ends too early";
         const u32 pixels = (head.size + 127) & ~127u, piece = 1 << 20;
@@ -583,20 +586,46 @@ struct Cast {
             b->tall = fmaxf(.3f, fminf(4, e.tall)), b->wide = fmaxf(.2f, fminf(3, e.wide));
             bodies.push_back(b);
         }
+        return fight ? wield(f) : nullptr;
+    }
+    enum { Peoples = 9, Set = 128 + Peoples * sizeof(Body::Hold) };
+    const char *wield(FILE *f) {
+        static const char *const wrong = "has invalid equipment";
+        sets.assign(1, Equipment()), holds = 0;
+        if (memcmp(head.spare + 3, "EQP2", 4)) return sets[0].read(head.spare + 3, head.count) ? nullptr : wrong;
+        const u32 many = head.spare[4], first = head.spare[5];
+        if (!many || many > 32 || head.spare[6] != Peoples) return wrong;
+        sets.resize(many);
+        for (u32 i = 0; i < many; i++) {
+            char bytes[128];
+            if (fseek(f, first + i * Set, SEEK_SET) || fread(bytes, sizeof bytes, 1, f) != 1) return "ends too early";
+            if (!sets[i].read(bytes, head.count, true)) return wrong;
+            memcpy(sets[i].other, bytes + 100, sizeof sets[i].other - 1);
+        }
+        holds = first;
         return nullptr;
     }
-    // Somebody learns to fight, out of this file. who: which one of the cast in hero.chr he is
-    bool teach(Body &b, u32 who) const {
+    // Somebody learns to fight, out of this file. who: which one of the cast in hero.chr he is. with: which of the sets
+    bool teach(Body &b, u32 who, u32 with = 0) const {
+        if (with >= sets.size()) return false;
+        const Equipment &equipment = sets[with];
         FILE *f = fopen(path.c_str(), "rb");
         if (!f) return false;
         u8 people = 0;
         Body::Arms arms;
+        Body::Hold at = {};
         const u32 whom = head.spare[0], cast = head.spare[1], count = head.spare[2];
-        const bool can = who < count && !fseek(f, cast + who, SEEK_SET) && fread(&people, 1, 1, f) == 1 && !fseek(f, whom + 128 * people, SEEK_SET) && fread(&arms, sizeof arms, 1, f) == 1 &&
-                         equipment.fits(arms.hand, arms.support) && b.arm(f, arms);
-        if (can) b.gripFrames = equipment.custom ? Grip{int(equipment.draw), int(equipment.sheathe)} : Grip::forBody(people);
+        const bool can = who < count && !fseek(f, cast + who, SEEK_SET) && fread(&people, 1, 1, f) == 1 && people < Peoples && !fseek(f, whom + 128 * (with * Peoples + people), SEEK_SET) && fread(&arms, sizeof arms, 1, f) == 1 &&
+                         (!holds || (!fseek(f, holds + with * Set + 128 + sizeof at * people, SEEK_SET) && fread(&at, sizeof at, 1, f) == 1)) &&
+                         equipment.fits(arms.hand, arms.support);
+        // What he knew before goes first, as learning adds to it.
+        if (can) b.disarm();
+        const bool did = can && b.arm(f, arms, at);
+        if (did) b.wields = with;
+        for (int i = 0; i < Equipment::Slots && did; i++)
+            b.gripFrames[i] = at.draw[i] ? Grip{at.draw[i], at.sheathe[i]} : equipment.custom ? Grip{int(equipment.draw), int(equipment.sheathe)} : Grip::forBody(people);
         fclose(f);
-        return can;
+        return did;
     }
 };
 
@@ -641,7 +670,7 @@ struct Person {
     float legs = 1;                     // Whether they take part in what he does. Not while he runs.
     std::vector<Pose> last, held;       // How he was a moment ago, for who can do more than walk, and how he was when something else began
     float fading = 0, fade = 1;         // For how long there will still be something of that
-    float grip[Equipment::Hidden][4][3] = {}; // One transform for each visible mount.
+    float grip[Equipment::Mounts][4][3] = {}; // One transform for each visible mount.
     const Person *holder = nullptr;     // Whose weapon this is, and
     unsigned holds = Equipment::Back;  // which mount it follows
     float shown = 1;                    // Below 1 one sees through him.
@@ -682,6 +711,12 @@ struct Person {
     }
     bool busy(int which) const { return act.which == which; }
     const Body::Move *doing() const { return act.which < 0 ? nullptr : &body->acts[act.which + (act.more ? Body::Acts : 0)]; }
+    // Which of his weapons are in his hands now, one bit each. They change hands in different frames.
+    u32 holding(bool drawn, u32 was) const {
+        u32 now = 0;
+        for (u32 i = 0; i < Equipment::Slots; i++) now |= u32(body->gripFrames[i].holds(drawn, drawn && busy(Body::Draw), !drawn && busy(Body::Sheathe), into(), was >> i & 1)) << i;
+        return now;
+    }
     float into() const { return act.which < 0 ? 1e9f : act.time + (act.more ? body->acts[act.which].clip.length : 0); } // How many frames he is in it
     void stop() { if (act.which >= 0) soften(.2f), act.which = -1; }
     void goOn(float seconds) {
@@ -1065,6 +1100,9 @@ inline void Body::shape(Person &who, u32 level, u8 *to) {
         who.grip[Equipment::Left][r][i] = now[holding][r][i];
         who.grip[Equipment::Right][r][i] = now[hand][r][i];
         who.grip[Equipment::Back][r][i] = hung[r][0] * b[0][i] + hung[r][1] * b[1][i] + hung[r][2] * b[2][i] + (r == 3 ? b[3][i] : 0);
+        if (hip < 0) continue;
+        const V4 (&h)[4] = now[hip];
+        who.grip[Equipment::Hip][r][i] = slung[r][0] * h[0][i] + slung[r][1] * h[1][i] + slung[r][2] * h[2][i] + (r == 3 ? h[3][i] : 0);
     }
     for (u32 j : k.joints) for (int r = 0; r < 4; r++) {
         const V4 b = back[j][r];

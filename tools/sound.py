@@ -84,7 +84,12 @@ def main():
         table = (args.game/f'client/chara/mon/{model}/equ/e001/top_snd/0000').read_bytes()
         effects += [(struct.unpack_from('<I', table, slot * 4)[0], (0,)) for slot in (32, 99, 35, 31)]
     effects += one(0x035b0000, 8, 5)  # Refused, reward
-    if sum(len(slots) for _, slots in effects) != 63:
+    # The gladiator: the sounds of his skills begin and hit by wsc/1023, 1025, 0032, abl/0536 and 0583. His blows are the fifth, sixth and first
+    # entry in the table of the gladius, w076/equ/e001/top_snd, as those of the spear are in its own.
+    effects += one(0x33fe0000, 0x77, 0x78, 0x6a) + one(0x33fc0000, 0x69, 0x82) + one(0x33fe0000, 0x80, 0x79, 0xa5)
+    table = (args.game/'client/chara/wep/w076/equ/e001/top_snd/0010').read_bytes()
+    effects += [(struct.unpack_from('<I', table, slot * 4)[0], (0,)) for slot in (4, 5, 0)]
+    if sum(len(slots) for _, slots in effects) != 74:
         raise ValueError('Cues::Sound says otherwise')
     with (work/'effects.pcm').open('wb') as pack:
         pack.write(b'SFX4')

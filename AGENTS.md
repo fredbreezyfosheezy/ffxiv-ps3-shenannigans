@@ -25,6 +25,7 @@ This page was written on Fred's Mac, and other people work with it too. If you a
 1. **Retail reference.** Aim for Windows 1.23b behaviour on PS3, with offline play, AI companions and Fred's own guildleves as deliberate differences. Use [XIV on Anything](https://github.com/ff-on-anything/xiv-on-anything) as the primary client reference. Local reverse engineering of Fred's install is allowed, including disassembly, decompilation, shader analysis and static recompilation. Keep generated code, dumps and captures in ignored `work/`. Record the revision and measurements in `docs/retail.md`. Distinguish client observations from server rules and our own guesses. Leave encrypted layouts locked.
 2. **Licences.** The Bahamut server and the XIVLegacy decomp are AGPL: facts from them (numbers, ids, places, the meaning of a field) are fine, code and texts are not. Whatever is new gets its line in `docs/sources.md`.
 3. **Game data stays on this Mac and on Fred's PS3.** That is `work/`, `mac/maps/`, the recording (`*.mov`), every picture of the viewer, and the game's folder. Never commit it, upload it, paste it into a web page or send it anywhere. `.gitignore` leaves it out: keep it so.
+   **Assets come out of the install.** Models, motions, icons, sounds, effects and timing are read from the person's own copy of the game by `tools/` and packed into `work/`. So do not make up stand-ins, do not scale one model into another, and do not ask Fred for GLB, FBX or WAV files. Look in the install first: `client/chara/wep` (weapons), `client/chara/pc/cNNN/act` (motions, one folder for each kind of weapon), `client/chara/mon` (beasts), `client/vfx` (skills), `client/sqwt/common` (interface), `data/` (icons and sounds by number). [docs/equipment.md](docs/equipment.md) shows it with a sword and a shield. What gets committed is the tool that reads it, never what it read. If something really is not in there, say so and ask.
 4. **Secrets.** Do not open, search or print `work/private.password` or `work/bahamut/.env` in the Bahamut project, `work/ps3/helper.txt` in the Vana port, or any other password or key. If something needs one, Fred types it in himself.
 5. **Only read what is outside this folder**: the game (`~/Games/FINAL FANTASY XIV`), the toolchain (`~/Documents/Codex/2026-12-26/wou/work`), the Bahamut project (`~/Documents/Codex/2026-12-20/the-bahamut-server-code-has-been`). Other projects of Fred's live there. Do not start, stop or change his server.
 6. **Fred starts what goes to the PS3.** Do not send files to it, delete any there, or scan his network. Say what to open and what to look for. RPCS3 opens on his screen, so ask before the first run.
@@ -39,6 +40,7 @@ This page was written on Fred's Mac, and other people work with it too. If you a
 | `ps3/hero.h` | Bodies, motions, bending, swinging, walking (`Ground`, `Person`, `Poses`, `Crowd`) |
 | `ps3/play.h` | Settings, menus, buttons, what the interface shows. Included in the middle of `main.cpp` |
 | `ps3/battle.h` | Rules of a fight. Draws nothing and says nothing. Included in `main.cpp` as well |
+| `ps3/armoury.h` | What one can be: classes and their skills. `battle.h` includes it |
 | `ps3/leve.h` | Rules of a guildleve: taking, time, count, pay. `battle.h` includes it |
 | `ps3/smear.h` | Blur of what moves by itself. Included in `main.cpp` |
 | `ps3/ui.h` | Puts squares, letters and frames together for the interface |
@@ -49,6 +51,7 @@ This page was written on Fred's Mac, and other people work with it too. If you a
 | `tools/xiv1.py` `xivchar.py` | Read the game's files |
 | `tools/maps.py` | Makes everything in `work/`. `MAPS` lists the maps. The other tools are run by it |
 | `docs/making-guildleves.md` | **Asked to make a guildleve? Begin here** |
+| `docs/equipment.md` | **Asked for another class or weapon? Begin here** |
 | `docs/` | One page for every subject: what the files look like, how it is done here, what was tried and did not work |
 | `work/` | Packs, results, scratch. Not in git. `work/scratch/` is for whatever you need for a while |
 
@@ -97,6 +100,9 @@ Change both, or it breaks in quiet ways.
 | `CAST` in `tools/chara.py` (order) | `Folk::people` in `folk.h`, and `me` in the settings |
 | `ROLES` in `tools/chara.py` | `enum Role` in `hero.h` |
 | `MOTIONS` in `tools/chara.py` | `Body::motionName` in `hero.h` |
+| `SETS` in `tools/fight.py` (order) | `Armoury::Work` in `armoury.h` |
+| Sounds in `tools/sound.py` (order) | `Cues::Sound` in `cues.h` |
+| `HITS` in `tools/particles.py` (order) | `Hits::Set` in `hits.h` |
 | `ACTS`, `BITES` in `tools/fight.py` | `Body::actName` in `hero.h` |
 | `THINGS` in `tools/fight.py` (order) | `gear.bodies[...]` in `main.cpp`, kinds in `battle.h` |
 | Structs in `pack.h`, `hero.h`, `sky.h`, `ui.h`, `walls.h`, `lamps.h`, `hidden.h` | The writer in `tools/`. `static_assert` says which one |

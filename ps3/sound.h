@@ -37,14 +37,14 @@ struct Sound {
     } player, companion;
     float frame[Battle::Skills] = {};
     bool landed[Battle::Skills] = {};
-    void actions(const Battle &fight) {
+    void actions(const Battle &fight) { // The lancer's. battle.h asks for those of a gladiator itself.
         for (int i = 0; i < Battle::Skills; i++) {
             const auto &light = fight.light[i];
             // True Thrust starts its sound 28 frames into the caster schedule.
-            if (i == Battle::TrueThrust) {
+            if (i == 0) {
                 if (frame[i] < 28 && light.frame >= 28 && light.frame < 100 && fight.blow == i) cues.play(Cues::Cast + i);
             } else if (light.frame < frame[i] && light.frame < 5) cues.play(Cues::Cast + i);
-            if (i < Battle::BloodForBlood && light.landed && !landed[i]) cues.play(Cues::Hit + i);
+            if (i < 4 && light.landed && !landed[i]) cues.play(Cues::Hit + i);
             landed[i] = light.landed;
             frame[i] = light.frame;
         }

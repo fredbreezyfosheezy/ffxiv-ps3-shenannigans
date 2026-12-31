@@ -40,7 +40,8 @@ SIZES = 1., .5, .42  # Of the game's 36: names of places, speech and numbers, ev
 FIRST, COUNT = 32, 224
 # Small signs of the game's, and how large they are here. The order is the one at the end of enum Sprite in ps3/ui.h, after the plate of a leve in two sizes
 # and the light that marks its area on a map. The numbers are those of the files.
-SIGNS = ('clock', 0x1c59006f, 22), ('gil', 0x1c5900e8, 22), ('leve', 0x1c590254, 20), ('hat', 0x1c590400, 20), ('coat', 0x1c590402, 20), ('belt', 0x1c590403, 20), ('legs', 0x1c590404, 20), ('limbs', 0x1c590405, 20)
+SIGNS = ('clock', 0x1c59006f, 22), ('gil', 0x1c5900e8, 22), ('leve', 0x1c590254, 20), ('hat', 0x1c590400, 20), ('coat', 0x1c590402, 20), ('belt', 0x1c590403, 20), ('legs', 0x1c590404, 20), ('limbs', 0x1c590405, 20), ('shield', 0x1c59040b, 20), \
+    ('sword', 0x1c5d04fb, 28), ('fast', 0x1c5d0462, 44), ('savage', 0x1c5d0464, 44), ('phalanx', 0x1c5d046a, 44), ('rampart', 0x1c5d045e, 44), ('aegis', 0x1c5d045d, 44)  # The gladiator: his badge and his skills
 
 
 def sign(game, number):
@@ -59,9 +60,13 @@ def signs(game):
         yield name, np.asarray(plate.resize((wide, high), Image.LANCZOS))
     with open(os.path.join(game, 'client/sqwt/common/mapMarker.win32.gtex'), 'rb') as f:
         t = xiv1.texture(f.read())
-    yield 'area', np.asarray(Image.frombytes('RGBA', (t.width, t.height), t.mips[0], 'raw', 'BGRA').crop((0, 0, 200, 200)).resize((64, 64), Image.LANCZOS))
+    markers = Image.frombytes('RGBA', (t.width, t.height), t.mips[0], 'raw', 'BGRA')
+    yield 'area', np.asarray(markers.crop((0, 0, 200, 200)).resize((64, 64), Image.LANCZOS))
     for name, number, size in SIGNS:
         yield name, np.asarray(sign(game, number).resize((size, size), Image.LANCZOS))
+    # What a guildleve is after, on the maps: the red dot, and the ring that closes in on it.
+    yield 'mark', np.asarray(markers.crop((500, 50, 510, 60)))
+    yield 'ring', np.asarray(markers.crop((220, 20, 240, 40)))
 
 
 class Font:

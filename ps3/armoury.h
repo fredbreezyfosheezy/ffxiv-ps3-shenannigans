@@ -1,0 +1,66 @@
+#pragma once
+// What one can be, and what one can do as that. As in the game the weapon in the hand decides: with a gladius he is a gladiator, with a spear a
+// lancer. A class is one row of work() and five skills here, one row of SETS in tools/fight.py for its weapon and motions, and its signs in
+// tools/ui.py and sounds in tools/sound.py. docs/equipment.md goes through all of it. Nothing here draws or knows of the PS3.
+//
+// Names, levels, costs, waits and strength are those of 1.23b. How a rule works out in numbers is ours, as the game's server knew that.
+// The words are ours, too.
+
+struct Armoury {
+    enum Work { Lancer, Gladiator, Works }; // In the order of SETS in tools/fight.py
+    enum { Skills = 5 };                    // Of every class, for the bar and the gauges
+    // What is special about a skill, one bit each
+    enum Rule {
+        Sure = 1,        // Never misses,
+        SureInFront = 2, // or not from the front.
+        AfterMiss = 4,   // Only right after he has missed
+        AfterBlock = 8,  // Only right after his shield has caught a blow
+        Behind = 16,     // Often critical from behind
+        Daze = 32,       // Three times out of four the enemy stands dazed
+        Alone = 64,      // For himself. It needs no target and hits nobody.
+        Blood = 128,     // Costs HP, and the next skill is stronger
+        Rampart = 256,   // Less harm for a minute, for his companion as well if she is near
+        Boon = 512       // His shield catches more for half a minute
+    };
+    struct Skill {
+        const char *name, *what;
+        unsigned level, tp;
+        float again;    // Seconds until it can be used again
+        unsigned power; // 100 is as much as nothing special.
+        int act;        // One of Body::Act
+        unsigned rules;
+        int after;      // Stronger right after this one, or -1
+        // By the schedule of the skill in client/vfx: in which frame its sound begins, in which it calls its target, and how many frames later
+        // the damage comes. A 0 for `lands` leaves that to ui.ui, which has it for the lancer.
+        float sounds, lands, late;
+    };
+    struct Class {
+        const char *name, *plain; // For the interface, and in the middle of a sentence
+        bool shield;              // Whether there is something in the other hand that can catch a blow
+        bool blade;               // Whether it cuts. Otherwise it stabs.
+        unsigned order[Skills];   // Which skill stands where on the bar
+    };
+    static const Class &work(unsigned w) {
+        static const Class all[Works] = {{"Lancer", "lancer", false, false, {0, 1, 2, 4, 3}}, {"Gladiator", "gladiator", true, true, {0, 1, 2, 3, 4}}};
+        return all[w < Works ? w : 0];
+    }
+    // Acts by their number, as this file knows nothing of bodies. battle.h checks them.
+    enum Act { Slash = 5, Thrust = 6, Able = 7, BoonAct = 14 };
+    static const Skill &skill(unsigned w, unsigned i) {
+        static const Skill all[Works][Skills] = {
+            {{"True Thrust", "A quick thrust. From the front it never misses.", 1, 1000, 10, 105, Thrust, SureInFront, -1, 28, 0, 1},
+             {"Vorpal Thrust", "A strong thrust. From behind it is often critical, and right after True Thrust it is stronger.", 2, 1500, 20, 130, Thrust, Behind, 0, 0, 0, 2},
+             {"Feint", "Never misses, but can only be used right after a miss.", 4, 250, 10, 89, Thrust, Sure | AfterMiss, -1, 0, 0, 0},
+             {"Heavy Thrust", "Three times out of four the enemy stands dazed for 4 seconds.", 10, 1500, 20, 116, Slash, Daze, -1, 0, 0, 6},
+             {"Blood for Blood", "Costs a tenth of your HP. Your next skill hits half as hard again.", 6, 0, 60, 0, Able, Alone | Blood, -1, 0, 0, 0}},
+            {{"Fast Blade", "A quick cut. Savage Blade is stronger right after it.", 1, 1000, 10, 105, Slash, 0, -1, 0, 30, 1},
+             {"Savage Blade", "A savage cut, stronger right after Fast Blade.", 10, 1000, 30, 105, Slash, 0, 0, 20, 34, 0},
+             {"Phalanx", "Never misses, but can only be used right after your shield has caught a blow.", 4, 250, 5, 92, Slash, Sure | AfterBlock, -1, 27, 30, 2},
+             {"Rampart", "For a minute you take a quarter less harm, and so does a companion who stands near.", 2, 0, 120, 0, Able, Alone | Rampart, -1, 0, 0, 0},
+             {"Aegis Boon", "For half a minute your shield catches most of what comes from the front.", 6, 0, 60, 0, BoonAct, Alone | Boon, -1, 0, 0, 0}}};
+        return all[w < Works ? w : 0][i < Skills ? i : 0];
+    }
+    // How often a shield catches a blow from the front, how much still comes through, and what Rampart leaves of it. Ours.
+    static constexpr float Often = .2f, OftenBoon = .7f, Through = .4f, Spared = .75f, Near = 8;
+    enum { RampartLasts = 60, BoonLasts = 30, Chance = 8 }; // Seconds. Chance: how long one can follow up on a miss, a block or a skill
+};

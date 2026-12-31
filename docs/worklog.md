@@ -56,6 +56,18 @@ A good way to share: one makes the pack and its page in `docs/`, the other makes
 
 ## Entries
 
+### December 31, 2026, gladiator, and the dots of a leve (Claude)
+
+**What was wrong.** The two-item header was only a loader. `fight.chr` had no sword or shield in it, every weapon used the motions of the spear, and nothing used the joint of the shield. The dots were an icon of ours with a pulsing rim.
+
+**What is new.** `fight.chr` has two sets: spear, and Bronze Gladius with Bronze Hoplon and the motions of `swd_sld`. The weapon in the main hand makes the class (`ps3/armoury.h`), each with its own level. Blocking, five skills, icons and sounds of the gladiator. Leve targets as in the recording. [equipment.md](equipment.md) is now the guide for another class, and `AGENTS.md` says that assets come out of the install. **Nobody has followed the guide yet**, so correct it where it is wrong.
+
+**Found on the way.** As a gladiator in the body of K'rhesa the viewer crashed: one body cannot know two weapons. She takes her other look then. `docker.sh look` did not compile since `ally.lance` was renamed. It does again, and has `CLASS`.
+
+**Checked.** No warnings in all three builds. Self test and play-through of Lower La Noscea, 0 things wrong, the lancer's fights to the same second as before. The gladiator won with 6 blocks and used all five skills. Pictures at the desk: put away, drawn, a blow and a block on a Lalafell, a Roegadyn, both maps, Gear and Actions. An old `fight.chr` still runs. Console build compiled and signed, not sent. Native equipment, cue and hit checks passed. **Not run in RPCS3 or on the console, and nobody has listened to the sounds.** Limsa was not opened: this needs 0.7 MB more video memory, of the 3.8 it had left.
+
+**Known.** In the self test he falls in "Death from Above", before this change as well. The skills of the gladiator have no light of their own. Viewer, `fight.chr`, `ui.ui` and `effects.pcm` belong together, so make and send all of them.
+
 ### December 31, 2026, one or two held items (Codex)
 
 Added the optional EQP1 header to the viewer and a writer for prepared packs. Both fighters use the same set with separate poses. The old pack keeps model 3 and the old timing. Blur now has room for both items. See [equipment](equipment.md) for inputs and limits. No new models, class, guard rules or effects bank. The live packs were left alone.

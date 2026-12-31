@@ -60,3 +60,7 @@ Bahamut’s Lower La Noscea mobs, mob pools and actor_class_graphic tables suppl
 ## Combat feedback, December 31
 
 Bahamut mob pools, skill lists 5047, 5063 and 5060 and action rows 23058, 23059, 23139 and 23234 supplied names and target types. Animations and sound banks come from the local install. The marker request and confirmation of the earlier first-hit fix came from Fred. Motor controls follow the local PSL1GHT io/pad.h. Timing, damage, warning bars and sound assignments are ours.
+
+## Gladiator, December 31
+
+Item and action tables of the Bahamut server supplied facts only: which model and look the Bronze Gladius and the Bronze Hoplon have, and names, levels, TP and waits of the skills. Models, motions, frames, icons and sounds come from the local install, the look of the leve targets from Fred's recording. The words on the skills, blocking, Rampart, Aegis Boon and the level he begins with are ours.

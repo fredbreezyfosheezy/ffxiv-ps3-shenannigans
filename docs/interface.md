@@ -94,10 +94,10 @@ Start → Support Desk has two preview rows. Left, right or ✕ changes the choi
 
 ## Combat feedback, December 31
 
-Living marked targets show the existing leve sign with a red pulse on the round map, large map and above the beast. The rim shows the direction to distant targets. Gold marks the selection. The overhead sign and special warning remain when names are off. Hiding the interface hides them too.
+Living marked targets have the leve sign beside their name, as in the recording. On both maps they are the game's red dot with a ring that closes in on it, see [retail](retail.md). The one that is aimed at has a slightly larger dot. On the round map the rim shows the direction to distant targets. With Names off the sign stands over the beast by itself. The word of warning before a special remains.
 
 Configuration → Controller vibration is on by default. Its key is `vibration` after `sound`. Hits give a short tap, skills and criticals a firmer one. Incoming damage runs the large motor longer. Blood for Blood pulses on use. Misses and the companion’s own blows do not shake the pad. Only interactive play drives port zero.
 
 ## Main Hand
 
-Cross equips or removes the Bone Harpoon. Lancer keeps the original level and exp settings.
+Cross on Main Hand goes from one weapon to the next and then to none, and with it the class. Off Hand goes with it. `level` and `exp` in the settings are those of the lancer, `gladiatorLevel` and `gladiatorExp` those of the gladiator.

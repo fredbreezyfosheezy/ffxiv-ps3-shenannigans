@@ -13,12 +13,13 @@ struct Cues {
     enum Sound { Move, Accept, Back, Target, Menu,
                  Cast, Hit = Cast + 5, Walk = Hit + 4, Run = Walk + 10, // Cast and Hit: in the order of the skills in battle.h
                  Swing = Run + 10, Reverse, Impact, Cry, Call, Bite, Peck, Pain, Fall,
-                 Attack, AttackOther, Hurt, Attack2, AttackOther2, Hurt2, Puk, Yarzon = Puk + 4, Buzzard = Yarzon + 4, Refused = Buzzard + 4, Reward, Total };
-    static_assert(Total == 63 && Total < 64, "sound.py says otherwise");
+                 Attack, AttackOther, Hurt, Attack2, AttackOther2, Hurt2, Puk, Yarzon = Puk + 4, Buzzard = Yarzon + 4, Refused = Buzzard + 4, Reward,
+                 SwordCast, SwordHit = SwordCast + 5, SwordSwing = SwordHit + 3, SwordReverse, SwordImpact, Total }; // Those of a gladiator, in the order of his skills
+    static_assert(Total == 74 && Total <= 128, "sound.py says otherwise");
     enum { Voices = 12, Rate = 48000 };
     bool enabled = true, second = false;
-    std::atomic<uint64_t> pending{0}; // Movement, a menu press and a hit can arrive in the same block.
-    void play(int sound) { if (enabled) pending.fetch_or(uint64_t(1) << sound); }
+    std::atomic<uint64_t> pending[2] = {}; // One bit each. Movement, a menu press and a hit can arrive in the same block.
+    void play(int sound) { if (enabled) pending[sound >> 6].fetch_or(uint64_t(1) << (sound & 63)); }
     void beast(unsigned body, Sound sound) {
         if (body < 3) return play(sound);
         if (body < 4 || body > 6) return;
@@ -47,6 +48,16 @@ struct Cues {
                 const int byte = fgetc(f);
                 if (byte == EOF && feof(f)) {
                     clips[Refused] = clips[Back], clips[Reward] = clips[Accept];
+                    for (int i = 0; i < 3; i++) clips[SwordSwing + i] = clips[Swing + i];
+                    return true;
+                }
+                if (byte != EOF) ungetc(byte, f);
+            }
+            // And those from before the gladiator end here. He gets by with the sounds of a spear, and his skills are silent.
+            if (good && &c == &clips[SwordCast]) {
+                const int byte = fgetc(f);
+                if (byte == EOF && feof(f)) {
+                    for (int i = 0; i < 3; i++) clips[SwordSwing + i] = clips[Swing + i];
                     return true;
                 }
                 if (byte != EOF) ungetc(byte, f);
@@ -67,8 +78,8 @@ struct Cues {
     struct Voice { const Clip *clip = nullptr; uint32_t position = 0; float gain = 0; } voices[Voices];
     unsigned next = 0;
     void take() { // Starts what was asked for since the last block
-        for (uint64_t bits = pending.exchange(0); bits; bits &= bits - 1) {
-            const int i = __builtin_ctzll(bits);
+        for (int part = 0; part < 2; part++) for (uint64_t bits = pending[part].exchange(0); bits; bits &= bits - 1) {
+            const int i = 64 * part + __builtin_ctzll(bits);
             if (i < Total && !clips[i].samples.empty()) voices[next++ % Voices] = {&clips[i], 0, gain(i) / 32768};
         }
     }

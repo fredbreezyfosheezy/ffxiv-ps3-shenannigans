@@ -8,6 +8,12 @@ struct Grip {
         static constexpr Grip frames[] = {{7,25}, {8,24}, {7,25}, {8,24}, {7,26}, {7,26}, {7,25}, {8,24}, {8,23}};
         return index < sizeof frames / sizeof *frames ? frames[index] : Grip{};
     }
+    // Whether the hand has it now. was: whether it had it a moment ago
+    bool holds(bool drawn, bool drawing, bool sheathing, float frame, bool was) const {
+        if (drawing) return was || frame >= draw;
+        if (sheathing) return was && frame < sheathe;
+        return drawn;
+    }
 };
 
 // The two clips have separate clocks. Their command blocks count the entire first clip.

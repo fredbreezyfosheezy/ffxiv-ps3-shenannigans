@@ -18,21 +18,21 @@ int main(int argc, char **argv) {
         assert(fabsf(l - want) < 1e-6f && fabsf(r + want) < 1e-6f);
     }
     cues.enabled = false, cues.play(Cues::Hurt2);
-    assert(!cues.pending);
+    assert(!cues.pending[0] && !cues.pending[1]);
     cues.enabled = true;
     for (bool second : {false, true}) {
         cues.second = second;
         cues.companion(0), cues.companion(1), cues.companion(2);
-        assert(cues.pending.exchange(0) == uint64_t(7) << (second ? Cues::Attack : Cues::Attack2));
+        assert(cues.pending[0].exchange(0) == uint64_t(7) << (second ? Cues::Attack : Cues::Attack2));
     }
     cues.beast(0, Cues::Cry), cues.beast(2, Cues::Peck);
-    assert(cues.pending.exchange(0) == (uint64_t(1) << Cues::Cry | uint64_t(1) << Cues::Peck));
+    assert(cues.pending[0].exchange(0) == (uint64_t(1) << Cues::Cry | uint64_t(1) << Cues::Peck));
     for (unsigned body = 4; body <= 6; body++) {
         for (int sound = Cues::Cry; sound <= Cues::Fall; sound++) cues.beast(body, Cues::Sound(sound));
-        assert(cues.pending.exchange(0) == uint64_t(15) << (Cues::Puk + 4 * (body - 4)));
+        assert(cues.pending[0].exchange(0) == uint64_t(15) << (Cues::Puk + 4 * (body - 4)));
     }
     for (int i = 0; i < Cues::Total; i++) cues.play(i);
-    assert(cues.pending == (uint64_t(1) << Cues::Total) - 1);
+    assert(cues.pending[0] == ~uint64_t(0) && cues.pending[1] == (uint64_t(1) << (Cues::Total - 64)) - 1);
     cues.take();
     if (argc > 1) {
         FILE *file = fopen(argv[1], "rb");

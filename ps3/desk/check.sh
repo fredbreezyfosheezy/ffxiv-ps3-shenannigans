@@ -9,9 +9,9 @@
 # BUTTONS, one after the other: X O S T Q as cross, circle, start, triangle, square, U D L R the arrows, A R1, E select, 2 R2, h lets go
 #   of the left stick, f pushes it forward again, . waits. Without them it goes through the menus and two maps.
 # KEYS: the same for X O S T U D L R A; . a tenth of a second, ; one, , a thirtieth, p keeps a picture in between (p0.ppm ...),
-#   r runs, w walks, s stops, l runs a curve, c turns the view, E goes next to a dodo, G tells how a fight stands, P fills TP, K leaves him 3 HP, V begins the guildleve,
+#   r runs, w walks, s stops, l runs a curve, c turns the view, E goes next to a dodo, G tells how a fight stands, P fills TP, b lifts the shield, K leaves him 3 HP, V begins the guildleve,
 #   F holds the eye still, W wanders for ten minutes and says whether there was a floor everywhere.
-# Before it, with look: AT=x,z HOUR=14.5 SHADE=0..2 CREASES=1 HIDE=1 ME=n FOE=n LEVE=n AWAY=metres SIDE=radians TURN=radians
+# Before it, with look: AT=x,z HOUR=14.5 SHADE=0..2 CREASES=1 HIDE=1 ME=n CLASS=n FOE=n LEVE=n AWAY=metres SIDE=radians TURN=radians
 # FAST=1 with quick leaves the self test out.
 set -e
 DESK="$(cd "$(dirname "$0")" && pwd)"; PS3="$DESK/.."; WORK="$(cd "$DESK/../.." && pwd)/work"

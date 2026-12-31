@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
-"""What a fight needs: beasts, a spear, and how each people of Eorzea moves with it.
+"""What a fight needs: beasts, weapons, and how each people of Eorzea moves with them.
 
   fight.py GAME OUT.chr SLIM     SLIM is slim.cpp made into a program
 
 The pack holds game data, so keep it to yourself. It is a file of characters like that of chara.py, with THINGS below in
 it, and behind them the motions for him, see write.
 """
-import os, struct, sys
+import os, re, struct, sys
 
 import numpy as np
 
-import chara, xiv1, xivchar
+import chara, equipment, xiv1, xivchar
 
 MONSTER, WEAPON = 'client/chara/mon/%s/', 'client/chara/wep/%s/'
 # The folder, its clothes, and which one of their pictures. All three dodos are one model. Keep Johnny's Bone Harpoon at 3. The hunts follow it in Battle::kind order.
 THINGS = (('mon', 'm032', 'e001', 0), ('mon', 'm032', 'e001', 1), ('mon', 'm032', 'e001', 2), ('wep', 'w161', 'e001', 0),
-          ('mon', 'm002', 'e001', 0), ('mon', 'm511', 'e001', 0), ('mon', 'm020', 'e001', 0))
+          ('mon', 'm002', 'e001', 0), ('mon', 'm511', 'e001', 0), ('mon', 'm020', 'e001', 0),
+          ('wep', 'w076', 'e001', 10), ('wep', 'w031', 'e008', 0))  # Bronze Gladius and Bronze Hoplon
 # With the weapon in the hand he stands, starts, runs, stops and turns in another way. The names on the left are those of MOTIONS in chara.py,
 # in whose place these come. On the right the file of motions and the name in it.
 # Target-relative loops. Only the forward start and stop have standalone clips in this set.
@@ -31,6 +32,15 @@ ACTS = dict(draw=(('bid/base/0000', 'cbbm_activ'),), sheathe=(('bid/base/0000', 
 BEAST = dict(cbnm_id0=('bid/base/0000', 'cbbm_id0'), cbnm_01f_lp0=('bid/base/0000', 'cbbm_01f_lp0'), cbnm_02f_lp0=('bid/base/0000', 'cbbm_02f_lp0'))
 BITES = dict(draw=(('bid/base/0000', 'cbbm_activ'),), sheathe=(('bid/base/0000', 'cbbm_deact'),), hit1=(('btl/base/0001', 'cbbm_atk_a_1'), ('btl/base/0001', 'cbbm_atk_a_2')), hit2=(('btl/base/0001', 'cbbm_atk_b_1'), ('btl/base/0001', 'cbbm_atk_b_2')),
              slash=(('wss/base/0002', 'cbbm_sp_a01'),), thrust=(('wss/base/0005', 'cbbm_sp_a02'),), able=(('wss/base/0008', 'cbbm_sp_b01'),), hurt=(('bid/base/0000', 'cbbm_dmgm_f'),), back=(('bid/base/0000', 'cbbm_dmgm_b'),), left=(('bid/base/0000', 'cbbm_dmgm_l'),), right=(('bid/base/0000', 'cbbm_dmgm_r'),), fall=(('bid/base/0000', 'cbbm_ded'),))
+# With a sword and a shield. The game calls its motions as those of the spear, so only what differs stands here: Rampart, Aegis Boon and the block.
+SWORD_ACTS = dict({k: v for k, v in ACTS.items() if k != 'thrust'}, able=(('mgc/base/0002', 'cbbm_abl_3_pow'),), boon=(('mgc/base/0022', 'cbbm_abls_3'),),
+                  guard=(('bid/base/0001', 'cbbm_grd1_f_1'), ('bid/base/0001', 'cbbm_grd1_f_2')))
+# What one can fight with, one for every class, in the order of Battle::Work in battle.h: the folder of its motions, what is done once, and how it is
+# held, as equipment.py has it. Nothing for the first: that is the spear, for which equipment.h knows everything.
+# Voice and swing of the three blows are the commands in atk/base/0001, the hit is where the blade has gone furthest (contacts.py).
+SETS = (('2sp_emp', ACTS, None, ''),
+        ('swd_sld', SWORD_ACTS, dict(name='Bronze Gladius', draw=10, sheathe=21, attacks=[[6, 10, 12], [9, 11, 13], [6, 10, 12]],
+                                     items=[dict(model=7, drawn='right', stowed='hip'), dict(model=8, drawn='left', stowed='back')]), 'Bronze Hoplon'))
 # Feathers his harpoon has not got in the recording.
 WITHOUT = dict(w161=('atr_tv_a', 'atr_tv_b', 'atr_tv_c'))
 # A spear is as long as it is made for c001. For the others it goes by how far apart the hands are on it. On a Lalafell that is 0.55, and the recording says 0.51 to 0.59.
@@ -140,6 +150,41 @@ def carried(folder, files):
     return s, joint('n_buki_r'), joint('j_sebo_c'), joint('j_sebo_a'), back @ np.linalg.inv(pose[joint('j_sebo_c')]), pose
 
 
+def commands(data, name):
+    """The game's own list of what happens when in a motion: the kind of clip, the frame, and its numbers. 10,000 units are one frame."""
+    data = xivchar.parts(data)[0]
+    entry = next(e for e in xiv1.Section(data).entries() if e.type == 'MCB' and e.path.endswith(name))
+    block = data[entry.at:entry.at + struct.unpack_from('<I', data, entry.at + 16)[0]]
+    types, at = re.findall(rb'\w+Clip', block), block.index(b'@BLK')
+    count, at = struct.unpack_from('<H', block, at + 16)[0], at + 24
+    for _ in range(count):
+        size, kind, when = struct.unpack_from('<HHI', block, at)
+        if size < 16 or at + size > len(block) or kind >= len(types):
+            raise xiv1.FormatError('unexpected command in ' + name)
+        yield types[kind].decode(), when / 10000, struct.unpack_from('<%dI' % ((size - 8) // 4), block, at + 8)
+        at += size
+
+
+def sword(folder, files):
+    """How somebody holds sword and shield. The skeleton has joints for both when they are put away (j_buki_kosi_l on the left hip, j_buki_sebo_l
+    on the back) and when they are held (n_buki_r, n_buki_tate_l). In the frame in which the game hands them over (WeaponAutoConstClip) one lies on
+    the other, turned by a quarter, for all nine peoples. So that frame says how they hang."""
+    s = xivchar.Skeleton(open(os.path.join(folder, 'skl/0001'), 'rb').read())
+    joint, base = s.names.index, 'bid/base/0000'
+    motion(files, os.path.join(folder, 'act/swd_sld'), base, 'cbbm_activ')
+    when = {name: {n[-1]: int(t) for kind, t, n in commands(files[base].data, name) if kind == 'RaptureWeaponAutoConstClip'} for name in ('cbbm_activ', 'cbbm_deact')}
+    draw, sheathe = when['cbbm_activ'], when['cbbm_deact']
+    holds = []
+    for item, (held, stowed) in enumerate((('n_buki_r', 'j_buki_kosi_l'), ('n_buki_tate_l', 'j_buki_sebo_l'))):
+        pose = s.pose(files[base]['cbbm_activ'], draw[item])
+        holds.append(pose[joint(held)] @ np.linalg.inv(pose[joint(stowed)]))
+        pose = s.pose(files[base]['cbbm_deact'], sheathe[item])
+        off = np.linalg.norm((pose[joint(held)] @ np.linalg.inv(pose[joint(stowed)]) - holds[-1])[3, :3])
+        if off > .08 or abs(abs(holds[-1][0, 1]) - 1) > .05:
+            raise xiv1.FormatError('sword and shield do not hang as expected in ' + folder)
+    return s, joint('n_buki_r'), joint('n_buki_tate_l'), joint('j_buki_sebo_l'), holds[1], joint('j_buki_kosi_l'), holds[0], (draw[0], draw[1], sheathe[0], sheathe[1])
+
+
 def write(game, path, slim):
     """Every number is big-endian. First everything as chara.py has it, with THINGS as the characters. Then
 
@@ -149,7 +194,12 @@ def write(game, path, slim):
       cast       1 byte   for each one in CAST of chara.py: which one of PEOPLES
       motion    32 bytes  name (24), offset from where its people's begin, size, and then the motions themselves
 
-    The head says at 16 where `people` begins and at 20 where `cast` does, and how many there are at 24.
+    The head says at 16 where `people` begins and at 20 where `cast` does, and how many there are at 24. `people` stands there once for each of SETS.
+    At 28 is 'EQP2', how many SETS there are, where they begin, and how many PEOPLES. Each of them:
+
+      set      128 bytes  what equipment.py writes (100), or zeros for the spear, and the name of what is in the other hand (24)
+      hold      64 bytes  for each of PEOPLES: the joint at the hip, 3 rows of 4: how the sword hangs there; in which frames sword and shield come
+                          into the hands and in which they leave them (4 x u8); spare
     """
     things = [Thing(game, *t) for t in THINGS]
     bodies, pixels, known, entries = [], bytearray(), {}, []
@@ -161,23 +211,32 @@ def write(game, path, slim):
         stand = np.concatenate([p for _, p, _ in c.stand()])
         entries.append((stand[:, 1].max(), 2 * np.percentile(abs(stand[:, 0]), 97)))
         print('%s %.2f m: %s, %d KB' % (c.wears['body'], entries[-1][0], told, len(data) // 1024), flush=True)
-    people, arms = [], []
-    for c in PEOPLES:
-        folder, files = os.path.join(game, chara.FOLDER % c), {}
-        s, hand, back, arm, hung, pose = carried(folder, files)
-        all_, at, table, seen = bytearray(), 0, [], {}
-        for name, data in listed(files, os.path.join(folder, 'act/2sp_emp'), STANCE, ACTS):
-            if data not in seen:
-                seen[data] = len(all_)
-                all_ += data + bytes(-len(data) % 16)
-            table.append((name, seen[data], len(data)))
-        head = 32 * len(table)
-        arms.append(b''.join(struct.pack('>24sII', n.encode(), head + o, z) for n, o, z in table) + bytes(all_))
-        tall = pose[s.names.index('j_kao')][3, 1] * 1.13
-        ready = s.pose(files['bid/base/0000']['cbbm_id0'], 0)
-        apart = np.linalg.norm(ready[s.names.index('n_buki_l')][3, :3] - ready[hand][3, :3])
-        people.append((len(arms[-1]), len(table), hand, back, arm, s.names.index("n_buki_l"), apart / SPAN, hung[:, :3].T))
-        print('%s: %d motions, %d KB, %.2f m tall' % (c, len(table), len(arms[-1]) // 1024, tall), flush=True)
+    people, arms, sets, sizes = [], [], [], {}
+    for which, (motions, acts, spec, other) in enumerate(SETS):
+        sets.append(bytes(128) if not spec else bytes(equipment.descriptor(spec, len(things))) + bytes(28))
+        if other:
+            sets[-1] = sets[-1][:100] + other.encode('ascii').ljust(28, b'\0')
+        for c in PEOPLES:
+            folder, files = os.path.join(game, chara.FOLDER % c), {}
+            if not spec:
+                s, hand, back, arm, hung, pose = carried(folder, files)
+                held = s.names.index('n_buki_l')
+                ready = s.pose(files['bid/base/0000']['cbbm_id0'], 0)
+                sizes[c] = np.linalg.norm(ready[held][3, :3] - ready[hand][3, :3]) / SPAN
+                sets[-1] += bytes(64)
+            else:  # As large as a spear is for them.
+                s, hand, held, back, hung, hip, slung, frames = sword(folder, files)
+                sets[-1] += struct.pack('>I12f4B', hip, *slung[:, :3].T.flatten(), *frames).ljust(64, b'\0')
+            all_, table, seen = bytearray(), [], {}
+            for name, data in listed(files, os.path.join(folder, 'act', motions), STANCE, acts):
+                if data not in seen:
+                    seen[data] = len(all_)
+                    all_ += data + bytes(-len(data) % 16)
+                table.append((name, seen[data], len(data)))
+            head = 32 * len(table)
+            arms.append(b''.join(struct.pack('>24sII', n.encode(), head + o, z) for n, o, z in table) + bytes(all_))
+            people.append((len(arms[-1]), len(table), hand, back, arm if not spec else s.names.index('j_sebo_a'), held, sizes[c], hung[:, :3].T))
+            print('%s %s: %d motions, %d KB' % (c, motions, len(table), len(arms[-1]) // 1024), flush=True)
     at, table = 128 + 16 * len(things), []
     for data, (tall, wide) in zip(bodies, entries):
         at += -at % 128
@@ -199,6 +258,9 @@ def write(game, path, slim):
     out += bytes(PEOPLES.index(w['body']) for w in chara.CAST)
     for data in arms:
         out += bytes(-len(out) % 128) + data
+    out += bytes(-len(out) % 128)
+    out[28:44] = struct.pack('>4s3I', b'EQP2', len(sets), len(out), len(PEOPLES))
+    out += b''.join(sets)
     open(path, 'wb').write(out)
     print('%s: %.1f MB, of it %.1f MB of pictures' % (os.path.basename(path), len(out) / 1048576, len(pixels) / 1048576))
 

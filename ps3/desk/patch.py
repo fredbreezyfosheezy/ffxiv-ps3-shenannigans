@@ -20,9 +20,9 @@ if what == 'look':
 '''+a+'''        {
             if (getenv("NOWORLD")) map.head.models = 0;
             sky.hour = getenv("HOUR") ? atof(getenv("HOUR")) : 14.87f, sky.clock = 40, sky.live(0, false); walking = !getenv("FLYING"); if (getenv("SPOT") && *getenv("SPOT")) go(atoi(getenv("SPOT")));
-            if (getenv("AT")) { f32 x, z; sscanf(getenv("AT"), "%f,%f", &x, &z); const bool ok = hero.put(ground, x, z); printf("LOOK %s at %.1f %.1f %.1f\\n", ok ? "stands" : "CANNOT STAND", hero.at[0], hero.at[1], hero.at[2]); poses.drop(battle.ally.lance), crowd.leave(poses), gathered(); } play.hidden = getenv("HIDE") != nullptr; if (getenv("CUTS")) sscanf(getenv("CUTS"), "%f,%f,%f", &cuts.small, &cuts.plants, &cuts.coarse);
+            if (getenv("AT")) { f32 x, z; sscanf(getenv("AT"), "%f,%f", &x, &z); const bool ok = hero.put(ground, x, z); printf("LOOK %s at %.1f %.1f %.1f\\n", ok ? "stands" : "CANNOT STAND", hero.at[0], hero.at[1], hero.at[2]); battle.ally.weapons.drop(), crowd.leave(poses), gathered(); } play.hidden = getenv("HIDE") != nullptr; if (getenv("CUTS")) sscanf(getenv("CUTS"), "%f,%f,%f", &cuts.small, &cuts.plants, &cuts.coarse);
             if (getenv("SHADE")) play.settings.shade = atoi(getenv("SHADE")), play.settings.creases = getenv("CREASES") != nullptr, play.apply();
-            wear(getenv("ME") ? atoi(getenv("ME")) : play.settings.me); if (getenv("ALONE")) people.away = true; play.arrived = getenv("ARRIVED") ? atof(getenv("ARRIVED")) : 1e9f; play.rate = 59.6f; if (atof(getenv("YAW")) > -90) camera.yaw = hero.yaw = atof(getenv("YAW")); camera.pitch = atof(getenv("PITCH"));
+            wear(getenv("ME") ? atoi(getenv("ME")) : play.settings.me); if (getenv("CLASS")) play.settings.work = atoi(getenv("CLASS")), play.classed(), printf("LOOK he is a %s\\n", battle.self.work); if (getenv("ALONE")) people.away = true; play.arrived = getenv("ARRIVED") ? atof(getenv("ARRIVED")) : 1e9f; play.rate = 59.6f; if (atof(getenv("YAW")) > -90) camera.yaw = hero.yaw = atof(getenv("YAW")); camera.pitch = atof(getenv("PITCH"));
             play.say("Welcome to Eorzea!", Play::Hello);
             for (int i = 0; i < 30; i++) crowd.live(ground, &hero, 1 / 30.f), hero.step(ground, 0, 0, 0, 1 / 30.f);
             bool fixed = false; auto see = [&]() { if (walking && !fixed) camera.follow(hero.at, far, hero.body->tall * hero.size * .96f); pose(); };
@@ -40,6 +40,7 @@ if what == 'look':
                 if (*k == 'G') { for (Battle::Foe &f : battle.foes) printf("LOOK foe %s hp %d/%d state %d at %.1f %.1f gap %.2f bite %d act %d how %d\\n", Battle::kind(f.kind).name, f.hp, f.most, f.state, battle.body(f).at[0], battle.body(f).at[2], battle.gap(f), f.bite, battle.body(f).act.which, f.how); printf("LOOK he hp %d tp %u act %d much %.2f manner %d drawn %d engaged %d swing %.2f blow %d level %u exp %u speed %.2f\\n", battle.self.hp, battle.self.tp, hero.act.which, hero.act.much, hero.manner, battle.drawn, battle.engaged, battle.swing, battle.blow, battle.self.level, battle.self.exp, hero.speed); continue; }
                 if (*k == 'K') { battle.self.hp = 3; continue; }
                 if (*k == 'V') { battle.leve.take(getenv("LEVE") ? atoi(getenv("LEVE")) : 0); printf("LOOK a guildleve %s\\n", battle.begin(0) ? "begins" : "CANNOT begin"); continue; }
+                if (*k == 'b') { if (hero.body->acts[Body::Guard]) hero.perform(Body::Guard); continue; }
                 if (*k == 'P') { battle.self.tp = 3000; continue; }
                 if (*k == 'p') { static int n = 0; see(), play.show(.001f); draw(); char name[32]; sprintf(name, "p%d.ppm", n++); save(name, 1); flip(); continue; }
                 if (*k == 'F') { fixed = !fixed; continue; }

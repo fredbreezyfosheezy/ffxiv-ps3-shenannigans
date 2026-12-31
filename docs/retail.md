@@ -219,3 +219,18 @@ Local 1.23b files checked with the seven-body pack. Sea puk m002, yarzon m511 an
 ## Combat feedback, December 31
 
 Local install 1.23b. The packed actions for m002 use wss/base/0002 (63 and 33 frames, vertical roll) and 0003 (55 frames, horizontal spin). For m511 and m020 the a01 clips are 70 and 76 frames. The choice of motion for each ability is inferred. Bahamut lists Backflip and Tail Chase for sea puks. No fire move was added. The flashing red targets follow Fred’s description. Blink rate, vibration, audio choices and attack rules have not been timed against Windows.
+
+## Leve targets on the map
+
+December 31, 2026. Fred's recording at 330 to 333 s, 15 pictures a second, 2548 points wide. Points below are those of a screen of 1280.
+
+- Every target has a red dot about 7 across that stays as it is. It does not blink.
+- Round it a faint red ring of 25 to 28 closes in until it is as large as the dot, and gets more solid on the way. Then it begins anew, every 0.456 s.
+- There is no sign and no dark disc under it. Over the beast the leve sign stands beside the name.
+- Both pictures are in `client/sqwt/common/mapMarker.win32.gtex`: the dot at 500 to 510, 50 to 60, the ring at 220 to 240, 20 to 40.
+
+Ours goes from 27 to 9. How solid it is grows evenly, which is by eye.
+
+## Sword and shield
+
+December 31, 2026, from the local 1.23b install. Joints, frames, schedules and sounds stand in [equipment](equipment.md). Checked for all nine peoples: hand and stow joint lie on each other in the frame of the hand-over, and drawing and putting away agree within 5 cm. The recording shows a lancer only, so no picture of a gladiator was compared.

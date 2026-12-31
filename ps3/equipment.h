@@ -1,9 +1,9 @@
 #pragma once
 #include <cstring>
 
-// The last 100 bytes of the fight pack header. All numbers here are single bytes.
+// How a weapon is held: 100 bytes for each of SETS in fight.py. In older fight packs there is one of them, at the end of the head. All numbers here are single bytes.
 struct Equipment {
-    enum Mount { Left, Back, Right, Hidden };
+    enum Mount { Left, Back, Right, Hidden, Hip, Mounts };
     enum { Slots = 2 };
     struct Item {
         unsigned model, drawn, stowed, percent;
@@ -14,7 +14,7 @@ struct Equipment {
     Blow blows[3] = {{8,11,13}, {6,10,13}, {5,9,11}};
     unsigned count = 1, draw = 0, sheathe = 0;
     bool custom = false;
-    char name[25] = "Bone Harpoon";
+    char name[25] = "Bone Harpoon", other[25] = {}; // other: what is in the other hand
 
     bool fits(unsigned right, unsigned left) const {
         if (!custom || (left && left != right)) return true;
@@ -23,7 +23,7 @@ struct Equipment {
         return true;
     }
 
-    bool read(const void *bytes, unsigned models) {
+    bool read(const void *bytes, unsigned models, bool hips = false) { // hips: whether the pack says how something hangs there
         const auto *p = static_cast<const unsigned char *>(bytes);
         Equipment set;
         if (models <= 3) return false;
@@ -36,7 +36,7 @@ struct Equipment {
             item = {a[0], a[1], a[2], a[3]};
             // Entries 0–2 and 4–6 are reserved for beasts, even on older maps.
             if (item.model >= models || (item.model != 3 && item.model < 7) || !item.percent ||
-                (item.drawn != Left && item.drawn != Right) || item.stowed > Hidden) return false;
+                (item.drawn != Left && item.drawn != Right) || item.stowed > (hips ? Hip : Hidden)) return false;
         }
         if (set.count == 2) {
             const Item &a = set.items[0], &b = set.items[1];

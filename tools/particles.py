@@ -8,7 +8,7 @@ import sys
 PACKS = ('wsc/1030', 'wsc/1032', 'wsc/0039', 'wsc/1031', 'abl/0689')
 # The client plays one strength, one kind of attack and one result for every hit (0x7a19e1). The order is Hits::Set in ps3/hits.h.
 SHARED = 'data/15/D9/00/00.DAT'
-HITS = ('dkpv_l', 'dkpv_crit', 'dkdt_norm', 'dkdt_kill', 'dkpa_totu', 'dkpa_da', 'dmt_sway')
+HITS = ('dkpv_l', 'dkpv_crit', 'dkdt_norm', 'dkdt_kill', 'dkpa_totu', 'dkpa_da', 'dmt_sway', 'dkpa_zan')
 
 
 def word(data, at):
