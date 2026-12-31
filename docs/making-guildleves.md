@@ -2,13 +2,13 @@
 
 For an agent, or anybody, who is asked to make one. Read `AGENTS.md` first, then this page from top to bottom, then `ps3/leve.h`: it is short, and all the rules of a leve are in it. How fights work is in [battle](battle.md).
 
-The leves are a table, `Leve::plate` in `ps3/leve.h`. So far it has one row, "Eggs for Cedarwood". Find out which kind of work you have been given:
+The leves are a table, `Leve::plate` in `ps3/leve.h`. The first of seven rows is "Eggs for Cedarwood". Find out which kind of work you have been given:
 
 | Work | Where to go |
 | --- | --- |
 | Another leve of the same kind: fell so many beasts in a place | "Adding one". One row, no other code |
 | Change one: text, pay, number, place | Its row |
-| Another beast than a dodo | "Choosing beasts and numbers", the last point. Before the leve and by itself |
+| A beast outside the table | "Choosing beasts and numbers", the last point. Before the leve and by itself |
 | Another kind of goal: guard, collect, one that flees | "Another kind of goal". Ask Fred first |
 
 ## The order to give
@@ -105,14 +105,14 @@ Search for the name. Line numbers move.
 
 ## Choosing beasts and numbers
 
-There are three bodies, all of one dodo: 0 lesser, 1 ordinary, 2 fat. `size` makes them larger. A row of `kind` is name, name within a sentence, body, level, HP, strength of a bite, experience, size. The level in that row is not used for beasts of a leve: they get the level of the leve.
+Dodos use bodies 0 to 2. The spear stays at 3. Sea puk, yarzon scavenger and nestling buzzard use bodies 4 to 6 and kinds 5 to 7 respectively. `size` makes them larger. A row of `kind` is name, name within a sentence, body, level, HP, strength of a bite, experience, size. The level in that row is not used for beasts of a leve: they get the level of the leve.
 
 What is known to work with a lancer of level 11 and the companion: six beasts with 210 HP and bites of 17, at levels 10, 12 and 14, take 127 to 225 seconds. Alone it takes 136 to 263, and at level 14 he came down to 97 of 342 HP. An ordinary Old Stumpfoot has 640 HP and bites of 29. Start from these and change one number at a time.
 
 - Every beast also pays its own experience when it falls. Count that in before setting `exp`.
 - `quick` has to be reachable, but not by everybody.
 - **No more than 42 people and beasts on a map** (`Most` in `main.cpp`), with him, his companion and the levemete. `Battle::most` keeps the places free by leaving out townspeople, for the largest goal on the map. The rules check allows up to 8.
-- **Another beast** out of the game is work of its own: a row in `THINGS` in `tools/fight.py`, **behind the spear**, because the spear is `gear.bodies[3]` in several places. The names of its motions have to match `BEAST` and `BITES` there, and it needs its sounds in `tools/sound.py`: today every beast calls like a dodo. It costs video memory as well, and Limsa has 3.8 MB left. Do that first and by itself, then the leve.
+- **Another beast** out of the game is work of its own: a row in `THINGS` in `tools/fight.py`, **behind the spear**, because the spear is `gear.bodies[3]` in several places. The names of its motions have to match `BEAST` and `BITES` there, and it needs its sounds in `tools/sound.py`: update `Cues::beast` too. Check video memory in Limsa, especially after the three new hunts. Do that first and by itself, then the leve.
 
 ## Another kind of goal
 

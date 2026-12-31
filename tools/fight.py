@@ -13,8 +13,9 @@ import numpy as np
 import chara, xiv1, xivchar
 
 MONSTER, WEAPON = 'client/chara/mon/%s/', 'client/chara/wep/%s/'
-# The folder, its clothes, and which one of their pictures. All three dodos are one model. The last one is Johnny's Bone Harpoon.
-THINGS = (('mon', 'm032', 'e001', 0), ('mon', 'm032', 'e001', 1), ('mon', 'm032', 'e001', 2), ('wep', 'w161', 'e001', 0))
+# The folder, its clothes, and which one of their pictures. All three dodos are one model. Keep Johnny's Bone Harpoon at 3. The hunts follow it in Battle::kind order.
+THINGS = (('mon', 'm032', 'e001', 0), ('mon', 'm032', 'e001', 1), ('mon', 'm032', 'e001', 2), ('wep', 'w161', 'e001', 0),
+          ('mon', 'm002', 'e001', 0), ('mon', 'm511', 'e001', 0), ('mon', 'm020', 'e001', 0))
 # With the weapon in the hand he stands, starts, runs, stops and turns in another way. The names on the left are those of MOTIONS in chara.py,
 # in whose place these come. On the right the file of motions and the name in it.
 # Target-relative loops. Only the forward start and stop have standalone clips in this set.
@@ -71,7 +72,15 @@ class Thing(chara.Character):
         if kind == 'mon':
             files = {}
             self.motions = xivchar.Motions(load('act/emp_emp/bid/base/0000'))
-            self.more = list(listed(files, os.path.join(base, 'act/emp_emp'), BEAST, BITES))
+            # Some beasts have only one set of travelling loops, even when calm.
+            for name in chara.MOTIONS[1:3]:
+                if name not in self.motions:
+                    self.motions[name] = dict.__getitem__(self.motions, BEAST[name][1])
+            # Only the dodo uses its special attacks. The buzzard drops, then lands.
+            attacks = BITES if folder == 'm032' else {k: v for k, v in BITES.items() if k not in ('slash', 'thrust', 'able')}
+            if folder == 'm020':
+                attacks['fall'] = (('bid/base/0000', 'cbbm_ft_ded_1'), ('bid/base/0000', 'cbbm_ft_ded_3'))
+            self.more = list(listed(files, os.path.join(base, 'act/emp_emp'), BEAST, attacks))
         for i, mesh in enumerate(model.meshes):
             self.add('top', model, i, mesh, pictures)
         for m in self.meshes:
@@ -87,11 +96,18 @@ class Thing(chara.Character):
         if key not in self.pictures:
             out, shine = chara.picture(pictures[maps['d']]).copy(), chara.picture(pictures[maps['s']])
             # What one can see through stands in the red of a beast's shine, and in the last part of a weapon's.
-            out[..., 3] = chara.fit(shine[..., :1] if self.kind == 'mon' and 'hir' in key else shine[..., 3:] if self.kind == 'wep' else np.ones_like(shine[..., 3:]), out)[..., 0]
+            out[..., 3] = chara.fit(shine[..., :1] if self.kind == 'mon' and ('hir' in key or self.wears['body'] == 'm020') else shine[..., 3:] if self.kind == 'wep' else np.ones_like(shine[..., 3:]), out)[..., 0]
             self.pictures[key] = np.clip(out, 0, 1)
             much = np.clip(shine[..., 1] * (1.6 if self.kind == 'mon' else .8), 0, 1)
             self.shines[key] = np.concatenate([np.repeat(much[..., None], 3, 2), np.ones_like(shine[..., :1])], 2)
-            self.bumps[key] = pictures[maps['n']]
+            bump = pictures[maps['n']]
+            # These three travel in memory even in Limsa. Keep their gloss and normals at diffuse resolution.
+            if self.kind == 'mon' and self.wears['body'] != 'm032':
+                self.shines[key] = chara.fit(self.shines[key], out)
+                if bump.width > out.shape[1]:
+                    normal = chara.fit(chara.picture(bump), out)
+                    bump = xiv1.Texture('dxt1', out.shape[1], out.shape[0], [chara.squeezed(normal, False)], False)
+            self.bumps[key] = bump
         return key
 
     def stand(self):

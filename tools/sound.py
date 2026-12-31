@@ -63,11 +63,12 @@ def effect(path, slot=0):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('game', type=Path)
+    parser.add_argument('--effects-only', action='store_true')
     args = parser.parse_args()
     work = Path(__file__).resolve().parents[1]/'work'
     scratch = work/'scratch'
     scratch.mkdir(parents=True, exist_ok=True)
-    for song in (21, 25, 53, 59, 62, 66):
+    for song in () if args.effects_only else (21, 25, 53, 59, 62, 66):
         data = music(args.game/f'data/07/FE/00/{song:02X}.DAT')
         (work/f'music{song}.ogg').write_bytes(data)
     # The order of Cues::Sound in cues.h. The caster and target sounds come from the five skill schedules.
@@ -79,10 +80,13 @@ def main():
     effects += one(0x5df60000, 6, 5, 3)  # The spear
     effects += one(0x36720000, 0x84, 0x85, 0xc5, 0xc6, 0x87, 0x83)  # The dodo
     effects += [(base + n, (slot,)) for base in (0x5b320000, 0x5b3b0000) for n, slot in ((2, 1), (3, 1), (5, 0))]  # Two voices
-    if sum(len(slots) for _, slots in effects) != 49:
+    for model in ('m002', 'm511', 'm020'):
+        table = (args.game/f'client/chara/mon/{model}/equ/e001/top_snd/0000').read_bytes()
+        effects += [(struct.unpack_from('<I', table, slot * 4)[0], (0,)) for slot in (32, 99, 35, 31)]
+    if sum(len(slots) for _, slots in effects) != 61:
         raise ValueError('Cues::Sound says otherwise')
     with (work/'effects.pcm').open('wb') as pack:
-        pack.write(b'SFX3')
+        pack.write(b'SFX4')
         for number, slots in effects:
             path = args.game/'data'/('/'.join(f'{b:02X}' for b in number.to_bytes(4, 'big'))+'.DAT')
             name = f'{number:08x}'

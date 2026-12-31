@@ -56,6 +56,14 @@ A good way to share: one makes the pack and its page in `docs/`, the other makes
 
 ## Entries
 
+### December 31, 2026, sea puks, yarzons and buzzards (Codex)
+
+Appended three level 10 hunts after the four dodo plates. New beasts appear during their hunt only. Rebuild fight.chr and effects.pcm together. The Mac has a Lower La Noscea pack, effects only and Viewer.elf. Rules for all seven, 61 sound clips, 52 new motion clips and three PS3 syntax configurations checked. Viewer linked with unused code warnings. Extra video memory estimated at 2.21 MiB. Docker unavailable, no play-through, pictures, RPCS3 or PS3. Check the seven offers, wing edges, buzzard landing, sounds, hit timing and Limsa memory next.
+
+### December 31, 2026, three more Cedarwood guildleves (Codex)
+
+Appended Seed Money, A Toll in Fish and Against the Grain after Eggs for Cedarwood. All start at level 10. The Mac rules check passed all four. Docker did not answer for syntax and there were no map packs. No viewer, RPCS3 or console run. Check the four offers, marked birds and bonus times in Lower La Noscea next.
+
 ### December 31, 2026, room for more guildleves (Claude)
 
 Everything about a leve is one row in `Leve::plate`. Idrielle shows a list first. Beasts of a leve are marked one by one, no longer by their kind. The saved `leve` is the row counted from 1, so what was saved before still means the first one. [The guide](making-guildleves.md) is shorter by the steps that are done now.

@@ -8,8 +8,10 @@ Open **Fly in PS3 Viewer.command**. The mine has no song assigned. Under Support
 
 The SEDBSSCF files used here are little-endian. At 0x34 is the stream count, at 0x3c a pointer to the table of stream offsets. At the first offset are seven 32-bit words for byte count, channels, sample rate, codec, two loop fields and the size of the extra header. Data follows 32 bytes plus that size.
 
-* 12 has a Microsoft ADPCM format block with its own coefficient pairs. Each block begins with predictor indices, steps and two samples per channel. Decode high nibble first. effects.pcm starts with SFX3. Each of 49 clips, in the order of `Cues::Sound`, has a big-endian rate, channel count and sample count in 32-bit words followed by signed big-endian 16-bit samples.
+* 12 has a Microsoft ADPCM format block with its own coefficient pairs. Each block begins with predictor indices, steps and two samples per channel. Decode high nibble first. effects.pcm starts with SFX4. Each of 61 clips, in the order of `Cues::Sound`, has a big-endian rate, channel count and sample count in 32-bit words followed by signed big-endian 16-bit samples.
 * 6 can hold plain Ogg Vorbis. Only the six listed streams are used. All six end one sample beyond LoopEnd. LoopStart and LoopEnd in the Vorbis comments are sample positions. The outer fields are unsuitable for seeking by sample.
+
+Use `--effects-only` to rebuild just the effects. The last twelve clips are a call, a strike, pain and a fall for each of the sea puk, yarzon and buzzard. The two attacks share their sounds. The old SFX3 pack needs rebuilding.
 
 ## When they play
 

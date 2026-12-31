@@ -2,7 +2,7 @@
 
 A new client for the original FINAL FANTASY XIV, for one player offline, with AI companions. It reads the files of your own 1.23b install. Square Enix's program does not run on the PS3, and nothing here is translated from it.
 
-Started December 29, 2026. So far it is five maps to walk around in, dodos to fight, and a first guildleve with a companion, with no server and no sign-in. See [the 1.23b comparisons](docs/retail.md) for the offline reference workflow.
+Started December 29, 2026. So far it is five maps to walk around in, four kinds of beast to fight, and seven Cedarwood guildleves with a companion, with no server and no sign-in. See [the 1.23b comparisons](docs/retail.md) for the offline reference workflow.
 
 **New here?** [Getting started](docs/getting-started.md) says what you need to bring, first of all your own 1.23b install, and how to build it. Agents such as Codex and Claude Code find their rules in [AGENTS.md](AGENTS.md).
 
@@ -31,7 +31,7 @@ On the PS3 and in RPCS3:
 | L1 | Run on by himself. Either stick steers. Once more, or left stick back: stop | |
 | R1 | Take the spear in the hand, or put it away | Faster |
 | ✕ | Next to somebody: aim at them. Once more: talk to them | Next spot |
-| ✕ | Up to 16 m from a dodo: aim at it. Once more: fight it. Living dodos keep a gap even if you hold forward. Damage digits appear together and bounce from left to right. After that: use the skill that is chosen | |
+| ✕ | Up to 16 m from a beast: aim at it. Once more: fight it. Living beasts keep a gap even if you hold forward. Damage digits appear together and bounce from left to right. After that: use the skill that is chosen | |
 | ←, → | Aim at the next one who stands as near. With the spear in the hand: choose a skill | |
 | ↑, ↓ | With the spear in the hand: the next enemy | |
 | ○ | Stop fighting, and then let go of the one aimed at | |
@@ -65,6 +65,8 @@ That needs Python 3 with numpy and Pillow, and a C and C++ compiler. `work/` and
 | Scenery texture quality | In **Configuration**, press ←, → or ✕. Normal keeps the original filtering. High favours finer colour detail and raises filtering on sloping surfaces from 4× to 8×. Very High goes further with 16×. Try High first and watch for shimmer in the grass while moving. The choice is saved when the menu closes |
 | Out of focus | On all five maps the view softens from 25 to 195 m, with the game's own blend and a strength of 0.45 measured on the recording. The game has seven numbers for this, but no map looked at sets them, so the distances are the client's own defaults. **On the console** it costs 1.7 ms |
 | Motion blur | What goes by is drawn out as by the shutter of a camera. Fred's idea, after the games of that console. It takes the place of the last step of the blur in the distance. See `docs/shadows.md`. **On the console** it costs 1 to 2.5 ms while the view turns. New, and not yet run on a chip: arms, legs, spears and bodies near the camera are drawn out along their own movement |
+| Cedarwood hunts | A Puk Too Far (5 sea puks), Eight Legs Too Many (4 yarzon scavengers), Death from Above (6 nestling buzzards). Take one from Idrielle and begin at level 10 in the Journal. The beasts appear only during their hunt. Rebuild both `fight.chr` and `effects.pcm` for these hunts. Play-through pending. |
+| More Cedarwood guildleves | Seed Money, A Toll in Fish and Against the Grain. Take one from Idrielle and choose level 10, 12 or 14 in the Journal. Rules checked only. |
 | First guildleve | "Eggs for Cedarwood": take the plate from Idrielle by the docks of Limsa or in Cedarwood, begin it in the journal, fell six dodos within 30 minutes, be paid. Three levels. K'rhesa Volh walks and fights beside him. Played through and drawn at the desk. **Not yet run in RPCS3 or on the console.** See `docs/battle.md` |
 | Gear | Seven places. The clothes come off Johnny Carbuncle only, the spear off everybody. Defense changes with it. **Not yet run in RPCS3 or on the console** |
 | Deep shadows | Fred's wish: people, beasts and the spear throw shadows of their own shape, three rings instead of two (20, 60 and 180 m), darker shade. Deep also gives shaded surfaces directional sky light. Dark creases soften the ambient occlusion on scenery before characters are drawn. Dodos keep their breast feathers at every distance. See `docs/shadows.md`. **On the console** Deep costs 0.8 to 1.8 ms more than Light, and the creases 3 to 3.5 |
@@ -86,14 +88,14 @@ That needs Python 3 with numpy and Pillow, and a C and C++ compiler. `work/` and
 | Weight | Ordinary travel uses the client's fallback speed curves and a three-tick walk delay. Direction changes before the body finishes turning. Look for foot sliding when stopping. [Movement checks](docs/retail.md) |
 | Face lighting | Reduced the skin highlight on faces. The eyes keep their shine. See [characters](docs/characters.md). |
 | Battle interface | Animated damage gauges and cooldown rings of our own. Skill icons in the order of the recording. Preview Battle voice and Menu close under Start → Support Desk. Turn effects off under Start → Configuration → Sound effects. [Details](docs/interface.md) |
-| [Sound](docs/sound.md) | Music for four maps and battles, menu sounds, footsteps, spear swings and hits, five lancer skills, dodos and two player voices, all from the install. The mine has no music. Prepare with `python3 tools/sound.py "$HOME/Games/FINAL FANTASY XIV"` |
-| Offline play | Local fights, progress, and one guildleve with a companion. Ambient sound and more guildleves still to come. See the [retail audit](docs/retail.md) |
+| [Sound](docs/sound.md) | Music for four maps and battles, menu sounds, footsteps, spear swings and hits, five lancer skills, four kinds of beast and two player voices, all from the install. The mine has no music. Prepare with `python3 tools/sound.py "$HOME/Games/FINAL FANTASY XIV"` |
+| Offline play | Local fights, progress, and seven guildleves with a companion. Ambient sound and more guildleves still to come. See the [retail audit](docs/retail.md) |
 
 ## Folders
 
 | Folder | What is in it |
 | --- | --- |
-| `tools/` | `xiv1.py` reads the game's files, `pack.py` makes a pack of a map, `far.cpp` adds simpler models for the distance with the meshoptimizer library, `xivchar.py` and `chara.py` read characters and put one together, `slim.cpp` makes simpler bodies of it, `fight.py` packs the dodos, the spear and the motions for fighting, `sky.py` reads the sky and the light of a day, `walls.cpp` puts the game's collision together and finds where one can walk, `lamps.py` and `lamps.cpp` what the lamps light, `seen.cpp` what can be seen from where (with `ground.cpp`, which guesses the ground from the scenery), `ui.py` packs the windows, letters, skill pictures and parchment maps, `maps.py` runs all of them for both viewers. `look.c` draws a pack of `pack.py` without a graphics card, `spots.c` finds places to stand |
+| `tools/` | `xiv1.py` reads the game's files, `pack.py` makes a pack of a map, `far.cpp` adds simpler models for the distance with the meshoptimizer library, `xivchar.py` and `chara.py` read characters and put one together, `slim.cpp` makes simpler bodies of it, `fight.py` packs the beasts, the spear and the motions for fighting, `sky.py` reads the sky and the light of a day, `walls.cpp` puts the game's collision together and finds where one can walk, `lamps.py` and `lamps.cpp` what the lamps light, `seen.cpp` what can be seen from where (with `ground.cpp`, which guesses the ground from the scenery), `ui.py` packs the windows, letters, skill pictures and parchment maps, `maps.py` runs all of them for both viewers. `look.c` draws a pack of `pack.py` without a graphics card, `spots.c` finds places to stand |
 | `ps3/` | The PS3 viewer. `ui.h` puts the interface together, `play.h` says what it shows and what the buttons do, `folk.h` who the people are and what they say, `walls.h` what he bumps into, `lamps.h` the light of the lamps. `rsxutil`, `local.h` and `split.py` come from the Vana port, with its lessons about a real console's RSX |
 | `ps3/desk/` | Runs the PS3 viewer without a PS3, on an emulated PowerPC: `check.sh`, or `docker.sh` on the Mac. `shaders.py` runs compiled shaders and checks what they work out. The kit on this Mac has the `rsx-cgc` of December 17 to 22, 2026 (PSL1GHT 90882e3 to d39070a), which is stricter than later ones: compile with that one before sending shaders over |
 | `docs/` | What the files look like (`formats.md`, `characters.md`, `sky.md`), how the shadows and the blur are made (`shadows.md`), the lamps (`lamps.md`), the collision (`collision.md`), the interface (`interface.md`), how people move and swing (`motion.md`), and fighting (`battle.md`), and what comes from where |

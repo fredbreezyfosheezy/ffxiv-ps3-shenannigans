@@ -42,9 +42,27 @@ The lancer stops approaching within spear reach. A living dodo and a person leav
 
 How to make another one: [making guildleves](making-guildleves.md).
 
-`ps3/leve.h` has the rules and a table of plates, with one row so far, and knows nothing of beasts. `battle.h` puts six Eggbreaker Dodos around (575, -40) in Lower La Noscea and counts them. `play.h` has the windows. How it goes follows Fred's recording: levemete, plate, difficulty, 30 minutes, a count, the reward. What it is about, whom it is for and what it pays is ours.
+`ps3/leve.h` has the rules and a table of plates, with seven rows, and knows nothing of beasts. `battle.h` puts the first plate’s six Eggbreaker Dodos around (575, -40) in Lower La Noscea and counts them. `play.h` has the windows. How it goes follows Fred's recording: levemete, plate, difficulty, 30 minutes, a count, the reward. What it is about, whom it is for and what it pays is ours.
 
 - It can be begun within 58 m of that place. The stand in Cedarwood is within it. Levels 10, 12 and 14 pay 240, 360 and 480 gil and 900, 1,350 and 1,800 experience, and 100 gil more if done within five minutes.
+The three other dodo hunts use the same 30 m circle, 58 m starting distance and 30 minute limit. Pay below is for level 10, before experience from each kill. Levels 12 and 14 add half the base pay per step. The time bonus is 80 gil. These times still need a play-through.
+
+| Plate | Marked beasts | Gil | Experience | Bonus within |
+| --- | --- | --- | --- | --- |
+| Seed Money | 4 lesser dodos | 140 | 500 | 90 s |
+| A Toll in Fish | 5 dodos | 220 | 750 | 120 s |
+| Against the Grain | 3 fat dodos | 200 | 650 | 105 s |
+
+The three new hunts use the same clearing and level choices. Only the marked beasts appear for these jobs. Each has two ordinary attacks. The special headbutt and leap stay with the dodos. The bonus is 100 gil. Pay increases by half the base amount per step.
+
+| Plate | Targets | HP each at 10 | Hit | EXP per kill | Gil | EXP on completion | Bonus within |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A Puk Too Far | 5 sea puks | 200 | 16 | 140 | 210 | 750 | 120 s |
+| Eight Legs Too Many | 4 yarzon scavengers | 285 | 21 | 200 | 230 | 800 | 120 s |
+| Death from Above | 6 nestling buzzards | 185 | 16 | 130 | 240 | 900 | 150 s |
+
+The new models use 512 px normals and gloss. From the Mac packs, pictures add 2,009,472 bytes. With indices and vertex colours and coordinates, the extra video memory comes to 2.21 MiB before allocator overhead. None increases the largest pose at any distance. Check Limsa on hardware.
+
 - When time is up, or he leaves the map, it has failed, and he may begin again with the same plate. If he falls, he keeps what he has done.
 - A plate that is taken is kept in `settings.txt` (`leve`, its row counted from 1), one that runs is kept as taken. `gil` and `leves` (how many are done) are there too.
 
@@ -52,9 +70,9 @@ How to make another one: [making guildleves](making-guildleves.md).
 
 **Defense.** Every piece of gear has some (8, 18, 7, 12, 9, 3, together 57). Damage is multiplied by 157 / (100 + defense), so fully dressed all is as it was. Ours.
 
-Played on the Mac with the real maps and bodies, by a program that walks up and uses every skill: with her 127 to 225 seconds, alone 136 to 263, won all six times. Alone at level 14 he came down to 97 HP. Whether it is too easy is for Fred to say.
+Eggs for Cedarwood was played on the Mac with the real maps and bodies, by a program that walks up and uses every skill: with her 127 to 225 seconds, alone 136 to 263, won all six times. Alone at level 14 he came down to 97 HP. Whether it is too easy is for Fred to say.
 
-Check: `c++ -std=gnu++17 -O2 ps3/desk/leve.cpp -o work/scratch/leve-check && work/scratch/leve-check`. The self test in the viewer plays one in Lower La Noscea; look for `a guildleve:` in the log.
+Check: `c++ -std=gnu++17 -O2 ps3/desk/leve.cpp -o work/scratch/leve-check && work/scratch/leve-check`. The self test in the viewer plays every plate in Lower La Noscea; look for `a guildleve:` in the log.
 
 ## Moving around a target
 

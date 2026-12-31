@@ -24,10 +24,13 @@ struct Battle {
         return act == Body::Slash ? 29 : act == Body::Thrust ? 30 : act == Body::Hit3 ? 11 : 13;
     }
     struct Kind { const char *name, *plain; u32 body, level, hp, hits, exp; f32 size; };
-    enum { Kinds = 5 };
+    enum { Kinds = 8 };
     static const Kind &kind(u32 i) {
         static const Kind all[Kinds] = {{"Lesser Dodo", "lesser dodo", 0, 9, 170, 15, 130, .84f}, {"Dodo", "dodo", 1, 11, 230, 19, 190, 1}, {"Fat Dodo", "fat dodo", 2, 12, 310, 23, 260, 1.14f}, {"Old Stumpfoot", "Old Stumpfoot", 2, 14, 640, 29, 1200, 1.75f},
-                                   {"Eggbreaker Dodo", "eggbreaker dodo", 1, 10, 210, 17, 140, .94f}}; // The last ones are for guildleves, see Leve::Plate::kind.
+                                   {"Eggbreaker Dodo", "eggbreaker dodo", 1, 10, 210, 17, 140, .94f},
+                                   {"Sea Puk", "sea puk", 4, 10, 200, 16, 140, 1},
+                                   {"Yarzon Scavenger", "yarzon scavenger", 5, 10, 285, 21, 200, .8f},
+                                   {"Nestling Buzzard", "nestling buzzard", 6, 10, 185, 16, 130, 1}}; // The last ones are for guildleves, see Leve::Plate::kind.
         return all[i];
     }
     struct Home { const char *map; u32 kind; f32 x, z; };
@@ -165,7 +168,7 @@ struct Battle {
     bool nearLeve() const { const f32 x = hero.at[0] - leve.is().x, z = hero.at[2] - leve.is().z; return here == leve.is().map && x * x + z * z < leve.is().near * leve.is().near; }
     static bool marked(const Foe &f) { return f.marked; }
     void mark(u32 count) { // Its beasts come, somewhere he can walk to.
-        if (gear.bodies.size() < 4) return;
+        if (gear.bodies.size() <= kind(leve.is().kind).body) return;
         crowd.reach(ground, hero.at[0], hero.at[2], 55);
         const Leve::Plate &is = leve.is();
         const u32 level = leve.level(), hp = kind(is.kind).hp * (100 + 30 * leve.stars) / 100;
@@ -180,7 +183,12 @@ struct Battle {
         if (count) printf("VIEW no room for %u of the beasts of the guildleve\n", count);
     }
     bool begin(u32 stars) {
-        if (fallen || !nearLeve() || !leve.begin(stars)) return false;
+        if (fallen || !nearLeve()) return false;
+        if (gear.bodies.size() <= kind(leve.is().kind).body) {
+            tell(Theirs, "This hunt needs a newer fight.chr.");
+            return false;
+        }
+        if (!leve.begin(stars)) return false;
         clear();
         mark(leve.is().goal), lit = 0, memcpy(node, hero.at, sizeof node);
         if (drawn && !fighting()) draw(false);
@@ -469,7 +477,7 @@ struct Battle {
         tell(Mine, "%s%s hits the %s%s for %d points of damage.", critical ? "Critical! " : "", plain ? "Your attack" : skill(with).name, k.plain, front ? "" : behind ? " from behind" : " from the side", n);
         if (plain) cues.play(Cues::Impact); // A skill brings its own.
         if (!f.hp) return kill(f);
-        if (f.bite < 0) cues.play(Cues::Pain);
+        if (f.bite < 0) cues.beast(k.body, Cues::Pain);
         if (with == HeavyThrust && chance() < .75f) f.dazed = 4, tell(Good, "The %s is dazed.", k.plain);
         if (!plain || critical) f.bite = -1, p.perform(reaction(p, hero));
         else if (p.act.which < 0 || p.busy(Body::Draw)) p.perform(reaction(p, hero)), p.act.most = .5f;
@@ -581,7 +589,7 @@ struct Battle {
             if (home < 1.5f) f.state = Calm, f.hp = f.most, f.how = 0, f.wait = 4;
             return go(f, hx, hz, 2, seconds);
         case Dead:
-            if (f.dead < 10.f / 30 && f.dead + seconds >= 10.f / 30) cues.play(Cues::Fall);
+            if (f.dead < 10.f / 30 && f.dead + seconds >= 10.f / 30) cues.beast(k.body, Cues::Fall);
             f.dead += seconds, p.step(ground, 0, 0, 0, seconds);
             if (marked(f) || f.dead < 45 || x * x + z * z < 36) return; // Those of a guildleve do not come back.
             p.act.which = -1, p.last.clear(), p.ghost = false, p.shown = 0, p.manner = Body::Peace, p.put(ground, f.home[0], f.home[2]), poses.drop(p);
@@ -596,8 +604,8 @@ struct Battle {
             const bool first = f.bite == Body::Hit1;
             const float call = first ? 17 : 15;
             if (p.busy(f.bite)) {
-                if (before < call && p.into() >= call) cues.play(first ? Cues::Cry : Cues::Call);
-                if (before < 18 && p.into() >= 18) cues.play(first ? Cues::Bite : Cues::Peck);
+                if (before < call && p.into() >= call) cues.beast(k.body, first ? Cues::Cry : Cues::Call);
+                if (before < 18 && p.into() >= 18) cues.beast(k.body, first ? Cues::Bite : Cues::Peck);
             }
             const f32 frame = f.bite == Body::Hit1 ? 19 : 27;
             if (!f.hit && p.busy(f.bite) && p.into() >= frame) f.hit = true, hurt(f);
@@ -613,7 +621,7 @@ struct Battle {
             if (fabsf(Person::wrap(way - p.yaw)) > .25f) p.turnTo(way);
             if (f.next < 0 && aside(p, him) < .6f && !p.busy(Body::Draw)) {
                 f.next = 4.2f, f.hit = false, f.bites++;
-                f.bite = f.bites % 4 == 0 ? f.bites % 8 ? Body::Slash : Body::Thrust : f.bites % 3 == 0 ? Body::Hit2 : Body::Hit1;
+                f.bite = k.body < 3 && f.bites % 4 == 0 ? f.bites % 8 ? Body::Slash : Body::Thrust : f.bites % 3 == 0 ? Body::Hit2 : Body::Hit1;
                 p.perform(f.bite);
             }
         }

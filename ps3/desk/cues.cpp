@@ -20,6 +20,12 @@ int main(int argc, char **argv) {
     cues.enabled = false, cues.play(Cues::Hurt2);
     assert(!cues.pending);
     cues.enabled = true;
+    cues.beast(0, Cues::Cry), cues.beast(2, Cues::Peck);
+    assert(cues.pending.exchange(0) == (uint64_t(1) << Cues::Cry | uint64_t(1) << Cues::Peck));
+    for (unsigned body = 4; body <= 6; body++) {
+        for (int sound = Cues::Cry; sound <= Cues::Fall; sound++) cues.beast(body, Cues::Sound(sound));
+        assert(cues.pending.exchange(0) == uint64_t(15) << (Cues::Puk + 4 * (body - 4)));
+    }
     for (int i = 0; i < Cues::Total; i++) cues.play(i);
     assert(cues.pending == (uint64_t(1) << Cues::Total) - 1);
     cues.take();

@@ -209,3 +209,7 @@ What the recording shows, in order: levemete's menu, "Leve Selection", a window 
 Ours follows that order. Different on purpose: no allowances, and a failed plate can be begun again at once. The levemete lists the leves there are, so far one. Not done: aetheryte nodes, the game's own light for beginning and end, its jingles, and items as reward.
 
 Console, log of 12:55 on December 31: 30.0 pictures a second with the setting of 30, and the test ended with 0 errors. That is the build before this one.
+
+## Three Cedarwood hunts, December 31
+
+Local 1.23b files checked with the seven-body pack. Sea puk m002, yarzon m511 and buzzard m020 have battle travel loops but lack the two calm travel loops. We reuse the battle loops. Attack A and B first clips last 29/28, 40/37 and 37/45 frames respectively. The buzzard fall joins ft_ded_1 and ft_ded_3. Sound slots 32, 99, 35 and 31 come from each top_snd/0000. Slot meanings, strike timing, buzzard transparency and the fall transition need visual and listening checks. These are local choices, not measured Windows behaviour.

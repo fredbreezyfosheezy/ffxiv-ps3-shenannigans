@@ -46,3 +46,11 @@ Johnny's looks, the grip and size of the spear and the parts of faces come from 
 ## The first guildleve, December 31
 
 The plate, its frame and the signs are icons of Fred's install, picked at build time. The order of events, the windows and the places on the screen come from his recording. The text, the people's names, the rules of the companion, the pay and defense are our own.
+
+## Three more Cedarwood guildleves, December 31
+
+Seed Money, A Toll in Fish and Against the Grain have original requests, counts, pay and bonus times. They use the existing dodos and the clearing from Eggs for Cedarwood.
+
+## Three Cedarwood hunts, December 31
+
+Bahamut’s Lower La Noscea mobs, mob pools and actor_class_graphic tables supplied species and model numbers only. Models, actions and sound tables come from the local install. The requests, rewards, scaling, counts and choice of look 0000 are ours.
