@@ -40,6 +40,8 @@ The lancer stops approaching within spear reach. A living dodo and a person leav
 
 ## The first guildleve
 
+How to make another one: [making guildleves](making-guildleves.md).
+
 `ps3/leve.h` has the rules of the plate and knows nothing of beasts. `battle.h` puts six Eggbreaker Dodos around (575, -40) in Lower La Noscea and counts them. `play.h` has the windows. How it goes follows Fred's recording: levemete, plate, difficulty, 30 minutes, a count, the reward. What it is about, whom it is for and what it pays is ours.
 
 - It can be begun within 58 m of that place. The stand in Cedarwood is within it. Levels 10, 12 and 14 pay 240, 360 and 480 gil and 900, 1,350 and 1,800 experience, and 100 gil more if done within five minutes.

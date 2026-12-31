@@ -23,7 +23,7 @@ For whoever wants to build this, by hand or with Codex or Claude Code. The code 
 5. **Make the other maps**: the same as step 2 without `mine`. That takes long. The guildleve needs `lower-la-noscea`.
 6. **Play.** In the shell where `PS3DEV` and `RPCS3` are set: `bash "Fly in PS3 Viewer.command"`. For the console: `bash "Send Viewer to PS3.command"`. A double click in Finder does not see what you have set in a shell.
 
-Buttons are in the [README](../README.md). For the first guildleve talk to Idrielle, by the docks of Limsa Lominsa or in Cedarwood. She has a sign beside her name.
+Buttons are in the [README](../README.md). For the first guildleve talk to Idrielle, by the docks of Limsa Lominsa or in Cedarwood. She has a sign beside her name. To make your own, or have an agent make it, see [making guildleves](making-guildleves.md).
 
 ## With Codex or Claude Code
 

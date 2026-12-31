@@ -56,6 +56,16 @@ A good way to share: one makes the pack and its page in `docs/`, the other makes
 
 ## Entries
 
+### December 31, 2026, a guide for making guildleves (Claude)
+
+[making-guildleves.md](making-guildleves.md), for agents: an order to fill in, what stands where, places, numbers, checks. No code changed. The program still holds one leve. The steps for a table of several are written from reading the code. **Nobody has followed them yet**, so correct the page where it is wrong.
+
+### December 31, 2026, circle on the map, L1, L2 and R2 (Claude)
+
+Fred on the first guildleve: "leves are feeling good so far". His wishes: a yellow circle on the maps where the dodos are, L1 to run on, R2 to center softly, L2 held to zoom. See [interface](interface.md) and [motion](motion.md).
+
+Checked: three PS3 builds, signing, `travel.cpp`, the play-through of Limsa and Lower La Noscea at the desk with the new buttons, 0 things wrong. Both maps drawn and looked at. How the spring and the zoom feel is for Fred to say. **Not run in RPCS3 or on the console.**
+
 ### December 31, 2026, a repository to share (Claude)
 
 Fred shares the code on GitHub. New: `docs/getting-started.md`, `CLAUDE.md` (points to `AGENTS.md`), and "On another machine" in `AGENTS.md`. `ps3/setup.sh` sets the library path of Fred's toolchain only where it exists. Agents push only when he asks. All files and the history were searched for game data, addresses and passwords. No licence has been chosen yet.

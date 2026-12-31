@@ -48,6 +48,7 @@ This page was written on Fred's Mac, and other people work with it too. If you a
 | `ps3/desk/` | Checks without a PS3, see below |
 | `tools/xiv1.py` `xivchar.py` | Read the game's files |
 | `tools/maps.py` | Makes everything in `work/`. `MAPS` lists the maps. The other tools are run by it |
+| `docs/making-guildleves.md` | **Asked to make a guildleve? Begin here** |
 | `docs/` | One page for every subject: what the files look like, how it is done here, what was tried and did not work |
 | `work/` | Packs, results, scratch. Not in git. `work/scratch/` is for whatever you need for a while |
 
