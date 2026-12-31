@@ -1921,11 +1921,19 @@ int main() {
             }
             printf("VIEW   a fight: %.1f seconds, %s, he has %d of %d HP and %u experience, %.3f ms a step for all %u beasts\n", i / 30., battle.fallen ? "he fell" : battle.foes[0].state == Battle::Dead ? "he won" : "nobody won", battle.self.hp, battle.self.mostHp, battle.self.exp, thinking / 1000. / std::max(1, i), u32(battle.foes.size()));
             if (i >= 1800) failed = 5;
-            // A whole guildleve with his companion, without pictures, and then one that nobody finishes. The first is won, the second is not.
-            if (names[n] == Leve::map()) {
+            // To where he can begin it: where one comes in if that is near enough, or else the middle of its area.
+            auto near = [](u32 w) {
+                const Leve::Plate &p = Leve::plate(w);
+                const f32 *s = ground.head.stand, x = s[0] - p.x, z = s[2] - p.z;
+                if (x * x + z * z < p.near * p.near) hero.put(ground, s[0], s[2]);
+                else hero.put(ground, p.x, p.z);
+            };
+            // Every guildleve of this map as a whole, with his companion, without pictures, and then one that nobody finishes. The first is won, the second is not.
+            for (u32 w = 0; w < Leve::Plates && running; w++) {
+                if (names[n] != Leve::plate(w).map) continue;
                 battle.fallen = false, battle.grow(11, 4859), battle.self.hp = battle.self.mostHp, battle.ally.with = true, battle.leve = {};
-                hero.put(ground, ground.head.stand[0], ground.head.stand[2]);
-                const bool begun = battle.leve.take() && battle.begin(1);
+                near(w);
+                const bool begun = battle.leve.take(w) && battle.begin(1);
                 const s64 a = sysGetSystemTime();
                 int steps = 0;
                 for (; begun && steps < 20 * 60 * 30 && battle.leve.state == Leve::Running && !battle.fallen && running; steps++) {
@@ -1944,14 +1952,14 @@ int main() {
                     for (u32 k = 0; k < Battle::Skills; k++) if (battle.drawn && !battle.wrong(k)) battle.use(k);
                 }
                 const bool won = battle.leve.state == Leve::Won;
-                printf("VIEW   a guildleve: %s after %.0f seconds, %u of %d, %u gil, he has %d HP and his companion %d, %.3f ms a step\n", won ? "won" : battle.fallen ? "he fell" : "NOT WON", steps / 30., battle.leve.done, int(Leve::Goal), battle.paid, battle.self.hp, battle.ally.hp, (sysGetSystemTime() - a) / 1000. / std::max(1, steps));
-                battle.leve = {}, battle.fallen = false, poses.drop(battle.ally.lance), crowd.leave(poses), gathered(), hero.put(ground, ground.head.stand[0], ground.head.stand[2]);
-                battle.leve.take();
+                printf("VIEW   a guildleve: %s, %s after %.0f seconds, %u of %u, %u gil, he has %d HP and his companion %d, %.3f ms a step\n", Leve::plate(w).title, won ? "won" : battle.fallen ? "he fell" : "NOT WON", steps / 30., battle.leve.done, Leve::plate(w).goal, battle.paid, battle.self.hp, battle.ally.hp, (sysGetSystemTime() - a) / 1000. / std::max(1, steps));
+                battle.leve = {}, battle.fallen = false, poses.drop(battle.ally.lance), crowd.leave(poses), gathered(), near(w);
+                battle.leve.take(w);
                 const bool again = battle.begin(0);
                 battle.leve.left = .1f;
                 for (int j = 0; j < 10; j++) crowd.live(ground, &hero, 1 / 30.f), battle.live(1 / 30.f);
                 if (running && (!won || !again || battle.leve.state != Leve::Lost)) printf("VIEW   the guildleve does not do what it should\n"), failed = 5;
-                battle.leve = {}, battle.paid = 0;
+                battle.leve = {}, battle.paid = 0, poses.drop(battle.ally.lance), crowd.leave(poses), gathered();
             }
             battle.words.clear(), battle.fresh = false, battle.grow(11, 4859), battle.rise(), poses.drop(battle.ally.lance), crowd.leave(poses), gathered(), play.log.clear(), play.rolled = 0, play.letGo(), play.ui.begin(), shine.who = nullptr;
         }
@@ -1992,7 +2000,7 @@ int main() {
     play.settings.load(play.settingsPath.c_str()), play.apply(), wear(play.settings.me);
     battle.grow(play.settings.level, play.settings.exp), battle.self.hp = battle.self.mostHp;
     battle.leve = {}, play.keeps = true;
-    if (play.settings.leve) battle.leve.take();
+    if (play.settings.leve) battle.leve.take(play.settings.leve - 1);
     u32 at = 0, tried = 0;
     for (u32 i = 0; i < names.size(); i++) if (names[i] == "limsa") { at = i; break; }
     for (; tried < names.size(); tried++) {

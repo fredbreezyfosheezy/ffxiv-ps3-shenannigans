@@ -6,5 +6,5 @@ set -e
 DESK="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$DESK/../.." && pwd)"
 docker info >/dev/null 2>&1 || { echo "STOP Docker does not answer. Start it as for the Bahamut server (Docker Desktop, or: colima start)"; exit 2; }
 docker image inspect ffxiv-ps3-desk >/dev/null 2>&1 || docker build -t ffxiv-ps3-desk ${DOCKER_BUILD:-} - < "$DESK/Dockerfile"
-keep=(); for v in AT HOUR SHADE CREASES HIDE ME FOE AWAY SIDE TURN FAST WAYS NOWORLD ALONE ARRIVED DESK_REAL; do [ -z "${!v:-}" ] || keep+=(-e "$v=${!v}"); done
+keep=(); for v in AT HOUR SHADE CREASES HIDE ME FOE LEVE AWAY SIDE TURN FAST WAYS NOWORLD ALONE ARRIVED DESK_REAL; do [ -z "${!v:-}" ] || keep+=(-e "$v=${!v}"); done
 exec docker run --rm --network none -u "$(id -u):$(id -g)" -v "$ROOT:/project" -w /project ${keep[@]+"${keep[@]}"} ffxiv-ps3-desk bash ps3/desk/check.sh "$@"

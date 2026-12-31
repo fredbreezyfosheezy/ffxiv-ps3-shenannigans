@@ -14,7 +14,7 @@ struct Settings {
     u32 me = 3; // Which one of the cast he is
     u32 level = 11, exp = 4859; // What he has reached by fighting
     u32 worn = 127;             // What he has on: one bit for each Slot in hero.h, and one more for the spear
-    u32 gil = 19010, leve = 0, leves = 0, party = 1; // His gil as in the recording. Whether he carries a guildleve, how many he has done, and whether his companion walks with him
+    u32 gil = 19010, leve = 0, leves = 0, party = 1; // His gil as in the recording. Which guildleve he carries, counted from 1, or 0, how many he has done, and whether his companion walks with him
     // What belongs to him and not to the program. "As it was at first" leaves it alone.
     struct His { const char *name; u32 Settings::*what; };
     static const His *his(u32 &count) {
@@ -68,7 +68,7 @@ struct Play {
     typedef Ui U;
     // Buttons, one bit each
     enum Key { Up = 1, Down = 2, Left = 4, Right = 8, Yes = 16, No = 32, Menu = 64, Hide = 128, Chart = 256, Fly = 512, Arm = 1024, Arrows = 4 };
-    enum Page { Main, Attributes, Actions, Teleport, Places, Return, Config, Support, Quit, Map, Asking, Gear, Journal, Party, Offer, Hard, Reward, Pages };
+    enum Page { Main, Attributes, Actions, Teleport, Places, Return, Config, Support, Quit, Map, Asking, Gear, Journal, Party, Leves, Offer, Hard, Reward, Pages };
     enum : Colour { White = 0xf6f5f0ffu, Gold = 0xf0e8b8ffu, Pale = 0xc9c6b6ffu, Grey = 0x85858cffu, Told = 0x8f8cffffu, Hello = 0xa06ee6ffu, Said = 0xe6e4dcffu, Green = 0x74f084ffu, Red = 0xf08c84ffu, Beast = 0xf2d878ffu, Foul = 0xf8a070ffu, Did = 0xeee6a0ffu, Suffered = 0xf07c88ffu };
     static constexpr f32 Slant = .2f, Reach = 5, Sight = 24, Near = 4, Leave = 7, Far = 16, Lost = 34; // Far and Lost are the same as Near and Leave, for beasts.
     // Metres: how near one has to be to talk, how far names are seen, how near somebody has to be to be aimed at, and from where on he is let go of
@@ -80,6 +80,7 @@ struct Play {
 
     Ui ui;
     Settings settings;
+    u32 offered = 0; // Which guildleve the levemete shows
     Battle::Self &self = battle.self;
     DamageGauge health, enemy;
     float ready[Battle::Skills] = {}, cooldown[Battle::Skills] = {};
@@ -181,13 +182,14 @@ struct Play {
             }
             return r;
         }
+        case Leves: { std::vector<Row> r; for (u32 i = 0; i < Leve::Plates; i++) r.push_back({Leve::plate(i).title, print("Level %u", Leve::plate(i).level), nullptr, -1}); return r; }
         case Offer: return {{"Accept", "", nullptr, -1}, {"Decline", "", nullptr, -1}};
         case Journal:
             if (battle.leve.state == Leve::Taken) return {{"Begin", "", nullptr, -1}, {"Abandon", "", nullptr, -1}, {"Return", "", nullptr, -1}};
             if (battle.leve.state == Leve::Running) return {{"Abandon", "", nullptr, -1}, {"Return", "", nullptr, -1}};
             return {{"Return", "", nullptr, -1}};
-        case Hard: { std::vector<Row> r; for (u32 i = 0; i <= Leve::Hardest; i++) { Leve l; l.stars = i; r.push_back({print("Level %u", Leve::level(i)), print("%u gil, %u EXP", l.gil(), l.exp()), nullptr, -1}); } return r; }
-        case Reward: return {{"Stay here", "", nullptr, -1}, {"Return to Cedarwood", "", nullptr, -1}};
+        case Hard: { std::vector<Row> r; for (u32 i = 0; i <= Leve::Hardest; i++) { Leve l = battle.leve; l.stars = i; r.push_back({print("Level %u", l.level()), print("%u gil, %u EXP", l.gil(), l.exp()), nullptr, -1}); } return r; }
+        case Reward: return {{"Stay here", "", nullptr, -1}, {"Return to " + camp(), "", nullptr, -1}};
         case Party: return {{Battle::Ally::name(), "", nullptr, s32(s.party)}};
         case Return: case Quit: return {{"Yes.", "", nullptr, -1}, {"No.", "", nullptr, -1}};
         case Config: return {{"Shadows", s.shade > 1 ? "Deep" : s.shade ? "Light" : "Off", nullptr, -1}, {"Scenery texture quality", s.scenery == 2 ? "Very High" : s.scenery ? "High" : "Normal", nullptr, -1}, {"Dark creases", "", nullptr, s.creases}, {"Blur in the distance", "", nullptr, s.blur}, {"Motion blur", "", nullptr, s.motion}, {"Swinging hair and clothes", "", nullptr, s.swing}, {"Names", "", nullptr, s.names}, {"Log", "", nullptr, s.log}, {"Round map", "", nullptr, s.chart}, {"Other people", "", nullptr, s.people}, {"Pictures a second", "", nullptr, s.rate}, {"Max frame rate", s.half ? "30" : "60", nullptr, -1}, {"Sound effects", "", nullptr, s.sound}, {"As it was at first", "", nullptr, -1}};
@@ -199,6 +201,8 @@ struct Play {
         }
     }
     static std::string placeName(const std::string &n) { return n == "uldah" ? "Ul'dah" : n == "central-thanalan" ? "Central Thanalan" : n == "mine" ? "Thanalan mine" : n == "limsa" ? "Limsa Lominsa" : n == "lower-la-noscea" ? "Lower La Noscea" : n; }
+    std::string camp() const { return key == "lower-la-noscea" ? "Cedarwood" : placeName(key); } // Where one comes in on this map
+    static std::string where(const Leve::Plate &p, const char *between) { return p.place + (between + placeName(p.map)); }
     // What a place is called where it has a name. They stand in the order of MAPS in tools/maps.py, so the nearest one is meant.
     std::string placed(u32 spot) const {
         static const struct { const char *map; f32 x, z; const char *name; } all[] = {
@@ -265,20 +269,21 @@ struct Play {
             settings.party ^= 1, changed = true, apply();
             say(std::string(Battle::Ally::first()) + (settings.party ? " walks with you." : " stays behind."), Told);
             break;
+        case Leves: offered = at, open(Offer); break;
         case Offer:
             close();
-            if (at == 0 && battle.leve.take()) say(print("You accept \"%s\".", Leve::title()), Green), say("Go to Cedarwood in Lower La Noscea and open your journal there.", Told);
+            if (at == 0 && battle.leve.take(offered)) closeAll(), say(print("You accept \"%s\".", battle.leve.is().title), Green), say("Go to " + where(battle.leve.is(), " in ") + " and open your journal there.", Told);
             break;
         case Journal: {
             const std::string &t = all[at].text;
             if (t == "Return") close();
-            else if (t == "Abandon") close(), battle.leve.drop(), say(print("You give up \"%s\".", Leve::title()), Told);
-            else if (!walking || people.away || !battle.nearLeve()) say("You can only begin it near Cedarwood in Lower La Noscea.", Told);
+            else if (t == "Abandon") close(), battle.leve.drop(), say(print("You give up \"%s\".", battle.leve.is().title), Told);
+            else if (!walking || people.away || !battle.nearLeve()) say("You can only begin it near " + where(battle.leve.is(), " in ") + ".", Told);
             else open(Hard);
             break;
         }
         case Hard: if (!battle.begin(at)) say("You cannot begin it now.", Told); closeAll(); break;
-        case Reward: close(); if (at == 1) say("Returning to Cedarwood...", Told), wish = {Wish::Back}; break;
+        case Reward: close(); if (at == 1) say("Returning to " + camp() + "...", Told), wish = {Wish::Back}; break;
         case Places: say("Teleporting...", Told), closeAll(), wish = {Wish::Go, spots[at]}; break;
         case Return: close(); if (at == 0) closeAll(), say(print("Returning to %s...", title()), Told), wish = {Wish::Back}; break;
         case Quit: close(); if (at == 0) wish = {Wish::End}; break;
@@ -407,7 +412,7 @@ struct Play {
                 if (fresh & Yes) flash = 0;
                 if (fresh & (Up | Down)) talk.at = (talk.at + (fresh & Down ? 1 : questions() - 1)) % questions();
                 if (fresh & No) talk.asks = false, speak(answer(questions() - 1));
-                else if (fresh & Yes && talk.clerk && talk.at == 0 && battle.leve.state == Leve::None) end(), open(Offer);
+                else if (fresh & Yes && talk.clerk && talk.at == 0 && battle.leve.state == Leve::None) end(), open(Leves);
                 else if (fresh & Yes) { if (talk.at == questions() - 1) talk.asks = false; speak(answer(talk.at)); }
             } else if (fresh & (Yes | No)) {
                 if (!all) talk.shown = 1e6f;
@@ -601,12 +606,12 @@ struct Play {
         ui.way.much = in, ui.way.right = -60 * (1 - in);
         ui.across(x + 20, y + 4, 330, 66, 0x08080c90u, 0x08080c00u);
         ui.put(U::Plaque, x, y);
-        ui.put(U::Star, x + 54, y + 1), ui.text(U::Small, x + 72, y + 13, Leve::title(), Gold, Slant, 1);
-        ui.text(U::Small, x + 56, y + 31, "Fell the dodos that eat the eggs.", 0xf4a860ffu);
+        ui.put(U::Star, x + 54, y + 1), ui.text(U::Small, x + 72, y + 13, l.is().title, Gold, Slant, 1);
+        ui.text(U::Small, x + 56, y + 31, l.is().task, 0xf4a860ffu);
         const u32 left = u32(ceilf(l.left));
         ui.put(U::Clock, x + 54, y + 35, 18, 18), ui.text(U::Small, x + 76, y + 49, print("%u:%02u", left / 60, left % 60).c_str(), left < 60 ? Red : White, Slant, 1);
-        ui.put(U::Lance, x + 54, y + 53, 18, 18), ui.text(U::Small, x + 76, y + 67, Battle::kind(Battle::Marked).name, White), ui.right(U::Small, x + 262, y + 67, print("%u/%d", l.done, int(Leve::Goal)).c_str(), White, Slant, 1);
-        thin(x + 76, y + 73, 186, f32(l.done) / Leve::Goal, 0xf0c060ffu);
+        ui.put(U::Lance, x + 54, y + 53, 18, 18), ui.text(U::Small, x + 76, y + 67, Battle::kind(l.is().kind).name, White), ui.right(U::Small, x + 262, y + 67, print("%u/%u", l.done, l.is().goal).c_str(), White, Slant, 1);
+        thin(x + 76, y + 73, 186, f32(l.done) / l.is().goal, 0xf0c060ffu);
         ui.way = {};
     }
     // The light where a guildleve has begun, and the plate over his head. At the end it stands there until the reward is taken.
@@ -644,7 +649,7 @@ struct Play {
         if (l.state != Leve::Won && l.state != Leve::Lost) return;
         const f32 much = fminf(1, fminf(l.since / .4f, (3.6f - l.since) / .6f)), out = soft(l.since / .9f);
         if (much <= 0) return;
-        const std::string s = print(l.state == Leve::Won ? "\"%s\" complete!" : "\"%s\" has failed", Leve::title());
+        const std::string s = print(l.state == Leve::Won ? "\"%s\" complete!" : "\"%s\" has failed", l.is().title);
         const f32 w = ui.wide(U::Large, s.c_str(), 1) + 120;
         ui.framed(U::Soft, 640 - w / 2 - 40, 112, w + 80, 92, 60, 30, 60, 30, faded(0xffffffb0u, much));
         ui.centred(U::Large, 640, 166, s.c_str(), faded(l.state == Leve::Won ? 0xffe9a8ffu : 0xd8b0b0ffu, much), Slant, 1);
@@ -684,9 +689,10 @@ struct Play {
         const f32 x = 1150, y = 172, r = 98, scale = .5f, *me = walking ? hero.at : camera.eye, facing = walking ? hero.yaw : camera.yaw;
         ui.disc(x, y, r + 5, 22, 0x00000070u);
         if (ui.chart.at) ui.round(x, y, r, 26, 0xfffffff0u, true, me[0], me[2], scale);
-        const bool runs = battle.here == Leve::map() && (battle.leve.state == Leve::Taken || battle.leve.state == Leve::Running);
-        const f32 lx = (Leve::X - me[0]) / scale, ly = (Leve::Z - me[2]) / scale, far = sqrtf(lx * lx + ly * ly);
-        if (runs) zone(x + lx, y + ly, Leve::Around / scale, x, y, r - 10);
+        const Leve::Plate &leve = battle.leve.is();
+        const bool runs = battle.here == leve.map && (battle.leve.state == Leve::Taken || battle.leve.state == Leve::Running);
+        const f32 lx = (leve.x - me[0]) / scale, ly = (leve.z - me[2]) / scale, far = sqrtf(lx * lx + ly * ly);
+        if (runs) zone(x + lx, y + ly, leve.around / scale, x, y, r - 10);
         auto turned = [](f32 yaw) { return 3.1415927f - yaw; }; // North is up, and at yaw 0 one looks south.
         ui.view(x, y, turned(camera.yaw), .62f, 70, 0xffffffc0u);
         if (!people.away) for (u32 i = 0; i < crowd.people.size(); i++) {
@@ -696,7 +702,7 @@ struct Play {
             if (d < r - 14) { const f32 s = s32(i) == target ? 9 : 7; ui.put(U::Dot, x + dx - s / 2, y + dy - s / 2, s, s, faded(s32(i) == target ? 0xffffa0ffu : beast(i) ? dead(i) ? 0 : Battle::marked(battle.foes[Battle::of(i)]) ? 0xffd040ffu : 0xff8060ffu : part(i) == Crowd::Friend ? 0x9cd8ffffu : 0x68f08cffu, (r - 14 - d) / 12)); if (part(i) == Crowd::Clerk) ui.put(U::Leve, x + dx - 7, y + dy - 7, 14, 14); }
         }
         ui.turned(U::Me, x, y, turned(facing));
-        if (runs && far * scale >= Leve::Around + 8) { const f32 k = fminf(1, (r - 10) / far); ui.put(U::Leve, x + lx * k - 9, y + ly * k - 9, 18, 18); }
+        if (runs && far * scale >= leve.around + 8) { const f32 k = fminf(1, (r - 10) / far); ui.put(U::Leve, x + lx * k - 9, y + ly * k - 9, 18, 18); }
         ui.centred(U::Middle, x, y - r + 12, "N", 0xc8503cffu, Slant);
         if (!sky) return;
         const bool day = sky.hour >= 6 && sky.hour < 18;
@@ -755,7 +761,7 @@ struct Play {
         for (const Battle::Word &w : battle.words) say(w.text, tones[w.tone]);
         battle.words.clear();
         const Leve &l = battle.leve;
-        const u32 carries = l.state == Leve::Taken || l.state == Leve::Running || l.state == Leve::Lost;
+        const u32 carries = l.state == Leve::Taken || l.state == Leve::Running || l.state == Leve::Lost ? l.which + 1 : 0;
         if (battle.paid) settings.gil += battle.paid, settings.leves++, battle.paid = 0, battle.fresh = true;
         if (battle.fresh || carries != settings.leve) battle.fresh = false, settings.leve = carries, settings.level = self.level, settings.exp = self.exp, keep();
         if (l.state == Leve::Lost && l.since > 4) battle.leve.again();
@@ -1026,20 +1032,27 @@ struct Play {
     void sheet(Page page, const std::vector<Row> &all, s32 at, bool front) {
         const f32 x = 90, y = 92, w = 520, low = y + 368, h = 384 + 26 * all.size();
         const Leve &l = battle.leve;
+        Leve shown = l; // The one he carries, or the one he looks at
+        if (page == Offer) shown.which = offered;
+        const Leve::Plate &is = shown.is();
         window(x, y, w, h, page == Offer ? "Leve Selection" : "Regional Levequests");
         if (page == Journal && l.state != Leve::Taken && l.state != Leve::Running) {
             f32 b = y + 34;
             for (const std::string &s : ui.lines(U::Small, print("You carry no guildleve. %s has one for you. She stands by the docks of Limsa Lominsa and in Cedarwood.\n\nGuildleves done: %u", Folk::clerk(), settings.leves), w - 40)) ui.text(U::Small, x + 20, b, s.c_str(), Pale), b += 20;
             return list(page, all, at, x + 12, low + 14, w - 24, 26, front);
         }
-        ui.text(U::Middle, x + 18, y + 30, Leve::title(), White, 0, 1), ui.text(U::Small, x + 18, y + 52, Leve::client(), Pale, Slant);
+        ui.text(U::Middle, x + 18, y + 30, is.title, White, 0, 1), ui.text(U::Small, x + 18, y + 52, is.client, Pale, Slant);
         ui.put(U::Line, x + 14, y + 57, w - 24, 14), ui.put(U::Plate, x + w - 129, y + 78);
         f32 b = y + 92;
-        for (const std::string &s : ui.lines(U::Small, Leve::about(), w - 170)) ui.text(U::Small, x + 18, b, s.c_str(), White), b += 19;
+        for (const std::string &s : ui.lines(U::Small, is.about, w - 170)) ui.text(U::Small, x + 18, b, s.c_str(), White), b += 19;
         b += 8;
-        const struct { const char *what; std::string is; } facts[] = {{"Reward", "240 to 480 gil"}, {"For", "Disciples of War"}, {"Issued by", "Limsa Lominsa"}, {"Time", print("%.0f minutes", Leve::Time / 60)}, {"Where", "Cedarwood, Lower La Noscea"}, {"Fell", print("%s x %d", Battle::kind(Battle::Marked).name, int(Leve::Goal))}};
-        for (const auto &f : facts) ui.text(U::Small, x + 18, b, f.what, Gold, Slant), ui.text(U::Small, x + 110, b, f.is.c_str(), White), b += 23;
-        if (l.state == Leve::Running) ui.text(U::Small, x + 18, b, print("%u of %d are done.", l.done, int(Leve::Goal)).c_str(), Green);
+        const struct { const char *what; std::string is; } facts[] = {{"Reward", print("%u to %u gil", is.gil, is.gil + is.gilMore * Leve::Hardest)}, {"For", "Disciples of War"}, {"Issued by", "Limsa Lominsa"}, {"Time", print("%.0f minutes", is.time / 60)}, {"Where", where(is, ", ")}, {"Fell", print("%s x %u", Battle::kind(is.kind).name, is.goal)}};
+        for (const auto &f : facts) {
+            ui.text(U::Small, x + 18, b, f.what, Gold, Slant);
+            for (const std::string &s : ui.lines(U::Small, f.is, w - 250)) ui.text(U::Small, x + 110, b, s.c_str(), White), b += 19; // Beside the plate
+            b += 4;
+        }
+        if (l.state == Leve::Running) ui.text(U::Small, x + 18, b, print("%u of %u are done.", l.done, is.goal).c_str(), Green);
         else if (page == Journal) ui.text(U::Small, x + 18, b, battle.nearLeve() ? "You are there. You can begin." : "Go there to begin.", battle.nearLeve() ? Green : Grey);
         list(page, all, at, x + 12, low + 14, w - 24, 26, front);
     }
@@ -1047,7 +1060,7 @@ struct Play {
         const f32 x = 440, y = 180, w = 400, h = 250 + 26 * all.size();
         const Leve &l = battle.leve;
         window(x, y, w, h, "Guildleve Complete");
-        ui.text(U::Middle, x + 18, y + 30, Leve::title(), White, 0, 1), ui.put(U::Line, x + 14, y + 38, w - 24, 14), ui.put(U::Plate, x + w - 126, y + 54);
+        ui.text(U::Middle, x + 18, y + 30, l.is().title, White, 0, 1), ui.put(U::Line, x + 14, y + 38, w - 24, 14), ui.put(U::Plate, x + w - 126, y + 54);
         f32 b = y + 78;
         auto gil = [&](const char *what, u32 n) { ui.text(U::Small, x + 18, b, what, Gold, Slant), ui.put(U::Gil, x + 18, b + 8), ui.text(U::Small, x + 48, b + 24, print("%u gil", n).c_str(), White), b += 50; };
         gil("Reward", l.gil());
@@ -1070,7 +1083,8 @@ struct Play {
         const f32 rim = 10 * k;
         ui.across(l, t, rim, b - t, x(ui.chart.x) < 0 ? none : all, none), ui.across(r - rim, t, rim, b - t, none, x(ui.chart.x + side) > 1280 ? none : all);
         ui.fill(l, t, r - l, rim, y(ui.chart.z) < 0 ? none : all, none), ui.fill(l, b - rim, r - l, rim, none, y(ui.chart.z + side) > 720 ? none : all);
-        if (battle.here == Leve::map() && (battle.leve.state == Leve::Taken || battle.leve.state == Leve::Running)) { const f32 r = Leve::Around * 1.35f * k; ui.put(U::Area, x(Leve::X) - r, y(Leve::Z) - r, 2 * r, 2 * r, 0xffffffc0u), zone(x(Leve::X), y(Leve::Z), Leve::Around * k); }
+        const Leve::Plate &leve = battle.leve.is();
+        if (battle.here == leve.map && (battle.leve.state == Leve::Taken || battle.leve.state == Leve::Running)) { const f32 r = leve.around * 1.35f * k; ui.put(U::Area, x(leve.x) - r, y(leve.z) - r, 2 * r, 2 * r, 0xffffffc0u), zone(x(leve.x), y(leve.z), leve.around * k); }
         for (int i = 0; i * 50 <= side; i++) { // Squares of 50 m with their numbers
             const f32 sx = floorf(x(ui.chart.x + i * 50)), sy = floorf(y(ui.chart.z + i * 50));
             if (sx > 0 && sx < 1280) ui.fill(sx, 0, 1, 720, 0xfff4d030u);
@@ -1130,7 +1144,7 @@ struct Play {
         const std::vector<Row> all = rows(o.page);
         const f32 tall = 40 + 26 * all.size();
         if (closing) { const f32 k = 1 - o.age / .14f; ui.way = {}, ui.way.much = k, ui.way.zoom = .97f + .03f * k, ui.way.x = 640, ui.way.y = 300; }
-        else opening(o.age, o.page == Attributes || o.page == Actions || o.page == Config || o.page == Support || o.page == Gear || o.page == Party || o.page == Journal || o.page == Offer ? 270 : 640, 250);
+        else opening(o.age, o.page == Attributes || o.page == Actions || o.page == Config || o.page == Support || o.page == Gear || o.page == Party || o.page == Journal || o.page == Leves || o.page == Offer ? 270 : 640, 250);
         switch (o.page) {
         case Main:
             ui.way = {};
@@ -1157,6 +1171,12 @@ struct Play {
             window(90, 92, 400, tall + 90, "Party"), list(o.page, all, o.at, 102, 120, 376, 26, front);
             f32 b = 132 + 26 * all.size();
             for (const std::string &l : ui.lines(U::Small, "She walks with you and helps in every fight that you begin. If she falls she gets up again when it is over.", 366)) ui.text(U::Small, 112, b, l.c_str(), Pale), b += 19;
+            break;
+        }
+        case Leves: {
+            const Leve::Plate &is = Leve::plate(o.at);
+            window(90, 92, 520, tall + 60, "Leve Selection"), list(o.page, all, o.at, 102, 120, 496, 26, front);
+            ui.text(U::Small, 112, 128 + 26 * all.size(), is.client, Pale, Slant), ui.text(U::Small, 112, 150 + 26 * all.size(), where(is, ", ").c_str(), Gold, Slant);
             break;
         }
         case Journal: case Offer: sheet(o.page, all, o.at, front); break;

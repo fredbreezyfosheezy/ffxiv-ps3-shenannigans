@@ -56,9 +56,17 @@ A good way to share: one makes the pack and its page in `docs/`, the other makes
 
 ## Entries
 
+### December 31, 2026, room for more guildleves (Claude)
+
+Everything about a leve is one row in `Leve::plate`. Idrielle shows a list first. Beasts of a leve are marked one by one, no longer by their kind. The saved `leve` is the row counted from 1, so what was saved before still means the first one. [The guide](making-guildleves.md) is shorter by the steps that are done now.
+
+Found on the way: K'rhesa on a ledge above a fight never came down, and the dodo that was after her ran on the spot. She now turns up beside him after 2.5 seconds.
+
+Checked with the one leve, and with a second one put in for the test and taken out again: rules, 12 fights on the Mac, menus and windows drawn and looked at, three PS3 builds, signing, the play-through of Limsa and Lower La Noscea at the desk. The first leve plays as before. **Not run in RPCS3 or on the console.** Leves on other maps than Lower La Noscea have not been tried.
+
 ### December 31, 2026, a guide for making guildleves (Claude)
 
-[making-guildleves.md](making-guildleves.md), for agents: an order to fill in, what stands where, places, numbers, checks. No code changed. The program still holds one leve. The steps for a table of several are written from reading the code. **Nobody has followed them yet**, so correct the page where it is wrong.
+[making-guildleves.md](making-guildleves.md), for agents: an order to fill in, what stands where, places, numbers, checks. No code changed. **Nobody has followed it yet**, so correct the page where it is wrong.
 
 ### December 31, 2026, circle on the map, L1, L2 and R2 (Claude)
 

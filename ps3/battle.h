@@ -24,12 +24,12 @@ struct Battle {
         return act == Body::Slash ? 29 : act == Body::Thrust ? 30 : act == Body::Hit3 ? 11 : 13;
     }
     struct Kind { const char *name, *plain; u32 body, level, hp, hits, exp; f32 size; };
+    enum { Kinds = 5 };
     static const Kind &kind(u32 i) {
-        static const Kind all[] = {{"Lesser Dodo", "lesser dodo", 0, 9, 170, 15, 130, .84f}, {"Dodo", "dodo", 1, 11, 230, 19, 190, 1}, {"Fat Dodo", "fat dodo", 2, 12, 310, 23, 260, 1.14f}, {"Old Stumpfoot", "Old Stumpfoot", 2, 14, 640, 29, 1200, 1.75f},
-                                   {"Eggbreaker Dodo", "eggbreaker dodo", 1, 10, 210, 17, 140, .94f}}; // Those of the guildleve are the last kind.
+        static const Kind all[Kinds] = {{"Lesser Dodo", "lesser dodo", 0, 9, 170, 15, 130, .84f}, {"Dodo", "dodo", 1, 11, 230, 19, 190, 1}, {"Fat Dodo", "fat dodo", 2, 12, 310, 23, 260, 1.14f}, {"Old Stumpfoot", "Old Stumpfoot", 2, 14, 640, 29, 1200, 1.75f},
+                                   {"Eggbreaker Dodo", "eggbreaker dodo", 1, 10, 210, 17, 140, .94f}}; // The last ones are for guildleves, see Leve::Plate::kind.
         return all[i];
     }
-    enum { Marked = 4 };
     struct Home { const char *map; u32 kind; f32 x, z; };
     static const Home *homes(u32 &count) {
         static const Home all[] = {{"lower-la-noscea", 1, 640.6f, -87}, {"lower-la-noscea", 0, 626.7f, -83.5f}, {"lower-la-noscea", 2, 657, -69.2f}, {"lower-la-noscea", 1, 594.7f, -69.9f}, {"lower-la-noscea", 2, 560.8f, -66}, {"lower-la-noscea", 1, 552.1f, -26.3f},
@@ -44,7 +44,7 @@ struct Battle {
     void grow(u32 level, u32 exp) { self.level = std::max(1u, std::min(50u, level)), self.next = needs(self.level), self.exp = std::min(exp, self.next - 1), self.mostHp = 342 + 26 * (s32(self.level) - 11), self.hp = std::min(self.hp, self.mostHp); }
 
     enum State { Calm, Angry, Back, Dead };
-    struct Foe { u32 who, kind; s32 hp, most; f32 home[3]; State state; f32 wait, next, dazed, dead, flash; u32 bites; f32 to[2]; int how, bite; bool hit; u32 level; s32 hurtBy[2]; bool other; }; // hurtBy: how much he and his companion did to it. other: that it is after the companion
+    struct Foe { u32 who, kind; s32 hp, most; f32 home[3]; State state; f32 wait, next, dazed, dead, flash; u32 bites; f32 to[2]; int how, bite; bool hit; u32 level; s32 hurtBy[2]; bool other, marked; }; // hurtBy: how much he and his companion did to it. other: that it is after the companion. marked: that it belongs to the guildleve
     std::vector<Foe> foes;
     s32 engaged = -1;             // Which one he fights
     Leve leve;
@@ -110,7 +110,7 @@ struct Battle {
     static s32 of(s32 i) { return i >= 0 && i < s32(crowd.minds.size()) ? crowd.minds[i].foe : -1; } // Which one of them somebody of the crowd is
     bool rooted() const { return fallen || ((hero.busy(Body::Thrust) || hero.busy(Body::Slash)) && !hero.act.more); } // While he uses a skill he does not walk.
     bool fighting() const { for (const Foe &f : foes) if (f.state == Angry) return true; return false; }
-    u32 most() const { u32 n = 0, count; const Home *h = homes(count); for (u32 i = 0; i < count; i++) n += !strcmp(h[i].map, here.c_str()); return n + 2 + (here == Leve::map() ? u32(Leve::Goal) : 0); } // And his companion, the levemete, and those of a guildleve
+    u32 most() const { u32 n = 0, count; const Home *h = homes(count); for (u32 i = 0; i < count; i++) n += !strcmp(h[i].map, here.c_str()); u32 goal = 0; for (u32 i = 0; i < Leve::Plates; i++) if (here == Leve::plate(i).map) goal = std::max(goal, Leve::plate(i).goal); return n + 2 + goal; } // And his companion, the levemete, and those of the largest guildleve here
 
     // ---- Coming and going ----
 
@@ -134,13 +134,13 @@ struct Battle {
         }
         clerk(), join();
         // Whoever returns to Cedarwood in the middle of the leve goes on with it. Elsewhere it is over.
-        if (leve.state == Leve::Running) { if (here == Leve::map()) mark(Leve::Goal - leve.done); else leve.fail(), tell(Theirs, "You have left the guildleve behind. The plate has gone dark."); }
+        if (leve.state == Leve::Running) { if (here == leve.is().map) mark(leve.is().goal - leve.done); else leve.fail(), tell(Theirs, "You have left the guildleve behind. The plate has gone dark."); }
     }
     void add(u32 which, f32 x, f32 y, f32 z, u32 level, u32 hp) {
         const Kind &k = kind(which);
         Person p(gear.bodies[k.body]);
         p.size = k.size, p.girth = .4f, p.put(ground, x, z), p.yaw = chance() * 6.28f, p.time[Body::Stand] = chance() * p.how().length(Body::Stand);
-        foes.push_back({u32(crowd.people.size()), which, s32(hp), s32(hp), {x, y, z}, Calm, 2 + 6 * chance(), 0, 0, 0, 9, 0, {}, 0, -1, false, level, {}, false});
+        foes.push_back({u32(crowd.people.size()), which, s32(hp), s32(hp), {x, y, z}, Calm, 2 + 6 * chance(), 0, 0, 0, 9, 0, {}, 0, -1, false, level, {}, false, false});
         crowd.people.push_back(p), crowd.minds.push_back({{}, 0, 0, 0, u32(crowd.minds.size()), 1, 0, false, 0, -2, s32(foes.size()) - 1});
     }
 
@@ -149,7 +149,7 @@ struct Battle {
     s32 levemete = -1; // Which one of the crowd she is. Near where one comes in, in Limsa and in Cedarwood.
     void clerk() {
         levemete = -1;
-        if (cast.bodies.empty() || (here != "limsa" && here != Leve::map()) || crowd.people.size() >= Most - 1) return;
+        if (cast.bodies.empty() || (here != "limsa" && here != "lower-la-noscea") || crowd.people.size() >= Most - 1) return;
         const f32 *s = ground.head.stand, way = s[3] * .0174533f;
         for (int i = 0; i < 16 && levemete < 0; i++) for (f32 far : {4.5f, 6.f, 3.f}) {
             const f32 a = way + (i & 1 ? -.35f : .35f) * ((i + 1) / 2 + 1), x = s[0] + sinf(a) * far, z = s[2] + cosf(a) * far;
@@ -162,28 +162,29 @@ struct Battle {
             break;
         }
     }
-    bool nearLeve() const { const f32 x = hero.at[0] - Leve::X, z = hero.at[2] - Leve::Z; return here == Leve::map() && x * x + z * z < Leve::Near * Leve::Near; }
-    static bool marked(const Foe &f) { return f.kind == Marked; }
+    bool nearLeve() const { const f32 x = hero.at[0] - leve.is().x, z = hero.at[2] - leve.is().z; return here == leve.is().map && x * x + z * z < leve.is().near * leve.is().near; }
+    static bool marked(const Foe &f) { return f.marked; }
     void mark(u32 count) { // Its beasts come, somewhere he can walk to.
         if (gear.bodies.size() < 4) return;
         crowd.reach(ground, hero.at[0], hero.at[2], 55);
-        const u32 level = Leve::level(leve.stars), hp = kind(Marked).hp * (100 + 30 * leve.stars) / 100;
+        const Leve::Plate &is = leve.is();
+        const u32 level = leve.level(), hp = kind(is.kind).hp * (100 + 30 * leve.stars) / 100;
         for (f32 apart : {9.f, 5.f, 2.f}) for (int tries = 0; tries < 400 && count && !crowd.cells.empty() && crowd.people.size() < Most; tries++) {
             f32 x, z, y;
             crowd.middle(ground, crowd.cells[u32(chance() * crowd.cells.size())], x, z);
-            const f32 dx = x - Leve::X, dz = z - Leve::Z, hx = x - hero.at[0], hz = z - hero.at[2];
+            const f32 dx = x - is.x, dz = z - is.z, hx = x - hero.at[0], hz = z - hero.at[2];
             // If he has come so far round the cliffs that nothing in the area can be reached, they come to him in the last round.
-            if ((dx * dx + dz * dz > Leve::Around * Leve::Around && apart > 2) || hx * hx + hz * hz < 81 || !crowd.alone(x, z, apart) || !ground.at(x, z, y)) continue;
-            add(Marked, x, y, z, level, hp), crowd.people.back().shown = 0, count--;
+            if ((dx * dx + dz * dz > is.around * is.around && apart > 2) || hx * hx + hz * hz < 81 || !crowd.alone(x, z, apart) || !ground.at(x, z, y)) continue;
+            add(is.kind, x, y, z, level, hp), foes.back().marked = true, crowd.people.back().shown = 0, count--;
         }
         if (count) printf("VIEW no room for %u of the beasts of the guildleve\n", count);
     }
     bool begin(u32 stars) {
         if (fallen || !nearLeve() || !leve.begin(stars)) return false;
         clear();
-        mark(Leve::Goal), lit = 0, memcpy(node, hero.at, sizeof node);
+        mark(leve.is().goal), lit = 0, memcpy(node, hero.at, sizeof node);
         if (drawn && !fighting()) draw(false);
-        tell(Good, "You have begun \"%s\".", Leve::title()), tell(Plain, "Fell %d dodos within %.0f minutes.", int(Leve::Goal), Leve::Time / 60);
+        tell(Good, "You have begun \"%s\".", leve.is().title), tell(Plain, "Fell %u %s within %.0f minutes.", leve.is().goal, leve.is().beasts, leve.is().time / 60);
         return true;
     }
     f32 node[3] = {}, lit = 99; // Where he began or ended it, and for how long the light has stood there
@@ -325,6 +326,8 @@ struct Battle {
         a.stuck = how && dx * dx + dz * dz <= slow * slow ? a.stuck + seconds : fmaxf(0, a.stuck - 2 * seconds);
         // A cliff or a stair keeps her from him: she turns up beside him again, if nobody sees her go.
         if (a.foe < 0 && (him > 45 || ((a.stuck > 1.5f || him > 25) && p.level < 0) || (a.stuck > 5 && him > 8))) beside();
+        // In a fight as well. Otherwise she stands on a ledge, and the beast that is after her runs on the spot below.
+        else if (a.foe >= 0 && a.stuck > 2.5f && him > 4) beside();
     }
     void hit(Foe &f, int act) { // Her blow arrives.
         const Kind &k = kind(f.kind);
@@ -492,10 +495,10 @@ struct Battle {
         earn(n);
         if (marked(f) && leve.state == Leve::Running) {
             const bool all = leve.felled();
-            tell(Good, "%s: %u of %d.", k.name, leve.done, int(Leve::Goal));
+            tell(Good, "%s: %u of %u.", k.name, leve.done, leve.is().goal);
             if (all) {
                 paid = leve.gil() + leve.bonus(), paidExp = leve.exp(), lit = 0, memcpy(node, hero.at, sizeof node);
-                tell(Good, "You have completed \"%s\"!", Leve::title()), tell(Plain, "You receive %u gil and %u experience points.", paid, paidExp), earn(paidExp);
+                tell(Good, "You have completed \"%s\"!", leve.is().title), tell(Plain, "You receive %u gil and %u experience points.", paid, paidExp), earn(paidExp);
                 if (grown && !hero.busy(Body::Cheer)) hero.perform(Body::Cheer);
             }
         }

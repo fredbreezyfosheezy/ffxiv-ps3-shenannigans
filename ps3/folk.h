@@ -102,7 +102,7 @@ struct Folk {
     static const char *clerk() { return "Idrielle"; }
     enum { ClerkQuestions = 3 };
     static const char *clerkGreeting() { return "Plates, glass and promises. What can I do for you, adventurer?"; }
-    static const char *clerkQuestion(u32 q) { static const char *const all[ClerkQuestions] = {"Show me a guildleve.", "How does this work?", "Nothing, thank you."}; return all[q]; }
+    static const char *clerkQuestion(u32 q) { static const char *const all[ClerkQuestions] = {"Show me your guildleves.", "How does this work?", "Nothing, thank you."}; return all[q]; }
     static const char *clerkAnswer(u32 q) {
         if (q == 0) return "You still carry one. One plate at a time: they are made of glass, and so are most promises.";
         if (q == 1) return "You take a plate and go where it says. Open your journal there and begin. Then the clock runs, and what you are after shows itself.\n\nBe done in time and you are paid on the spot. If not, the plate goes dark for a moment, and you may try again.\n\nAnd do not go alone. K'rhesa has been looking for somebody to walk with.";

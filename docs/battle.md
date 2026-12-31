@@ -38,17 +38,17 @@ The lancer stops approaching within spear reach. A living dodo and a person leav
 - **Beasts stand among the people** of the crowd, so aiming, names, drawing and bumping into them needed nothing new. A dodo walks about within 8 m of its home, follows whoever hit it for 45 m, and then goes home and is well again. One that has fallen lies there, fades, and is back after 45 s if nobody stands there.
 - **His level is his own.** Level and experience are kept in `settings.txt` and grow with every dodo. Nothing leaves the console.
 
-## The first guildleve
+## Guildleves
 
 How to make another one: [making guildleves](making-guildleves.md).
 
-`ps3/leve.h` has the rules of the plate and knows nothing of beasts. `battle.h` puts six Eggbreaker Dodos around (575, -40) in Lower La Noscea and counts them. `play.h` has the windows. How it goes follows Fred's recording: levemete, plate, difficulty, 30 minutes, a count, the reward. What it is about, whom it is for and what it pays is ours.
+`ps3/leve.h` has the rules and a table of plates, with one row so far, and knows nothing of beasts. `battle.h` puts six Eggbreaker Dodos around (575, -40) in Lower La Noscea and counts them. `play.h` has the windows. How it goes follows Fred's recording: levemete, plate, difficulty, 30 minutes, a count, the reward. What it is about, whom it is for and what it pays is ours.
 
 - It can be begun within 58 m of that place. The stand in Cedarwood is within it. Levels 10, 12 and 14 pay 240, 360 and 480 gil and 900, 1,350 and 1,800 experience, and 100 gil more if done within five minutes.
 - When time is up, or he leaves the map, it has failed, and he may begin again with the same plate. If he falls, he keeps what he has done.
-- A plate that is taken is kept in `settings.txt` (`leve`), one that runs is kept as taken. `gil` and `leves` (how many are done) are there too.
+- A plate that is taken is kept in `settings.txt` (`leve`, its row counted from 1), one that runs is kept as taken. `gil` and `leves` (how many are done) are there too.
 
-**K'rhesa Volh** is one of the crowd with a mind of her own (`Battle::Ally`). She follows, draws when he does, hits what he hits, and uses a stronger thrust now and then. A beast goes for whoever hurt it more, and her thrusts count double for that. If she falls she gets up when the fight is over. She is always drawn at full detail, because only that body has learnt to hold a spear.
+**K'rhesa Volh** is one of the crowd with a mind of her own (`Battle::Ally`). She follows, draws when he does, hits what he hits, and uses a stronger thrust now and then. A beast goes for whoever hurt it more, and her thrusts count double for that. If she falls she gets up when the fight is over. If a ledge keeps her from a fight for 2.5 seconds she turns up beside him. She is always drawn at full detail, because only that body has learnt to hold a spear.
 
 **Defense.** Every piece of gear has some (8, 18, 7, 12, 9, 3, together 57). Damage is multiplied by 157 / (100 + defense), so fully dressed all is as it was. Ours.
 

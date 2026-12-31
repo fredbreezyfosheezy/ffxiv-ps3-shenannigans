@@ -39,7 +39,7 @@ if what == 'look':
                     hero.yaw = atan2f(p.at[0] - hero.at[0], p.at[2] - hero.at[2]), camera.yaw = hero.yaw + (getenv("TURN") ? atof(getenv("TURN")) : .7f), camera.pitch = atof(getenv("PITCH")); see(); play.aimAt(f.who); continue; }
                 if (*k == 'G') { for (Battle::Foe &f : battle.foes) printf("LOOK foe %s hp %d/%d state %d at %.1f %.1f gap %.2f bite %d act %d how %d\\n", Battle::kind(f.kind).name, f.hp, f.most, f.state, battle.body(f).at[0], battle.body(f).at[2], battle.gap(f), f.bite, battle.body(f).act.which, f.how); printf("LOOK he hp %d tp %u act %d much %.2f manner %d drawn %d engaged %d swing %.2f blow %d level %u exp %u speed %.2f\\n", battle.self.hp, battle.self.tp, hero.act.which, hero.act.much, hero.manner, battle.drawn, battle.engaged, battle.swing, battle.blow, battle.self.level, battle.self.exp, hero.speed); continue; }
                 if (*k == 'K') { battle.self.hp = 3; continue; }
-                if (*k == 'V') { battle.leve.take(); printf("LOOK a guildleve %s\\n", battle.begin(0) ? "begins" : "CANNOT begin"); continue; }
+                if (*k == 'V') { battle.leve.take(getenv("LEVE") ? atoi(getenv("LEVE")) : 0); printf("LOOK a guildleve %s\\n", battle.begin(0) ? "begins" : "CANNOT begin"); continue; }
                 if (*k == 'P') { battle.self.tp = 3000; continue; }
                 if (*k == 'p') { static int n = 0; see(), play.show(.001f); draw(); char name[32]; sprintf(name, "p%d.ppm", n++); save(name, 1); flip(); continue; }
                 if (*k == 'F') { fixed = !fixed; continue; }

@@ -206,6 +206,6 @@ The blur in the distance costs 1.7 ms in the mine. Outside, leaving it out chang
 
 What the recording shows, in order: levemete's menu, "Leve Selection", a window with title, client, text, reward, duration 30 minutes, place and objective with the plate on the right, then a window for the difficulty. The plate glows over him for about two seconds. Title, objective, clock and count stand on the left above, the target's name with a sign. At the end a line across the picture and a blue column of light, then a window with gil, bonus and the time taken, and a choice where to go.
 
-Ours follows that order. Different on purpose: no allowances, a failed plate can be begun again at once, and only one leve exists. Not done: aetheryte nodes, the game's own light for beginning and end, its jingles, and items as reward.
+Ours follows that order. Different on purpose: no allowances, and a failed plate can be begun again at once. The levemete lists the leves there are, so far one. Not done: aetheryte nodes, the game's own light for beginning and end, its jingles, and items as reward.
 
 Console, log of 12:55 on December 31: 30.0 pictures a second with the setting of 30, and the test ended with 0 errors. That is the build before this one.
