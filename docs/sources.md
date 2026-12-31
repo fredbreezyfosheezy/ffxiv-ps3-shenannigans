@@ -2,6 +2,13 @@
 
 | Source | Licence | Used for |
 | --- | --- | --- |
+| Damage numbers and room to fight | Fred’s recording | 5:48.2 and 5:58.7 for digit motion, 5:58.85 to 6:00.8 for spacing. Timings and heights estimated from frames. Dodo distances are ours |
+| Dark creases, sky fill and dodo feathers | Our own | Paired depth falloff, four-sample occlusion blur, sky direction and feather gain tuned from local viewer captures. Feather geometry and transparency threshold from Fred’s m032 model |
+| Scenery texture quality | Our own | Three choices of mip bias and anisotropic filtering. The local PSL1GHT `rsxTextureFilter` writes the low 13 bits of the bias |
+| Fred’s install and recording, Bahamut actions table | Local files and AGPL facts only | Both weapon joints, motion and effect numbers, seven pictures in client/vfx. The guard and plain hit at 5:47–5:49. See battle.md. |
+| Fred’s local 1.23b effect files | Local only | SCB clip starts, leaf and model links, layer times, RGBA and scale curves in wsc/1030, 1032, 0039, 1031 and abl/0689. Read from data with tools/particles.py. Five more glow textures. |
+| Battle timing and light | Our own | Plain contact frames, trail colours and spark streaks. The clips come from Fred’s install (see battle.md). |
+| Fred's 1.23b install, recording and La Noscea reference picture | Local only | `data/1C` skill and class icons, `data/75` parchment, `common/default.win32.gtex` target and selection sprites, terrain coordinates from the meshes. Marker movement at 5:30–5:35 and framing at 6:05–6:29 measured by eye. Only the readers and coordinates belong in Git |
 | [Seventh Umbral](https://github.com/jpd002/SeventhUmbral), Jean-Philip Desjardins | BSD, 2 clauses | The formats of chunks, textures and layouts. Read, then written anew |
 | [XIVLegacy decomp](https://github.com/XIVLegacy/xivl-decomp) | AGPL 3 or later | Facts: the order of the angles, the layout of skeletons and motions, which picture is what. No text or code taken |
 | [XIVLegacy opcodes](https://github.com/XIVLegacy/xivl-opcodes) | MIT, data CC BY 4.0 | Later, for the network. Name them if data is used |
@@ -10,6 +17,8 @@
 | [XIV on Anything](https://github.com/ff-on-anything/xiv-on-anything) | MIT | The real client on the Mac, to compare with |
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) 1.3, Arseny Kapoulkine | MIT, see `tools/meshoptimizer/LICENSE.md` | Simpler models, and a better order of their corners |
 | Vana port: `rsxutil`, `local.h`, `split.py` | `rsxutil` from PSL1GHT's samples, see `ps3/LICENSE-PSL1GHT` | Screen, writing to video memory, shaders for a console |
+
+The portrait highlights are our own estimates from the local character textures, mesh directions and matched RPCS3 views in Ul’dah at 10 and 22. No reference shader was used.
 
 The game's own shaders and program are not used and not translated. The light is our own: a sun or a moon, more from above than from below, and one highlight. How strong and in what colours comes from the game's tables, and how they make a sky was worked out from their names and from the pictures of the surroundings in the game.
 

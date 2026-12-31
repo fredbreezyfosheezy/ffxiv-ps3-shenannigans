@@ -73,16 +73,16 @@ SYS_PROCESS_PARAM(1001, 0x100000);
 #define TELL 5000000 // Millionths of a second between two lines in the log.
 #endif
 #ifndef WAYS
-#define WAYS 10 // In how many ways, see below.
+#define WAYS 12 // In how many ways, see below.
 #endif
 
-extern "C" u8 mapVertexShader[], nearVertexShader[], mapFragmentShader[], plainFragmentShader[], edgedFragmentShader[], nearFragmentShader[], nearedgedFragmentShader[], nearlayeredFragmentShader[], domeVertexShader[], domeFragmentShader[], cloudVertexShader[], cloudFragmentShader[],
-    mapShadeVertexShader[], nearShadeVertexShader[], mapShadeFragmentShader[], plainShadeFragmentShader[], edgedShadeFragmentShader[], nearShadeFragmentShader[], nearedgedShadeFragmentShader[], nearlayeredShadeFragmentShader[],
-    mapLampVertexShader[], nearLampVertexShader[], mapLampFragmentShader[], plainLampFragmentShader[], edgedLampFragmentShader[], nearLampFragmentShader[], nearedgedLampFragmentShader[], nearlayeredLampFragmentShader[],
-    mapBothVertexShader[], nearBothVertexShader[], mapBothFragmentShader[], plainBothFragmentShader[], edgedBothFragmentShader[], nearBothFragmentShader[], nearedgedBothFragmentShader[], nearlayeredBothFragmentShader[],
+extern "C" u8 mapVertexShader[], nearVertexShader[], mapFragmentShader[], plainFragmentShader[], edgedFragmentShader[], nearFragmentShader[], portraitFragmentShader[], nearedgedFragmentShader[], nearlayeredFragmentShader[], domeVertexShader[], domeFragmentShader[], cloudVertexShader[], cloudFragmentShader[],
+    mapShadeVertexShader[], nearShadeVertexShader[], mapShadeFragmentShader[], plainShadeFragmentShader[], edgedShadeFragmentShader[], nearShadeFragmentShader[], portraitShadeFragmentShader[], nearedgedShadeFragmentShader[], nearlayeredShadeFragmentShader[],
+    mapLampVertexShader[], nearLampVertexShader[], mapLampFragmentShader[], plainLampFragmentShader[], edgedLampFragmentShader[], nearLampFragmentShader[], portraitLampFragmentShader[], nearedgedLampFragmentShader[], nearlayeredLampFragmentShader[],
+    mapBothVertexShader[], nearBothVertexShader[], mapBothFragmentShader[], plainBothFragmentShader[], edgedBothFragmentShader[], nearBothFragmentShader[], portraitBothFragmentShader[], nearedgedBothFragmentShader[], nearlayeredBothFragmentShader[],
     plainThinFragmentShader[], edgedThinFragmentShader[], mapThinFragmentShader[], plainBoththinFragmentShader[], edgedBoththinFragmentShader[], mapBoththinFragmentShader[],
-    castVertexShader[], castFragmentShader[], postVertexShader[], smallFragmentShader[], softFragmentShader[], lensFragmentShader[], moveVertexShader[], moveFragmentShader[], uiVertexShader[], uiFragmentShader[], glowVertexShader[], glowFragmentShader[], plainRichFragmentShader[], edgedRichFragmentShader[], mapRichFragmentShader[], plainRichthinFragmentShader[], edgedRichthinFragmentShader[], mapRichthinFragmentShader[], nearRichFragmentShader[], nearedgedRichFragmentShader[], nearlayeredRichFragmentShader[],
-    plainWholeFragmentShader[], edgedWholeFragmentShader[], mapWholeFragmentShader[], plainWholethinFragmentShader[], edgedWholethinFragmentShader[], mapWholethinFragmentShader[], nearWholeFragmentShader[], nearedgedWholeFragmentShader[], nearlayeredWholeFragmentShader[], creaseFragmentShader[], layFragmentShader[];
+    castVertexShader[], castFragmentShader[], postVertexShader[], smallFragmentShader[], softFragmentShader[], lensFragmentShader[], moveVertexShader[], moveFragmentShader[], uiVertexShader[], uiFragmentShader[], glowVertexShader[], glowFragmentShader[], plainRichFragmentShader[], edgedRichFragmentShader[], mapRichFragmentShader[], plainRichthinFragmentShader[], edgedRichthinFragmentShader[], mapRichthinFragmentShader[], nearRichFragmentShader[], portraitRichFragmentShader[], nearedgedRichFragmentShader[], nearlayeredRichFragmentShader[],
+    plainWholeFragmentShader[], edgedWholeFragmentShader[], mapWholeFragmentShader[], plainWholethinFragmentShader[], edgedWholethinFragmentShader[], mapWholethinFragmentShader[], nearWholeFragmentShader[], portraitWholeFragmentShader[], nearedgedWholeFragmentShader[], nearlayeredWholeFragmentShader[], creaseFragmentShader[], layFragmentShader[];
 static const u8 S16N = 1, F16 = 3; // Kinds of numbers in a corner that the SDK has no names for.
 static bool running = true;
 static void event(u64 what, u64, void *) { if (what == SYSUTIL_EXIT_GAME) running = false; }
@@ -97,7 +97,7 @@ struct Programs {
     // come from, and Post works on a finished picture: it makes a small one, a soft one, and all of them one. Move does the last
     // step when the view turns. Over is for what lies over it, and Shimmer for the one he aims at.
     enum { Far, Near, Dome, Clouds, FarShade, NearShade, FarLamp, NearLamp, FarBoth, NearBoth, FarRich, NearRich, FarWhole, NearWhole, Caster, Post, Move, Over, Shimmer, Places };
-    enum { Plain, Edged, Layered, Thin, Kinds = 2 * Thin, Small = 0, Soft, Lens, Crease, Lay }; // Thin and the first three: with fewer looks at the shadows, for what is far away
+    enum { Plain, Edged, Layered, Thin, Portrait = Thin, Kinds = 2 * Thin, Small = 0, Soft, Lens, Crease, Lay }; // Thin and the first three: with fewer looks at the shadows, for what is far away
     enum Number { R0, R1, R2, R3, Sun, Up, Kind, Tint, Sky, Glow, Sunlight, Below, Rise, Eye, Size, Haze, West, East, Drift, Cut, L0, L1, L2, Step, G0, G1, G2, Lamp, Numbers };
     enum { Turns = 4 };
     enum Picture { Base, Second, Mask, Bump, Bump2, Shine, Cast, Bright, Folk, Pictures };
@@ -113,16 +113,16 @@ struct Programs {
         static const char *const numbers[Numbers] = {"r0", "r1", "r2", "r3", "sun", "up", "kind", "tint", "sky", "glow", "sunlight", "below", "rise", "eye", "size", "haze", "west", "east", "drift", "cut", "l0", "l1", "l2", "step", "g0", "g1", "g2", "lamp"};
         static const char *const pictures[Pictures] = {"base", "second", "mask", "bump", "bump2", "shine", "cast", "bright", "folk"};
         static u8 *const corners[Places] = {mapVertexShader, nearVertexShader, domeVertexShader, cloudVertexShader, mapShadeVertexShader, nearShadeVertexShader, mapLampVertexShader, nearLampVertexShader, mapBothVertexShader, nearBothVertexShader, mapShadeVertexShader, nearShadeVertexShader, mapBothVertexShader, nearBothVertexShader, castVertexShader, postVertexShader, moveVertexShader, uiVertexShader, glowVertexShader};
-        static u8 *const points[Places][Kinds] = {{plainFragmentShader, edgedFragmentShader, mapFragmentShader}, {nearFragmentShader, nearedgedFragmentShader, nearlayeredFragmentShader}, {domeFragmentShader}, {cloudFragmentShader},
+        static u8 *const points[Places][Kinds] = {{plainFragmentShader, edgedFragmentShader, mapFragmentShader}, {nearFragmentShader, nearedgedFragmentShader, nearlayeredFragmentShader, portraitFragmentShader}, {domeFragmentShader}, {cloudFragmentShader},
                                                   {plainShadeFragmentShader, edgedShadeFragmentShader, mapShadeFragmentShader, plainThinFragmentShader, edgedThinFragmentShader, mapThinFragmentShader},
-                                                  {nearShadeFragmentShader, nearedgedShadeFragmentShader, nearlayeredShadeFragmentShader},
-                                                  {plainLampFragmentShader, edgedLampFragmentShader, mapLampFragmentShader}, {nearLampFragmentShader, nearedgedLampFragmentShader, nearlayeredLampFragmentShader},
+                                                  {nearShadeFragmentShader, nearedgedShadeFragmentShader, nearlayeredShadeFragmentShader, portraitShadeFragmentShader},
+                                                  {plainLampFragmentShader, edgedLampFragmentShader, mapLampFragmentShader}, {nearLampFragmentShader, nearedgedLampFragmentShader, nearlayeredLampFragmentShader, portraitLampFragmentShader},
                                                   {plainBothFragmentShader, edgedBothFragmentShader, mapBothFragmentShader, plainBoththinFragmentShader, edgedBoththinFragmentShader, mapBoththinFragmentShader},
-                                                  {nearBothFragmentShader, nearedgedBothFragmentShader, nearlayeredBothFragmentShader},
+                                                  {nearBothFragmentShader, nearedgedBothFragmentShader, nearlayeredBothFragmentShader, portraitBothFragmentShader},
                                                   {plainRichFragmentShader, edgedRichFragmentShader, mapRichFragmentShader, plainRichthinFragmentShader, edgedRichthinFragmentShader, mapRichthinFragmentShader},
-                                                  {nearRichFragmentShader, nearedgedRichFragmentShader, nearlayeredRichFragmentShader},
+                                                  {nearRichFragmentShader, nearedgedRichFragmentShader, nearlayeredRichFragmentShader, portraitRichFragmentShader},
                                                   {plainWholeFragmentShader, edgedWholeFragmentShader, mapWholeFragmentShader, plainWholethinFragmentShader, edgedWholethinFragmentShader, mapWholethinFragmentShader},
-                                                  {nearWholeFragmentShader, nearedgedWholeFragmentShader, nearlayeredWholeFragmentShader},
+                                                  {nearWholeFragmentShader, nearedgedWholeFragmentShader, nearlayeredWholeFragmentShader, portraitWholeFragmentShader},
                                                   {castFragmentShader}, {smallFragmentShader, softFragmentShader, lensFragmentShader, creaseFragmentShader, layFragmentShader}, {moveFragmentShader}, {uiFragmentShader}, {glowFragmentShader}};
         // One bit for every picture above.
         static const u8 distant[Thin] = {1, 5, 7}, close[Thin] = {1 | 8 | 32, 1 | 4 | 8, 1 | 2 | 4 | 8 | 16}, others[Places][Kinds] = {{}, {}, {0}, {1 | 8}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {1}, {1, 1, 7, 1, 1}, {7}, {1}, {1}};
@@ -153,11 +153,11 @@ struct Programs {
                 if (!f.there) return false;
                 for (int i = 0; i < turns; i++) toLocal(f.there + f.room * i, f.code.data(), n);
                 rsxAddressToOffset(f.there, &f.at);
-                const u32 wants = world ? (nearby ? close : distant)[k % Thin] | (shade ? 1 << Cast : 0) | (lamps ? 1 << Bright : 0) | (finer && k < Thin ? 1 << Folk : 0) : others[p][k];
+                const u32 wants = world ? (nearby ? close : distant)[k % Thin] | (shade ? 1 << Cast : 0) | (lamps ? 1 << Bright : 0) | (finer && (nearby || k < Thin) ? 1 << Folk : 0) : others[p][k];
                 for (int i = 0; i < Pictures; i++) {
                     f.unit[i] = wants >> i & 1 ? rsxFragmentProgramGetAttribIndex(f.fp, pictures[i]) : -1;
                     if (wants >> i & 1 && f.unit[i] < 0) return false;
-                    if (world && k >= Thin && i != Folk && f.unit[i] != fragments[p][k - Thin].unit[i]) thin = false; // They take each other's place while the pictures stay where they are.
+                    if (world && !nearby && k >= Thin && i != Folk && f.unit[i] != fragments[p][k - Thin].unit[i]) thin = false; // They take each other's place while the pictures stay where they are.
                 }
             }
         }
@@ -234,6 +234,7 @@ static const float Bumps = 30; // Metres. Further away nothing has bumps or shin
 
 struct Map {
     PackHead head;
+    bool lowerLaNoscea = false;
     std::vector<u8> tables;            // Everything before the corners, in main memory.
     std::vector<u32> begin;            // The first place of every model, places being in the order of models.
     std::vector<u8> plant;             // Models of nothing but cards with holes.
@@ -348,7 +349,9 @@ static Person spear; // His
 #include "battle.h"
 static Battle battle;
 
-static void setPicture(u8 unit, const PackTexture *p, u32 at, u32 rows = 0) { // rows: how far one is from the next, where that is not its width
+static u32 sceneryQuality = 0;
+
+static void setPicture(u8 unit, const PackTexture *p, u32 at, u32 rows = 0, u32 quality = 0) { // rows: how far one is from the next, where that is not its width
     gcmTexture t;
     memset(&t, 0, sizeof t);
     t.dimension = GCM_TEXTURE_DIMS_2D, t.cubemap = GCM_FALSE, t.depth = 1, t.location = GCM_LOCATION_RSX;
@@ -367,8 +370,11 @@ static void setPicture(u8 unit, const PackTexture *p, u32 at, u32 rows = 0) { //
         }
     }
     rsxLoadTexture(context, unit, &t);
-    rsxTextureControl(context, unit, GCM_TRUE, 0, (t.mipmap - 1) << 8, t.mipmap > 1 ? GCM_TEXTURE_MAX_ANISO_4 : GCM_TEXTURE_MAX_ANISO_1);
-    rsxTextureFilter(context, unit, 0, t.mipmap > 1 ? GCM_TEXTURE_LINEAR_MIPMAP_LINEAR : GCM_TEXTURE_LINEAR, GCM_TEXTURE_LINEAR, GCM_TEXTURE_CONVOLUTION_QUINCUNX);
+    // Signed bias in 256ths of a mip level. Keep the finer picture half a level longer, or a whole level.
+    const u16 bias = t.mipmap > 1 ? u16(-128 * int(quality)) : 0;
+    const u8 samples = quality == 2 ? GCM_TEXTURE_MAX_ANISO_16 : quality ? GCM_TEXTURE_MAX_ANISO_8 : GCM_TEXTURE_MAX_ANISO_4;
+    rsxTextureControl(context, unit, GCM_TRUE, 0, (t.mipmap - 1) << 8, t.mipmap > 1 ? samples : GCM_TEXTURE_MAX_ANISO_1);
+    rsxTextureFilter(context, unit, bias, t.mipmap > 1 ? GCM_TEXTURE_LINEAR_MIPMAP_LINEAR : GCM_TEXTURE_LINEAR, GCM_TEXTURE_LINEAR, GCM_TEXTURE_CONVOLUTION_QUINCUNX);
     rsxTextureWrapMode(context, unit, GCM_TEXTURE_REPEAT, GCM_TEXTURE_REPEAT, GCM_TEXTURE_REPEAT, 0, GCM_TEXTURE_ZFUNC_LESS, 0);
 }
 
@@ -378,9 +384,9 @@ void Programs::hang(u8 unit) const {
     rsxTextureWrapMode(context, unit, GCM_TEXTURE_CLAMP_TO_EDGE, GCM_TEXTURE_CLAMP_TO_EDGE, GCM_TEXTURE_CLAMP_TO_EDGE, 0, GCM_TEXTURE_ZFUNC_LESS, 0);
 }
 
-static void setPicture(u8 unit, s32 number) {
+static void setPicture(u8 unit, s32 number, u32 quality = 0) {
     if (number < 0) setPicture(unit, nullptr, 0);
-    else setPicture(unit, &map.textures[number], map.pixels(map.textures[number]));
+    else setPicture(unit, &map.textures[number], map.pixels(map.textures[number]), 0, quality);
 }
 
 struct Camera {
@@ -441,6 +447,21 @@ struct Counts { u32 places, draws, triangles; };
 // The light for the next picture: of the day where the sky is open, or else what tools/maps.py says. And that of the lamps.
 static bool deepShade(); // Whether the shadows are deep, see Shadows.
 static void environment();
+// Tilt the sky light away from the sun so the shaded side still shows the direction of a bump.
+// Both near and distant surfaces use this same direction, in their own coordinates.
+static float skyLight[3];
+static void ambientLight(Light &l) {
+    const float tilt = deepShade() ? .45f : 0;
+    skyLight[0] = -tilt * l.toSun[0], skyLight[2] = -tilt * l.toSun[2];
+    skyLight[1] = sqrtf(fmaxf(0, 1 - skyLight[0] * skyLight[0] - skyLight[2] * skyLight[2]));
+    if (deepShade()) for (int k = 0; k < 3; k++) {
+        // Keep a level surface at its old brightness. Give the sky a little of the ground's light.
+        const float take = .18f * l.below[k];
+        l.below[k] -= take;
+        l.rise[k] = (l.rise[k] + take) * (2 / (1 + skyLight[1]));
+    }
+    programs.light(l);
+}
 static void lightUp() {
     static constexpr f32 Strong = 2.4f; // Twice what stands in their picture, and a little more
     if ((programs.lit = lamps.live(walking ? hero.at : camera.eye, sky ? sky.hour : 12))) {
@@ -453,15 +474,20 @@ static void lightUp() {
         sky.light(l, ahead, camera.right, camera.across);
         if (deepShade()) { // Darker in the shade, and a sun one can feel
             static const f32 sun[3] = {1.24f, 1.15f, 1.02f}, shade[3] = {.89f, .91f, .95f};
-            for (int k = 0; k < 3; k++) l.sunlight[k] *= sun[k], l.below[k] *= shade[k], l.rise[k] *= shade[k];
+            // In the field leave less sky light under the trees, without darkening the towns or the night.
+            const f32 day = map.lowerLaNoscea ? fminf(1, fmaxf(0, sky.sun[1] * 2)) : 0;
+            for (int k = 0; k < 3; k++) {
+                const f32 ambient = shade[k] * (1 - day * (k == 2 ? .07f : .14f));
+                l.sunlight[k] *= sun[k] * (1 + .06f * day), l.below[k] *= ambient, l.rise[k] *= ambient;
+            }
         }
-        return programs.light(l);
+        return ambientLight(l);
     }
     Light l = {};
     for (int k = 0; k < 3; k++) l.toSun[k] = map.head.toSun[k], l.sunlight[k] = map.head.sunlight[k], l.below[k] = map.head.below[k], l.rise[k] = map.head.rise[k], l.haze[k] = l.west[k] = l.east[k] = map.head.sky[k] / 255.f;
     if (programs.lit) for (f32 *v : {l.sunlight, l.below, l.rise}) for (int k = 0; k < 3; k++) v[k] *= .42f; // Without them it had to be brighter.
     l.shape[1] = 1 / 1600.f, l.shape[2] = 2, l.shape[3] = .85f;
-    programs.light(l);
+    ambientLight(l);
 }
 // For the clock, one thing at a time turned off or done another way: what is known to be hidden drawn too, no bumps and shine, and a picture of eight points, which leaves only the corners' work.
 static struct { bool all, flat, corners, thick, whole; } ways; // thick: four looks at the shadows everywhere. whole: the RSX gets nothing before all of a picture is there.
@@ -702,7 +728,7 @@ static bool deepShade() { return shadows.wanted() && shadows.deep; }
 // gone is worked out for the corners of 32 x 18 squares, as if everything stood on the ground he stands on, or 40 m away where
 // there is none. He himself stays sharp.
 struct Focus {
-    static constexpr f32 Begin = 26, Full = 220, Most = .72f; // Metres: where it begins and where it is at its worst. And how bad that is.
+    static constexpr f32 Begin = 26, Full = 220, Most = .18f; // Metres: where it begins and where it is at its worst. And how bad that is.
     enum { Shrink = 4, Wide = 32, High = 18, Corners = (Wide + 1) * (High + 1), Turns = 3 };
     u32 at[2] = {}, wide = 0, high = 0, cornersAt = 0, indexAt = 0;
     bool on = true, moves = true, room = false;
@@ -855,6 +881,8 @@ struct Creases {
         rsxSetColorMask(context, GCM_COLOR_MASK_R | GCM_COLOR_MASK_G | GCM_COLOR_MASK_B);
         rsxSetBlendEnable(context, GCM_TRUE), rsxSetBlendFunc(context, GCM_ZERO, GCM_SRC_COLOR, GCM_ZERO, GCM_ONE);
         f = &programs.use(Programs::Lay);
+        const f32 spread[4] = {.65f / wide, .65f / high, 0, 0};
+        programs.set(Programs::Step, spread);
         Focus::look(f->unit[Programs::Base], at, wide, high, pitch(), true);
         rsxDrawIndexArray(context, GCM_TYPE_TRIANGLES, focus.indexAt, 6, GCM_INDEX_TYPE_16B, GCM_LOCATION_RSX);
         environment();
@@ -982,14 +1010,14 @@ static void drawShine(Counts &count) {
 // Everybody and their shadows. After what is solid in the map and before what one can see through.
 static void drawPeople(Counts &count) {
     if (seen.empty()) return;
-    const float up[4] = {0, 1, 0, 0}, kind[4] = {0, 0, 1 / 1600.f, 0}, one[4] = {1, 1, 1, 1}, hint[4] = {1, 1, 1, .5f}, none[4] = {}, him = map.head.him * (deepShade() ? 1.16f : 1); // Nobody should get lost in the shade.
+    const float kind[4] = {0, 0, 1 / 1600.f, 0}, one[4] = {1, 1, 1, 1}, hint[4] = {1, 1, 1, .5f}, none[4] = {}, him = map.head.him * (deepShade() ? 1.16f : 1); // Nobody should get lost in the shade.
     rsxInvalidateVertexCache(context);
     auto begin = [&](int place) {
         programs.begin(place);
-        programs.set(Programs::Up, up), programs.set(Programs::Kind, kind), programs.set(Programs::Tint, one);
+        programs.set(Programs::Kind, kind), programs.set(Programs::Tint, one);
         if (place == Programs::Near) programs.set(Programs::Size, one);
         else programs.set(Programs::Glow, none);
-        return &programs.use(Programs::Plain);
+        return &programs.use(place == Programs::Near ? Programs::Portrait : Programs::Plain);
     };
     auto stand = [&](const Person &p, bool near) { // Everything as this one sees it.
         float w[3][4];
@@ -1005,7 +1033,9 @@ static void drawPeople(Counts &count) {
         const float *light = programs.day.toSun;
         float sun[4] = {};
         for (int k = 0; k < 3; k++) sun[k] = (light[0] * w[0][k] + light[1] * w[1][k] + light[2] * w[2][k]) * n;
-        programs.set(Programs::Sun, sun);
+        float up[4] = {};
+        for (int k = 0; k < 3; k++) up[k] = (skyLight[0] * w[0][k] + skyLight[1] * w[1][k] + skyLight[2] * w[2][k]) * n;
+        programs.set(Programs::Up, up), programs.set(Programs::Sun, sun);
         if (programs.shaded) for (int a = 0; a < 3; a++) {
             const float *v = shadows.row(a);
             float row[4];
@@ -1040,6 +1070,7 @@ static void drawPeople(Counts &count) {
         const bool near = place == Programs::Near;
         const Programs::Fragment *f = nullptr;
         u64 last = ~0ull;
+        float lastMaterial = 0;
         for (const Seen &v : seen) {
             const Person &p = *v.p;
             const Body &body = *p.body;
@@ -1056,9 +1087,22 @@ static void drawPeople(Counts &count) {
                     setPicture(f->unit[Programs::Base], t, body.pixelsAt + t[0].at);
                     if (near) setPicture(f->unit[Programs::Bump], t + 1, body.pixelsAt + t[1].at), setPicture(f->unit[Programs::Shine], t + 2, body.pixelsAt + t[2].at);
                 }
-                const float *own = p.tint[m.part], tint[4] = {own[0] * him, own[1] * him, own[2] * him, p.shown};
+                // Only the people in hero.chr use parts 0 and 1 for skin and hair. Plain surfaces have no mask.
+                if (near) {
+                    const float material = !cast.bodies.empty() && body.pixelsAt == cast.bodies.front()->pixelsAt && m.part < 2 ? -1.f - m.part : 0.f;
+                    if (material != lastMaterial) {
+                        const float surface[4] = {0, material, kind[2], 0};
+                        programs.set(Programs::Kind, surface);
+                        lastMaterial = material;
+                    }
+                }
+                // The extra light for people burns out the white breast. Keep the feather material's own cutout.
+                const bool feathers = p.girth > 0 && m.part == 1;
+                const float gain = p.girth > 0 ? him * .62f : him;
+                const float *own = p.tint[m.part], tint[4] = {own[0] * gain, own[1] * gain, own[2] * gain, p.shown};
                 programs.set(Programs::Tint, tint);
-                part(body, p.shown < 1 ? m.flags | Blend : m.flags, p.shown < 1 ? 4 : m.flags & Blend ? 60 : m.limit, m.first, m.indices, v.away < Focus::Begin * 1.5f);
+                const u32 limit = (m.flags & Blend) && !feathers ? 60 : m.limit;
+                part(body, p.shown < 1 ? m.flags | Blend : m.flags, p.shown < 1 ? 4 : limit, m.first, m.indices, v.away < Focus::Begin * 1.5f);
             }
         }
     }
@@ -1251,7 +1295,7 @@ static Counts draw() {
             Placed q;
             for (int a = 0; a < 4; a++) along(camera.row[a], p, model, q.r[a]);
             if (programs.shaded) for (int a = 0; a < 3; a++) along(shadows.row(a), p, model, q.l[a]);
-            for (int k = 0; k < 3; k++) q.sun[k] = light[0] * p.row[0][k] + light[1] * p.row[1][k] + light[2] * p.row[2][k], q.up[k] = p.row[1][k];
+            for (int k = 0; k < 3; k++) q.sun[k] = light[0] * p.row[0][k] + light[1] * p.row[1][k] + light[2] * p.row[2][k], q.up[k] = skyLight[0] * p.row[0][k] + skyLight[1] * p.row[1][k] + skyLight[2] * p.row[2][k];
             const float s = 1 / fmaxf(sqrtf(dot(q.sun, q.sun)), 1e-6f), u = 1 / fmaxf(sqrtf(dot(q.up, q.up)), 1e-6f);
             for (int k = 0; k < 3; k++) q.sun[k] *= s, q.up[k] *= u;
             q.sun[3] = q.up[3] = 0, q.place = &p, q.away = away - p.ball[3];
@@ -1286,8 +1330,9 @@ static Counts draw() {
         if (round.what == Through && round.beyond) {
             programs.shaded = shaded, programs.lit = lit;
             drawSky(count);
-            drawPeople(count);
+            // Creases belong to the scenery. A moving body in the depth samples leaves copies of its outline.
             creases.lay();
+            drawPeople(count);
             programs.shaded = programs.lit = false;
             rsxSetBlendEnable(context, GCM_TRUE), rsxSetDepthWriteEnable(context, GCM_FALSE);
             rsxSetPolygonOffsetFillEnable(context, GCM_TRUE), rsxSetPolygonOffset(context, -1, -2);
@@ -1316,7 +1361,7 @@ static Counts draw() {
                     for (int i = 0; i < Programs::Cast; i++) { // The shadows are there already.
                         if (f.unit[i] < 0) continue;
                         if (i == Programs::Shine && a.shine < 0) setPicture(f.unit[i], nullptr, blackAt);
-                        else setPicture(f.unit[i], pictures[i]);
+                        else setPicture(f.unit[i], pictures[i], (i == Programs::Base || i == Programs::Second) ? sceneryQuality : 0);
                     }
                     const float kind[4] = {a.second >= 0 ? 1.f : 0.f, a.mask >= 0 ? 1.f : 0.f, 1 / reach, 0};
                     float tint[4] = {a.tint[0], a.tint[1], a.tint[2], a.tint[3]};
@@ -1424,6 +1469,7 @@ static void drawOver() {
     rsxBindVertexArrayAttrib(context, GCM_VERTEX_ATTRIB_TEX0, 0, at + 16, sizeof(Ui::Corner), 2, GCM_VERTEX_DATA_TYPE_F32, GCM_LOCATION_RSX);
     const PackTexture sheet = {8, 1, u16(ui.head.width), u16(ui.head.height), 0, 0, 0}, chart = {1, 1, u16(ui.chart.side), u16(ui.chart.side), 0, 0, 0};
     s32 shown = -1;
+    bool adding = false;
     for (size_t i = 0; i < ui.runs.size(); i++) {
         const Ui::Run &r = ui.runs[i];
         const u32 many = (i + 1 < ui.runs.size() ? ui.runs[i + 1].first : ui.squares()) - r.first;
@@ -1432,6 +1478,10 @@ static void drawOver() {
             shown = r.chart;
             setPicture(f.unit[Programs::Base], r.chart ? &chart : &sheet, r.chart ? ui.chart.at : ui.pointsAt);
             rsxTextureWrapMode(context, f.unit[Programs::Base], GCM_TEXTURE_CLAMP_TO_EDGE, GCM_TEXTURE_CLAMP_TO_EDGE, GCM_TEXTURE_CLAMP_TO_EDGE, 0, GCM_TEXTURE_ZFUNC_LESS, 0);
+        }
+        if (adding != r.add) {
+            adding = r.add;
+            rsxSetBlendFunc(context, GCM_SRC_ALPHA, adding ? GCM_ONE : GCM_ONE_MINUS_SRC_ALPHA, GCM_ZERO, GCM_ONE);
         }
         rsxSetDepthTestEnable(context, r.deep ? GCM_TRUE : GCM_FALSE);
         rsxDrawIndexArray(context, GCM_TYPE_TRIANGLES, ui.indexAt + r.first * 12, many * 6, GCM_INDEX_TYPE_16B, GCM_LOCATION_RSX);
@@ -1458,6 +1508,7 @@ static bool open(u32 n) {
     if (const char *wrong = map.open(path.c_str())) { printf("VIEW %s %s\n", path.c_str(), wrong); return false; }
     printf("VIEW %s: %u textures, %u materials, %u meshes, %u models, %u places, %.1f MB of video memory, %.1f s\n", map.head.name, map.head.textures,
            map.head.materials, map.head.meshes, map.head.models, map.head.places, (map.head.size - map.head.at[5]) / 1048576., (sysGetSystemTime() - before) * 1e-6);
+    map.lowerLaNoscea = names[n] == "lower-la-noscea";
     if (map.head.spots) camera.stand(map.head.spot[0]);
     if (map.head.open) sky.over(map.head.open - 1);
     walking = false;
@@ -1513,7 +1564,7 @@ static void __attribute__((unused)) curtain(u32 n, const char *says = "One momen
     }
     play.ui.begin();
 }
-static float far = 3.4f; // From the eye to him.
+static float far = 5.9f; // About a quarter of the picture high in the fight at 6:05.
 
 static int finish(int code) {
     waitRsx();
@@ -1572,7 +1623,11 @@ int main() {
     else printf("VIEW sky: %u weathers, %u meshes, %.1f MB\n", sky.head.weathers, sky.head.meshes, sky.head.size / 1048576.);
     if (const char *wrong = sky ? sky.open(ASSETS "sea.sky") : nullptr) printf("VIEW " ASSETS "sea.sky %s\n", wrong);
     if (const char *wrong = play.ui.open(ASSETS "ui.ui")) printf("VIEW " ASSETS "ui.ui %s\n", wrong);
-    else printf("VIEW interface: %u x %u points\n", play.ui.head.width, play.ui.head.height);
+    else {
+        static_assert(sizeof battle.arrival == sizeof play.ui.schedule.hit, "skill count");
+        memcpy(battle.arrival, play.ui.schedule.hit, sizeof battle.arrival);
+        printf("VIEW interface: %u x %u points, %u effect layers\n", play.ui.head.width, play.ui.head.height, play.ui.schedule.layers);
+    }
     play.settingsPath = ASSETS "settings.txt";
     const s64 begun = sysGetSystemTime();
     if (const char *wrong = cast.open(ASSETS "hero.chr")) printf("VIEW " ASSETS "hero.chr %s\n", wrong);
@@ -1618,8 +1673,9 @@ int main() {
             }
             // The screen only ever waits for whole sixtieths, so a few more, each to its end before the next: what the
             // main processor needs, and what it takes until the RSX is done as well. Then the same for the other ways.
-            static const char *const names6[] = {"as it is", "what is hidden drawn too", "no shadows", "all in focus", "no shadows and all in focus", "four looks at the shadows everywhere", "without bumps and shine", "only corners", "light shadows", "dark creases"};
+            static const char *const names6[] = {"as it is", "what is hidden drawn too", "no shadows", "all in focus", "no shadows and all in focus", "four looks at the shadows everywhere", "without bumps and shine", "only corners", "light shadows", "dark creases", "scenery High", "scenery Very High"};
             for (int way = 0; way < WAYS && running; way++) {
+                sceneryQuality = way == 10 ? 1 : way == 11 ? 2 : 0;
                 ways.all = way == 1, shadows.on = way != 2 && way != 4, focus.on = focus.moves = way != 3 && way != 4, ways.whole = true, ways.thick = way == 5, ways.flat = way == 6, ways.corners = way == 7;
                 if (shadows.deep != (way != 8)) shadows.deep = way != 8, shadows.forget();
                 creases.turn(way == 9);
@@ -1634,6 +1690,11 @@ int main() {
                     waitRsx();
                     both += sysGetSystemTime() - a, processor += b - a;
                     if (!way && i == TIMED - 1 && !save("test-" + names[n] + "-" + char('1' + s) + ".ppm")) failed = 4;
+#ifndef REAL_PS3
+                    if (way == 9 && i == TIMED - 1 && !save("test-" + names[n] + "-creases-" + char('1' + s) + ".ppm")) failed = 4;
+                    if (sceneryQuality && i == TIMED - 1 && !save("test-" + names[n] + (sceneryQuality == 1 ? "-high-" : "-very-high-") + char('1' + s) + ".ppm")) failed = 4;
+                    if (way == 3 && i == TIMED - 1 && !save("test-" + names[n] + "-sharp-" + char('1' + s) + ".ppm")) failed = 4;
+#endif
                     flip();
                 }
                 if (!way) printf("VIEW %s spot %u: %.1f ms a picture, %.1f when it is handed over in one piece, %.1f with four looks at the shadows as well\n", names[n].c_str(), s + 1, shown[0], shown[1], shown[2]);
@@ -1641,6 +1702,7 @@ int main() {
                        processor / 1000. / TIMED, both / 1000. / TIMED);
                 if (!way && programs.shaded) printf("VIEW   its shadows: %u draws, %u triangles in one picture, %u in all, %u bodies\n", shadows.draws, shadows.triangles, shadows.all, shadows.bodies);
             }
+            sceneryQuality = play.settings.scenery;
             ways = {}, shadows.on = focus.on = focus.moves = true, creases.turn(false);
             if (!shadows.deep) shadows.deep = true, shadows.forget();
         }
@@ -1710,10 +1772,10 @@ int main() {
         people = {}, swinging = true;
         // What lies over the picture: how it looks and what it costs.
         if (play.ui && (names[n] == "uldah" || names.size() == 1)) {
-            static const char *const looks[] = {"walk", "menu", "desk", "map", "aim", "talk"};
+            static const char *const looks[] = {"walk", "menu", "desk", "map", "aim", "talk", "configuration"};
             auto press = [](std::initializer_list<u32> keys) { for (u32 k : keys) play.press(k, .02f), play.press(0, .02f); };
             hero.put(ground, ground.head.stand[0], ground.head.stand[2]);
-            for (int look = 0; look < 6 && running; look++) {
+            for (int look = 0; look < 7 && running; look++) {
                 if (look == 0) play.say("Welcome to " + std::string(Play::title()) + ".", Play::Hello), turn(), pose(), play.show(.02f);
                 if (look == 1) press({Play::Menu, Play::Down, Play::Down});
                 if (look == 2) press({Play::No, Play::Menu, Play::Up, Play::Up, Play::Up, Play::Yes, Play::Down, Play::Down});
@@ -1728,6 +1790,7 @@ int main() {
                     turn(), pose(), press({Play::Yes});
                 }
                 if (look == 5) press({Play::Yes});
+                if (look == 6) play.end(), play.opened.clear(), play.open(Play::Config, 1);
                 s64 showing = 0, with = 0, without = 0;
                 for (int i = 0; i < 2 * TIMED && running; i++) { // By turns with it and without it
                     const bool now = i & 1;
@@ -1762,7 +1825,7 @@ int main() {
                 for (int i = -3; i < TIMED && running; i++) {
                     polled();
                     hero.step(ground, 0, 0, 0, 1 / 60.f), crowd.live(ground, &hero, 1 / 60.f);
-                    camera.yaw = way > 1 ? l.yaw + .04f * (i + 3) : l.yaw, camera.pitch = -.05f, camera.follow(hero.at, far, hero.body->tall * .77f), passed = 1 / 30.f;
+                    camera.yaw = way > 1 ? l.yaw + .04f * (i + 3) : l.yaw, camera.pitch = -.05f, camera.follow(hero.at, far, hero.body->tall * hero.size * .96f), passed = 1 / 30.f;
                     pose(), play.ui.begin(), play.flames(), waitRsx();
                     const s64 a = sysGetSystemTime();
                     c = draw();
@@ -1790,6 +1853,12 @@ int main() {
             const Person &p = battle.body(battle.foes[0]);
             for (int i = 0; i < 16; i++) if (hero.put(ground, p.at[0] + 2 * sinf(i * .3926991f), p.at[2] + 2 * cosf(i * .3926991f))) break;
             hero.yaw = atan2f(p.at[0] - hero.at[0], p.at[2] - hero.at[2]);
+            // Catch the turning marker before it changes to three points in the fight.
+            play.aimAt(battle.foes[0].who);
+            camera.yaw = hero.yaw + .8f, camera.pitch = -.15f, camera.follow(hero.at, far, hero.body->tall * hero.size * .96f);
+            pose(), play.show(.25f), draw(), waitRsx();
+            if (!save("test-" + names[n] + "-selected.ppm", 1)) failed = 4;
+            flip();
             battle.engage(0), battle.grow(11, 4859), battle.self.hp = battle.self.mostHp;
             s64 thinking = 0, all = 0;
             int i = 0;
@@ -1798,11 +1867,15 @@ int main() {
                 crowd.live(ground, &hero, 1 / 30.f), battle.live(1 / 30.f), hero.step(ground, 0, 0, 0, 1 / 30.f, &crowd.people);
                 for (u32 k = 0; k < Battle::Skills; k++) if (battle.drawn && !battle.wrong(k)) battle.use(k);
                 thinking += sysGetSystemTime() - a;
-                if (i % 30 != 29 && i > 90) continue; // Pictures of the beginning, and later one a second
-                polled(), camera.yaw = hero.yaw + .8f, camera.pitch = -.15f, camera.follow(hero.at, far, hero.body->tall * .77f);
+                const bool contact = battle.impact.age == 0;
+                const bool peak = battle.impact.skill < Battle::Skills && fabsf(battle.impact.age - .1f) < .001f;
+                if (!contact && !peak && i % 30 != 29 && i > 90) continue; // Pictures of the beginning, and later one a second
+                polled(), camera.yaw = hero.yaw + .8f, camera.pitch = -.15f, camera.follow(hero.at, far, hero.body->tall * hero.size * .96f);
                 const s64 b = sysGetSystemTime();
                 pose(), battle.watch(spear), play.show(1 / 30.f), draw(), waitRsx();
                 all += sysGetSystemTime() - b;
+                if (contact && !save("test-" + names[n] + "-skill-" + std::to_string(battle.impact.skill) + ".ppm", 1)) failed = 4;
+                if (peak && !save("test-" + names[n] + "-light-" + std::to_string(battle.impact.skill) + ".ppm", 1)) failed = 4;
                 if (i == 80 && !save("test-" + names[n] + "-fight.ppm", 1)) failed = 4;
                 flip();
             }
@@ -1937,7 +2010,7 @@ int main() {
         if (!people.away) crowd.live(ground, walking ? &hero : nullptr, seconds);
         if (!people.away) battle.live(seconds);
         if (!people.away && walking) crowd.along(ground, hero, [](float x, float y, float z) { const float ball[4] = {x, y + 1, z, 2}; return !camera.sees(ball, 400); });
-        if (walking) camera.follow(hero.at, far, hero.body->tall * .77f, seconds);
+        if (walking) camera.follow(hero.at, far, hero.body->tall * hero.size * .96f, seconds);
         if (sky) sky.live(seconds, true);
         pose();
         if (walking) battle.watch(spear);

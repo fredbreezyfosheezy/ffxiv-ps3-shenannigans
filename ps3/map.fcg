@@ -7,9 +7,11 @@ void main(float4 at:TEXCOORD0,half4 lit:TEXCOORD1,half4 how:TEXCOORD2,half4 mist
  float4 lamps:TEXCOORD6,half4 glowing:TEXCOORD7,uniform sampler2D bright,
 #endif
  uniform sampler2D base,uniform sampler2D second,uniform sampler2D mask,out half4 color:COLOR){
+ // Without a mask the second pair belongs to the second colour and its bumps.
+ float2 other=lerp(at.zw,at.xy,how.y);
  half4 t=tex2D(base,at.xy);
  half edge=lerp(1.0,tex2D(mask,at.zw).x,how.y);
- half3 u=lerp(t.xyz,tex2D(second,at.xy).xyz,how.x*edge);
+ half3 u=lerp(t.xyz,tex2D(second,other).xyz,how.x*edge);
  half3 sum=lit.xyz;
 #ifdef SHADE
  sum=sum+sunny.xyz*SEEN;

@@ -23,7 +23,7 @@ static struct { u32 cull, side, front, blend, test, ref, func, dfc, sfc, dfa, sf
 static struct { u32 at, pitch; int w, h; bool deep, screen, alpha; } target; // Where it is drawn to: how deep only, or colours; as large as the screen and with its depth; alpha kept
 static long wrong;
 static void check(bool ok, const char *what) { if (!ok && wrong++ < 10) printf("DESK wrong: %s\n", what); }
-extern "C" { u8 mapVertexShader[4], nearVertexShader[4], mapFragmentShader[4], plainFragmentShader[4], edgedFragmentShader[4], nearFragmentShader[4], nearedgedFragmentShader[4], nearlayeredFragmentShader[4], domeVertexShader[4], domeFragmentShader[4], cloudVertexShader[4], cloudFragmentShader[4], mapShadeVertexShader[4], nearShadeVertexShader[4], mapShadeFragmentShader[4], plainShadeFragmentShader[4], edgedShadeFragmentShader[4], nearShadeFragmentShader[4], nearedgedShadeFragmentShader[4], nearlayeredShadeFragmentShader[4], mapLampVertexShader[4], nearLampVertexShader[4], mapLampFragmentShader[4], plainLampFragmentShader[4], edgedLampFragmentShader[4], nearLampFragmentShader[4], nearedgedLampFragmentShader[4], nearlayeredLampFragmentShader[4], mapBothVertexShader[4], nearBothVertexShader[4], mapBothFragmentShader[4], plainBothFragmentShader[4], edgedBothFragmentShader[4], nearBothFragmentShader[4], nearedgedBothFragmentShader[4], nearlayeredBothFragmentShader[4], plainThinFragmentShader[4], edgedThinFragmentShader[4], mapThinFragmentShader[4], plainBoththinFragmentShader[4], edgedBoththinFragmentShader[4], mapBoththinFragmentShader[4], plainRichFragmentShader[4], edgedRichFragmentShader[4], mapRichFragmentShader[4], plainRichthinFragmentShader[4], edgedRichthinFragmentShader[4], mapRichthinFragmentShader[4], nearRichFragmentShader[4], nearedgedRichFragmentShader[4], nearlayeredRichFragmentShader[4], plainWholeFragmentShader[4], edgedWholeFragmentShader[4], mapWholeFragmentShader[4], plainWholethinFragmentShader[4], edgedWholethinFragmentShader[4], mapWholethinFragmentShader[4], nearWholeFragmentShader[4], nearedgedWholeFragmentShader[4], nearlayeredWholeFragmentShader[4], creaseFragmentShader[4], layFragmentShader[4], castVertexShader[4], castFragmentShader[4], postVertexShader[4], smallFragmentShader[4], softFragmentShader[4], lensFragmentShader[4], moveVertexShader[4], moveFragmentShader[4], uiVertexShader[4], uiFragmentShader[4], glowVertexShader[4], glowFragmentShader[4];
+extern "C" { u8 mapVertexShader[4], nearVertexShader[4], mapFragmentShader[4], plainFragmentShader[4], edgedFragmentShader[4], nearFragmentShader[4], portraitFragmentShader[4], nearedgedFragmentShader[4], nearlayeredFragmentShader[4], domeVertexShader[4], domeFragmentShader[4], cloudVertexShader[4], cloudFragmentShader[4], mapShadeVertexShader[4], nearShadeVertexShader[4], mapShadeFragmentShader[4], plainShadeFragmentShader[4], edgedShadeFragmentShader[4], nearShadeFragmentShader[4], portraitShadeFragmentShader[4], nearedgedShadeFragmentShader[4], nearlayeredShadeFragmentShader[4], mapLampVertexShader[4], nearLampVertexShader[4], mapLampFragmentShader[4], plainLampFragmentShader[4], edgedLampFragmentShader[4], nearLampFragmentShader[4], portraitLampFragmentShader[4], nearedgedLampFragmentShader[4], nearlayeredLampFragmentShader[4], mapBothVertexShader[4], nearBothVertexShader[4], mapBothFragmentShader[4], plainBothFragmentShader[4], edgedBothFragmentShader[4], nearBothFragmentShader[4], portraitBothFragmentShader[4], nearedgedBothFragmentShader[4], nearlayeredBothFragmentShader[4], plainThinFragmentShader[4], edgedThinFragmentShader[4], mapThinFragmentShader[4], plainBoththinFragmentShader[4], edgedBoththinFragmentShader[4], mapBoththinFragmentShader[4], plainRichFragmentShader[4], edgedRichFragmentShader[4], mapRichFragmentShader[4], plainRichthinFragmentShader[4], edgedRichthinFragmentShader[4], mapRichthinFragmentShader[4], nearRichFragmentShader[4], portraitRichFragmentShader[4], nearedgedRichFragmentShader[4], nearlayeredRichFragmentShader[4], plainWholeFragmentShader[4], edgedWholeFragmentShader[4], mapWholeFragmentShader[4], plainWholethinFragmentShader[4], edgedWholethinFragmentShader[4], mapWholethinFragmentShader[4], nearWholeFragmentShader[4], portraitWholeFragmentShader[4], nearedgedWholeFragmentShader[4], nearlayeredWholeFragmentShader[4], creaseFragmentShader[4], layFragmentShader[4], castVertexShader[4], castFragmentShader[4], postVertexShader[4], smallFragmentShader[4], softFragmentShader[4], lensFragmentShader[4], moveVertexShader[4], moveFragmentShader[4], uiVertexShader[4], uiFragmentShader[4], glowVertexShader[4], glowFragmentShader[4];
 enum { Given = 234u << 20 }; // What the console gives to a program that says it was made for system 1.92, as PSL1GHT's do
 s32 gcmGetConfiguration(gcmConfiguration *c) { memset(c, 0, sizeof *c), c->localSize = Given; return 0; }
 void *rsxMemalign(u32 a, u32 n) { used = (used + a - 1) & ~(a - 1); if (used + n > Given - 65536) return nullptr; void *p = &pool[used]; used += n; return p; }
@@ -124,6 +124,8 @@ static int cornerKind() { const void *const all[4][2] = {{mapVertexShader, nearV
 static bool isNear() { return cornerKind() >= 0 && cornerKind() & 1; } static bool isShade() { return cornerKind() >= 0 && cornerKind() / 2 & 1; } static bool isLamp() { return cornerKind() >= 4; } static bool isMove() { return cornersNow == (const void *)moveVertexShader; } static bool isCast() { return cornersNow == (const void *)castVertexShader; } static bool isPost() { return cornersNow == (const void *)postVertexShader || isMove(); } static bool isOver() { return cornersNow == (const void *)uiVertexShader; } static bool isGlow() { return cornersNow == (const void *)glowVertexShader; }
 struct Kind { bool near, shade, lamp, thin; int what; bool known, rich = false; }; // what: one picture, one and a mask, two and a mask
 static Kind kindOf(const void *p) {
+	const void *const portrait[] = {portraitFragmentShader, portraitShadeFragmentShader, portraitLampFragmentShader, portraitBothFragmentShader, portraitRichFragmentShader, portraitWholeFragmentShader};
+	for (int i = 0; i < 6; i++) if (p == portrait[i]) return {true, i != 0 && i != 2, i == 2 || i == 3 || i == 5, false, 0, true, i >= 4};
 	const void *const all[4][2][3] = {{{plainFragmentShader, edgedFragmentShader, mapFragmentShader}, {nearFragmentShader, nearedgedFragmentShader, nearlayeredFragmentShader}}, {{plainShadeFragmentShader, edgedShadeFragmentShader, mapShadeFragmentShader}, {nearShadeFragmentShader, nearedgedShadeFragmentShader, nearlayeredShadeFragmentShader}},
 		{{plainLampFragmentShader, edgedLampFragmentShader, mapLampFragmentShader}, {nearLampFragmentShader, nearedgedLampFragmentShader, nearlayeredLampFragmentShader}}, {{plainBothFragmentShader, edgedBothFragmentShader, mapBothFragmentShader}, {nearBothFragmentShader, nearedgedBothFragmentShader, nearlayeredBothFragmentShader}}};
 	const void *const thin[2][3] = {{plainThinFragmentShader, edgedThinFragmentShader, mapThinFragmentShader}, {plainBoththinFragmentShader, edgedBoththinFragmentShader, mapBoththinFragmentShader}};
@@ -205,12 +207,21 @@ static void raster(const Corner *c) {
 			const float U = v[1][0], T = v[1][1], *s_ = v[2]; V a, b; auto pic = [&](int i, float dx, float dy, bool mix, float *q) { point(unit[i], U + dx * s_[0], T + dy * s_[1], mix, q); };
 			if (p == smallFragmentShader) { o[0] = o[1] = o[2] = o[3] = 0; for (int i = 0; i < 4; i++) { pic(0, i & 1 ? 1 : -1, i & 2 ? 1 : -1, true, a); for (int k = 0; k < 3; k++) o[k] += a[k] * a[3] * .25f; o[3] += a[3] * .25f; } }
 			else if (p == softFragmentShader) { static const float w[5][2] = {{0, .227f}, {1.3846f, .3162f}, {-1.3846f, .3162f}, {3.2308f, .0703f}, {-3.2308f, .0703f}}; o[0] = o[1] = o[2] = o[3] = 0; for (auto &g : w) { pic(0, g[0], g[0], true, a); for (int k = 0; k < 4; k++) o[k] += a[k] * g[1]; } }
-			else if (p == layFragmentShader) mixed(unit[0], U, T, o);
+			else if (p == layFragmentShader) {
+				for (int k = 0; k < 4; k++) o[k] = 0;
+				for (int i = 0; i < 4; i++) {
+					mixed(unit[0], U + (i & 1 ? s_[0] : -s_[0]), T + (i & 2 ? s_[1] : -s_[1]), a);
+					for (int k = 0; k < 4; k++) o[k] += a[k] * .25f;
+				}
+			}
 			else if (p == creaseFragmentShader) { // Reads the depth of the screen, of which only every second point and row is there.
 				check(unit[0].offset == depth_offset && unit[0].width == 1280, "the depth of the screen"); static const int skip = getenv("DESK_WHOLE") ? ~0 : ~1; const float *q_ = v[2];
 				auto here = [&](float u, float w_) { int X = floorf(u * 1280), Y = floorf(w_ * 720); X = (X < 0 ? 0 : X > 1279 ? 1279 : X) & skip, Y = (Y < 0 ? 0 : Y > 719 ? 719 : Y) & skip; const float z = fminf(1, depth[Y * 1280 + X]); return 10 - 9.99983333f * z; };
-				const float h = fmaxf(here(U, T), .0001f), sq = 1 / (h * h), rx = fminf(q_[0] * h * .55f, .05f), ry = fminf(q_[1] * h * .55f, .0889f); static const float w[4][2] = {{1, .12f}, {.38f, .62f}, {-.28f, .96f}, {-.52f, .3f}}; float dark = 0;
-				for (auto &g : w) { float s_ = 0; for (int i = -1; i < 2; i += 2) { float a = (here(U + i * rx * g[0], T + i * ry * g[1]) - h) * sq; if (a > .9f) a = 0; s_ += fmaxf(a, -.6f); } dark += clamp1(s_ * 2.2f - .07f) * .25f; }
+				const float h = fmaxf(here(U, T), .0001f), sq = 1 / (h * h), rx = fminf(q_[0] * h * .36f, .025f), ry = fminf(q_[1] * h * .36f, .0444444f); static const float w[4][2] = {{1, .12f}, {.38f, .62f}, {-.28f, .96f}, {-.52f, .3f}}; float dark = 0;
+				for (auto &g : w) {
+					const float a = (here(U + rx * g[0], T + ry * g[1]) - h) * sq, b = (here(U - rx * g[0], T - ry * g[1]) - h) * sq;
+					dark += clamp1((a + b) * clamp1(2 - 3 * fmaxf(fabsf(a), fabsf(b))) * 3.6f - .07f) * .25f;
+				}
 				const float left = clamp1((h - q_[3]) * 30) * q_[2]; o[0] = 1 - .78f * dark * left, o[1] = 1 - .72f * dark * left, o[2] = 1 - .62f * dark * left, o[3] = 1;
 			}
 			else if (p == moveFragmentShader) {
@@ -232,17 +243,31 @@ static void raster(const Corner *c) {
 		at0(0, t); float edge = 1;
 		if (edged) { texel(unit[2], v[1][2], v[1][3], turn1 * w3, m); edge = layered ? 1 + (m[0] - 1) * v[3][1] : m[0]; }
 		const float part = layered ? v[3][0] * edge : 0;
-		if (layered) { at0(1, e); for (int k = 0; k < 3; k++) t[k] += (e[k] - t[k]) * part; }
+		auto other = [&](int u, V to) { if (v[3][1] > .5f) at0(u, to); else texel(unit[u], v[1][2], v[1][3], turn1 * w3, to); };
+		if (layered) { other(1, e); for (int k = 0; k < 3; k++) t[k] += (e[k] - t[k]) * part; }
 		float seen[8] = {t[0], t[1], t[2], v[5][2], v[6][2]};
 		if (near) { // near.fcg, nearedged.fcg, nearlayered.fcg
-			V u, u2; at0(3, u); if (layered) { at0(4, u2); for (int k = 0; k < 2; k++) u[k] += (u2[k] - u[k]) * part; }
+			V u, u2; at0(3, u); if (layered) { other(4, u2); for (int k = 0; k < 2; k++) u[k] += (u2[k] - u[k]) * part; }
 			float n[3] = {(u[0] - .5f) * v[3][2], (u[1] - .5f) * v[3][2]}; n[2] = 1 - n[0] * n[0] - n[1] * n[1];
+			const float face = kind.what ? 0 : clamp1(-v[3][1]), hair = clamp1(-v[3][1] - 1);
+			n[2] += face * (sqrtf(fmaxf(.0001f, n[2])) - n[2]);
 			auto along = [&](int i, float s) { return (n[0] * v[i][0] + n[1] * v[i][1] + n[2] * v[i][2]) * s; };
-			const float sunny = clamp1(along(5, 1)), open = along(6, 1) * .5f + .5f; float g = 0;
-			if (!kind.what) { V s; at0(5, s); const float *h = v[7]; g = clamp1(along(7, 1 / sqrtf(h[0] * h[0] + h[1] * h[1] + h[2] * h[2]))); g *= g, g *= g, g *= g, g *= g; g *= s[0]; }
+			const float skin = face - hair, sunny = clamp1(along(5, 1) + .06f*skin)*(1 - .54f*skin - .26f*hair);
+			const float open = along(6, 1) * .5f + .5f; float g = 0, spark = 0;
+			if (!kind.what) {
+				V s; at0(5, s); const float *h = v[7];
+				const float scale = 1 / sqrtf(h[0] * h[0] + h[1] * h[1] + h[2] * h[2]);
+				const float a = clamp1(along(7, scale)), fourth = a*a*a*a, eighth = fourth*fourth;
+				const float strand = clamp1(1 - h[1]*h[1]*scale*scale);
+				const float soft = .20f*eighth*(1-hair) + .48f*fourth*powf(strand, 8)*hair;
+				const float hard = eighth*eighth, glint = hard*hard, eye = clamp1(4*s[0] - 2);
+				g = s[0] * (hard + face*(soft + eye*(.38f*glint*glint - soft) - hard));
+				const float x = v[1][0] - .44f - .18f*h[0]*scale, y = v[1][1] - .30f - .18f*h[1]*scale;
+				spark = .68f*clamp1(1 - 130*(x*x + y*y))*skin*clamp1(8*s[0] - 5);
+			}
 			seen[5] = n[0], seen[6] = n[1], seen[7] = sunny;
 			static const std::vector<float> &hs = held["sunlight"], &hb = held["below"], &hr = held["rise"], &hl = held["glowing"]; const float *S = hs.data(), *B = hb.data(), *R = hr.data(), *H = hl.data();
-			for (int k = 0; k < 3; k++) t[k] = t[k] * (B[k] + R[k] * open + S[k] * sunny * sees + (kind.lamp ? H[k] * glim * (.56f + .44f * open) : 0)) + S[k] * g * sees;
+			for (int k = 0; k < 3; k++) t[k] = (t[k] + spark) * (B[k] + R[k] * open + S[k] * sunny * sees + (kind.lamp ? H[k] * glim * (.56f + .44f * open) : 0)) + S[k] * g * sees;
 		}
 		for (int k = 0; k < 3; k++) o[k] = t[k] * (v[2][k] + (near || !kind.shade ? 0 : v[9][k] * sees) + (near ? 0 : v[11][k] * glim)) + v[4][k];
 		o[3] = clamp1(clamp1(t[3] * v[2][3] * edge + v[3][3]) * fmaxf(v[4][3], .02f));
@@ -256,7 +281,7 @@ static void raster(const Corner *c) {
 extern "C" void rsxDrawIndexArray(gcmContextData *, u8, u32 at, u32 n, u8 type, u8) {
 	check(type == GCM_INDEX_TYPE_16B && !(at & 1) && n % 3 == 0, "indices"); static const bool none = getenv("DESK_NONE"); if (none) return; static const int every = getenv("DESK_EVERY") ? atoi(getenv("DESK_EVERY")) : 1; static const int only = getenv("DESK_ONLY") ? atoi(getenv("DESK_ONLY")) : -1; if (target.deep ? only >= 0 && (flips > only || flips < only - 34) : only >= 0 ? int(flips) != only : flips % every != every - 1) return; // Only the picture that is kept, and the shadows it needs.
 	auto C = [&](const char *k) { return constant[k].data(); }; const float *r[4] = {C("r0"), C("r1"), C("r2"), C("r3")}, *sun = C("sun"), *kind = C("kind"), *tint = C("tint"), *sky = C("sky"); const bool near = isNear(); const float *const hz = C("haze"), *const we = C("west"), *const ea = C("east"), *const upNow = C("up"), *const S = C("sunlight"), *const B = C("below"), *const R = C("rise"), *const G = C("glow"), *const D_ = C("drift"), *const eyeNow = C("eye"), *const sizeNow = C("size"); haloNow = G; const void *const prog = programNow;
-	const bool dome = isDome(), cloud = isCloud(), caster = isCast(), post = isPost(), shade = isShade(), over = isOver(), shimmer = isGlow(); const float *const cu = C("cut"), *const L[3] = {C("l0"), C("l1"), C("l2")}, *const st = C("step"), *const Gr[3] = {C("g0"), C("g1"), C("g2")}, *const La = C("lamp"); const bool hung = isLamp(), moving = isMove(); if (caster || post) check(caster ? prog == castFragmentShader && target.deep : !target.deep, "the right place for a picture"); else if (over) check(!target.deep && target.screen && prog == uiFragmentShader, "what lies over it goes to the screen"); else if (shimmer) check(!target.deep && target.screen && prog == glowFragmentShader, "the shine goes to the screen"); else { check(!target.deep && target.screen, "the world goes to the screen"); check(dome == (prog == domeFragmentShader) && cloud == (prog == cloudFragmentShader), "sky with sky"); if (!dome && !cloud) { const Kind w = kindOf(prog); check(w.known && near == w.near && shade == w.shade && isLamp() == w.lamp, "near with near, shadows with shadows, lamps with lamps"); check(w.what == 2 || (kind[0] == 0 && (w.what == 1 || kind[1] == 0)), "program for the material"); } }
+	const bool dome = isDome(), cloud = isCloud(), caster = isCast(), post = isPost(), shade = isShade(), over = isOver(), shimmer = isGlow(); const float *const cu = C("cut"), *const L[3] = {C("l0"), C("l1"), C("l2")}, *const st = C("step"), *const Gr[3] = {C("g0"), C("g1"), C("g2")}, *const La = C("lamp"); const bool hung = isLamp(), moving = isMove(); if (caster || post) check(caster ? prog == castFragmentShader && target.deep : !target.deep, "the right place for a picture"); else if (over) check(!target.deep && target.screen && prog == uiFragmentShader, "what lies over it goes to the screen"); else if (shimmer) check(!target.deep && target.screen && prog == glowFragmentShader, "the shine goes to the screen"); else { check(!target.deep && target.screen, "the world goes to the screen"); check(dome == (prog == domeFragmentShader) && cloud == (prog == cloudFragmentShader), "sky with sky"); if (!dome && !cloud) { const Kind w = kindOf(prog); check(w.known && near == w.near && shade == w.shade && isLamp() == w.lamp, "near with near, shadows with shadows, lamps with lamps"); check(w.what == 2 || (kind[0] == 0 && (w.what == 1 || kind[1] == 0 || (near && (kind[1] == -1 || kind[1] == -2)))), "program for the material"); } }
 	std::map<u16, Corner> done;
 	for (u32 i = 0; i < n; i += 3) {
 		Corner t[3];

@@ -57,12 +57,24 @@ They are PWIB files: at 8 where the directory begins, at 12 where the pixels beg
 | `cbnm_01f_lp0` | walking, 2 m a second by its feet | 32 |
 | `cbnm_02f_lp0` | running, 5 m a second by its feet | 20 |
 
+## Dodo feathers
+
+The breast depends on the feather mesh. Simplifying it dropped whole groups and exposed a dark band about seven metres from the camera. Keep all 680 feather triangles at each distance. The rest of the body still gets simpler. In the near models the alpha cutoff is 19/255 from the material. The distant models use the atlas cutout. The body and feathers share 62% of the usual character gain so the two meet without a bright line and show more detail in sun. Rebuild `fight.chr` with `tools/fight.py` or `tools/maps.py`.
+
 ## Pictures
 
 - Clothes: `_d` colour, `_s` shine with what one can see through in its alpha, `_n` normals, red to the side and green up as in the maps. **The blue of `_n` marks the part of the cloth that takes the second dye.**
 - The second letter of the family in a mesh's name says what it is: `tc` cloth, `ts` skin, `hh` hair, `fi` eyes. Skin is nearly white, its colour comes from outside and is ours (`SKINS`).
 - Hair and eyes are grey in the red of `_s`, hair can be seen through by its green. Their colour comes from outside.
-- For the console every picture of his is three: colour, bumps (the game's own blocks), and shine in grey. How strongly hair, skin and eyes shine is set by eye in `tools/chara.py`.
+- For the console every picture of his is three: colour, bumps (the game's own blocks), and shine in grey. The pack keeps the green of the skin shine map, 0.22 times hair red and 0.8 for the iris.
+
+### Light on the face
+
+Bodies with bumps use `portrait.fcg`. The mask number in `near.vcg` is free on a body. In `drawPeople` it carries -1 for part 0 of hero.chr (skin and eyes), -2 for part 1 (hair and brows, including any trim in that part) and zero elsewhere. The map keeps its own programs. No pack needs rebuilding.
+
+On those two parts the outward normal is the square root of what remains of unit length squared, with a small floor for compressed normals. Skin takes 46% of direct diffuse light with 0.06 added to the cosine before clamping to soften the shadow edge. Hair takes 74%. The sky and lamps keep their strength. Skin takes 0.20 of a broad highlight (power 8). Shine from 0.5 to 0.75 blends towards a small glint (0.38 at power 64). The iris also gets a small reflection that moves in the texture with the halfway vector and takes its brightness from the local light. This picks out the iris without another read, though a very bright skin texel can get it too. Hair uses the vertical texture direction as the direction of the locks. A broad highlight fades as the halfway vector points along them. This is an approximation and depends on how the hair was unwrapped.
+
+The six programs together use 48,384 bytes of video memory for four copies, counted from the compiled code rounded up to 64 bytes per copy. The plain one takes 65 steps, up from 51 (30 for the map) with the same three reads. All nearby bodies with bumps pay that cost, including clothing. Check timing on the console in a crowd.
 
 ## Simpler bodies
 

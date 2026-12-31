@@ -327,10 +327,12 @@ def simpler(c, slim):
                 got[k] = np.concatenate([m[k] for m in of])
             got['uv'] = np.concatenate([place(m) if one else m['uv'] for m in of])
             indices = np.concatenate([m['indices'] + n for m, n in zip(of, starts)])
-            told = struct.pack('=2If', len(got['places']), len(indices), may * {0: .5, 1: .7}.get(of[0]['part'], 1)) + np.concatenate([apart(got['places'], got['normals']), got['normals'], got['uv']], 1).astype('=f4').tobytes() + indices.astype('=u4').tobytes()
-            left = np.frombuffer(subprocess.run([slim], input=told, stdout=subprocess.PIPE, check=True).stdout[8:], '=u4').astype(int)
-            if of[0]['small'] and not one:  # The eyes stay whole.
+            # Pruning drops whole groups of a dodo's feathers. They form the breast itself.
+            if any(m.get('feathers') for m in of) or (of[0]['small'] and not one):
                 left = indices
+            else:
+                told = struct.pack('=2If', len(got['places']), len(indices), may * {0: .5, 1: .7}.get(of[0]['part'], 1)) + np.concatenate([apart(got['places'], got['normals']), got['normals'], got['uv']], 1).astype('=f4').tobytes() + indices.astype('=u4').tobytes()
+                left = np.frombuffer(subprocess.run([slim], input=told, stdout=subprocess.PIPE, check=True).stdout[8:], '=u4').astype(int)
             if not len(left):
                 continue
             used, first, indices = np.unique(left, return_index=True, return_inverse=True)

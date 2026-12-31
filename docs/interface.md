@@ -2,6 +2,20 @@
 
 What lies over the picture: `tools/ui.py` makes its pictures, `ps3/ui.h` puts them together, `ps3/play.h` says what is shown and what the buttons do, and `drawOver` in `ps3/main.cpp` draws it.
 
+## Scenery texture quality
+
+The second row of Configuration changes the colour textures of scenery immediately. Left and right cycle both ways. ✕ steps forward. Closing the menu saves `scenery` in `settings.txt`. Old settings and a reset give Normal.
+
+| Choice | Saved | Mip bias | Maximum anisotropy |
+| --- | --- | --- | --- |
+| Normal | 0 | 0 | 4× |
+| High | 1 | −0.5 | 8× |
+| Very High | 2 | −1 | 16× |
+
+The two colour layers use the mip levels already packed. A negative bias favours a finer level at the same distance. Textures with only one level stay as they were. Masks, bumps, shine, shadows, bodies, sky, interface and geometry keep their settings. Distance blur is a separate switch.
+
+Compare `as it is`, `scenery High` and `scenery Very High` under the same spot in the console log. Look at the time until the RSX is done. A frame at 30 per second has 33.3 ms, at 60 it has 16.7 ms. Also walk through grass to check shimmer. RPCS3 saves matching views with `-high-` and `-very-high-` in their names.
+
 ## What comes from the game, and what does not
 
 | What | From where |
@@ -10,9 +24,16 @@ What lies over the picture: `tools/ui.py` makes its pictures, `ps3/ui.h` puts th
 | Letters | `data/27/95/00/01.DAT`, the serif of the game at 36 points. `02.DAT` is one without serifs |
 | Where things are, colours, how wide letters stand | Measured in Fred's recording of 1.23b on his own server, December 30, 2026 |
 | Lay-outs of the windows (`.form`, `.tpl`, `.skin`, `.style` in `client/sqwt`) | **Not read.** They are encrypted, and stay so. Many have an `.sd` version, made for a television of the old kind: a trace of the PS3 version |
-| Maps | Drawn from the ground one can walk on. The game's own parchment maps lie somewhere in `data/` and have not been found: pictures of 256 points and more with one size only are the candidates |
-| Discs of the sun and the moon, signs of the buttons, the lance, the arrow on the map | Drawn in `ui.py` |
+| Maps | The game's parchment tiles in `data/75` for all five places. New places without a match still use the walkable ground |
+| Lancer and five skills | Six DXT5 pictures from `data/1C`. See `ICONS` in `tools/ui.py` for the paths, in the order of `Ui::Sprite` and the five actions in `battle.h` |
+| Discs of the sun and the moon, signs of the buttons, the arrow on the map | Drawn in `ui.py` |
 | Names and words | Made up, in `ps3/folk.h` |
+
+## Finding a place on the parchment
+
+Each file is a 256 by 256 DXT1 tile. Read across, then down. Tile 256 is `01/00.DAT`. The joins show the width of each sheet. Matching roads and walls to the walkable ground gives the scale and the place of world (0, 0) in the sheet. See `CHARTS` in `tools/ui.py`. The fields have one point per metre and the towns and mine have two. Both maps on the screen use the same 1024 square crop and the old bounds. A town shows one floor, even on the upper deck.
+
+To make one again, run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/lower-la-noscea.map work/lower-la-noscea.ground`. For the bar and markers run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/ui.ui`. The viewer and its 62 sprites go together. Twelve are skill effects. Their samples follow the sheet in ui.ui and stay in main memory. See battle.md.
 
 ## The font
 
@@ -29,8 +50,8 @@ Chunks of a name, a size (little-endian) and their bytes. `GTEX` holds a picture
 ## What moves
 
 - `Ui::Way` moves, grows and fades everything that is put down while it is set. Windows open in 0.16 s and close in 0.14, the menu slides, the highlight follows the row at 26 times the way left a second, a chosen row flashes for 0.22 s.
-- When somebody is chosen, a ring of three arcs closes round him in 0.24 s, breaks, and three darts of light glide towards him from below and from both sides while they fade for half a second (`Play::aimedAt`). That is what the recording shows at 5:32, picture by picture: three arcs, then in the next picture three darts, 120 degrees apart, each with its tip to the middle. The dart is drawn in `ui.py`, after that recording.
-- After that there is only a dart over his head, which bobs and turns about itself, and his glow. In the game the ring stays; that was too much of it, Fred found.
+- At 5:30.5 in Fred's recording three gold crescents turn around the chosen beast. At about 5:32.2 three points face inwards and stay through the fight. Both shapes are on the common sheet. `Play::aimedAt` spaces them 120 degrees apart. The spin of 4.2 radians a second and the time to close are estimates. Here the change follows engagement. Talking fades the ring.
+- The target panel uses the sheet's gauge, pink band and two small lights. Here green means within spear reach and red means further away. The level and short hints stay for the pad.
 - The one aimed at is drawn a second time by `glow.vcg` and `glow.fcg`, adding light: some all over, more at the edges, and once more 16 mm larger with only its back faces, which leaves a rim around him. It beats once in 0.9 s, about as in the recording.
 - As soon as a dialog opens, the glow fades within 0.22 s, and when it closes he is let go of. Nobody is aimed at by himself. ✕ aims at whoever is within 4 m and in front, the nearest one, counted further the more he would have to turn. Once more ✕ talks. Whoever is 7 m away is let go of. Fred's idea, and what one expects with a pad in the hand.
 
@@ -38,9 +59,9 @@ Chunks of a name, a size (little-endian) and their bytes. `GTEX` holds a picture
 
 After the fight in Fred's recording (5:40 to 6:30), with letters a little larger:
 
-- With the spear in the hand there is a bar of ten places over the gauges. The first five hold the skills, each with its TP to the left below and its number to the right. The game has round pictures for them that have not been found yet, so there are medals of our own with the golden dart of the interface. What cannot be used now is dim, and one that has to rest counts down.
+- With the spear in the hand there is a bar of ten places over the gauges. The first five hold the skills, each with its TP to the left below and its number to the right. The five pictures match those at 6:29. The bar keeps Heavy Thrust fourth and Blood for Blood fifth. The gold ring follows the chosen slot. The empty slots reuse the same 40 directions as the round map. What cannot be used now is dim, and one that has to rest counts down.
 - For three seconds after another one was chosen a window above the bar says what it does.
-- Numbers jump off whoever is hit and rise: white for a plain blow, gold for a skill or a critical one, red for him, grey for a miss. Experience floats up beside him as in the game.
+- At 5:48.2 and 5:58.7 the whole hit appears large, shrinks and hops left digit first. The viewer delays each hop by 85 ms. At 720p the first hop is 17 pixels over 0.28 s, the rebound 3 over 0.15 s. The digits rest together until 0.78 s and lift away by 1 s. Colours: white for a plain blow, gold for a skill or a critical one, red for him, grey for a miss. Experience floats up beside him as in the game.
 - Names of beasts are yellow, and orange when they are angry, with what is left of their HP below. The window of the one aimed at has a gauge.
 - The blade leaves a trail of light for a sixth of a second, and sparks fly where it lands.
 - What happens is written into the log, his blows in pale yellow, what he suffers in red.

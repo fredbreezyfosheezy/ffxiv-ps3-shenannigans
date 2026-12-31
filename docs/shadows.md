@@ -23,18 +23,25 @@ Fred's wish, after a picture of the PC version: trees and people with real shado
 - `shade.fcg` with `-DRICH`: 43 steps for a plain point of the screen instead of 29, and 64 instead of 50 for one with bumps. Far away (`THIN`) 23 as before.
 - Video memory: 12 MB instead of 8 for the rings, and 2 for the bodies.
 
+In Lower La Noscea only, Deep reduces the light from the sky and ground by up to 14% in red and green and 7% in blue. The direct light gains up to 6%. This fades out as the sun sets. The shadow pictures and their sizes stay the same.
+
+## Light in the shade
+
+With Deep, the bright side of the sky leans away from the sun. Its horizontal component is −0.45 times the horizontal part of the sun direction. This gives the normal maps a direction to catch even when a wall blocks the sun. Take 18% of the light from below and adjust the sky contribution so a flat upward surface keeps its brightness. The same direction goes into the local frame of each body and each piece of the map. No extra texture read.
+
 ## Dark creases
 
 A switch of its own. Where things meet, under plants and at the foot of walls, less of the sky's light arrives.
 
-- `crease.fcg` looks at the depth of the finished world at half the size, from every point four times to both sides within 55 cm. One over the distance grows evenly along everything that is flat, so on a flat place the middle of two such looks is what the point itself has, however it leans. If it is more, the place is hollow. So it needs to know nothing about which way a surface faces. 80 steps with 9 looks for 640 x 360 points.
-- `lay.fcg` lays that over the picture and makes it darker. From 42 m on there is none.
-- The RSX keeps the depth in a shorter form that only it can read. That is turned off while the creases are on (`setTiles`), which makes everything a little slower. That is why this is the expensive part. **Whether the console reads its depth the way this expects has not been tried.** If the picture looks wrong with it, turn it off, and tell.
+- `crease.fcg` looks at the depth of the scenery at half the size, before people, beasts and their weapons. The old order left copies of outlines near the feet and the beak. Four pairs reach up to 36 cm, capped at 32 screen pixels per axis. Both sides fade together when either side is more than about a third of a metre away in depth. At two thirds the pair contributes nothing. One over the distance grows evenly along everything that is flat, so on a flat place the middle of two such looks is what the point itself has, however it leans. If it is more, the place is hollow. So it needs to know nothing about which way a surface faces. 80 steps with 9 looks for 640 x 360 points.
+- `lay.fcg` softens the screen-space ambient occlusion as it enlarges it. Four bilinear reads at ±0.65 of a crease texel on each axis average the shading alone. That is 1.3 screen pixels in each direction at 720p. No extra picture or drawing pass. From 42 m on there is none.
+- The RSX keeps the depth in a shorter form that only it can read. That is turned off while the creases are on (`setTiles`), which makes everything a little slower. That is why this is the expensive part. The earlier console timings predate the shorter reach. Compare the numbered RPCS3 views with `-creases-1` and `-creases-2`. Check again on hardware while moving.
 
 ## Out of focus
 
 - Every point writes next to its colour how far out of focus it is: 0 up to 26 m, 1 from 220 m on. So the depth need not be read back, which nobody has tried on this console.
 - `small.fcg` makes a picture of a quarter of the size, in which only what is out of focus counts, or people would have a rim of their own colour around them. `soft.fcg` blurs it across and down. `lens.fcg` mixes: sharp, a little soft, and blurred.
+- All five maps cap the mix at 0.18 instead of 0.72. This keeps the distant ridges in the first, softer step of `lens.fcg`. The distances and the simpler models stay the same. In RPCS3 compare each numbered view with `-sharp-1` or `-sharp-2`. The latter also keep more small shapes.
 - The sky counts as 0.15, or the stars would go out.
 - **When the view turns**, `move.fcg` takes the place of `lens.fcg`. It draws the picture out along the way things go, with six looks. How far they go is worked out for the corners of 32 x 18 squares, from where the eye is now and where it was one picture ago (`Focus::watch`), as if everything stood on the ground he stands on, or 40 m away where there is none. So nobody has to look at the depth here either. The shutter is open for 1/110 of a second, but for no less than a third and no more than 60 % of the time between two pictures, and nothing is drawn out by more than 4.5 % of the screen. Around him it fades, so he stays sharp. Standing still it is `lens.fcg` again and costs nothing.
 - What is out of focus may be simpler, too: from 26 to 156 m on, models may be wrong by up to 1.7 points instead of 1, and what is smaller than some 5 points is left out. In the heaviest view of Central Thanalan that makes 276,000 triangles of 479,000 and 2,880 pieces of 3,950.

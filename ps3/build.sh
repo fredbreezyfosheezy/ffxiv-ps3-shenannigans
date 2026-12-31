@@ -5,7 +5,7 @@ set -eu
 cd "$(dirname "$0")"
 export PSL1GHT="$PS3DEV" PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PATH"
 for f in map near dome cloud cast post move ui glow; do rsx-cgc -profile rsx_vp -bin -o $f-vertex.bin $f.vcg; done
-for f in plain edged map near nearedged nearlayered dome cloud cast small soft lens crease lay move ui glow; do rsx-cgc -profile rsx_fp -bin -o $f-fragment.bin $f.fcg; done
+for f in plain edged map near portrait nearedged nearlayered dome cloud cast small soft lens crease lay move ui glow; do rsx-cgc -profile rsx_fp -bin -o $f-fragment.bin $f.fcg; done
 # Those for the world once more with its shadows, with the lamps, and with both. shade.fcg and lamp.fcg go before the others then.
 # And those for what is far away with a cheaper look at the shadows, which is called thin.
 with() { # NAME FILES WITH...
@@ -17,7 +17,7 @@ with() { # NAME FILES WITH...
       rsx-cgc -profile rsx_fp $flags -bin -o ${f%.fcg}-$name-fragment.bin with.cg;; esac
   done
 }
-far="plain.fcg edged.fcg map.fcg" near="near.fcg nearedged.fcg nearlayered.fcg"
+far="plain.fcg edged.fcg map.fcg" near="near.fcg portrait.fcg nearedged.fcg nearlayered.fcg"
 with shade "map.vcg near.vcg $far $near" SHADE
 with lamp "map.vcg near.vcg $far $near" LAMP
 with both "map.vcg near.vcg $far $near" SHADE LAMP

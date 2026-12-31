@@ -7,6 +7,7 @@
 
 // Kept in settings.txt beside the program, one a line.
 struct Settings {
+    u32 scenery = 0;
     u32 shade = 2; // Shadows: none, light or deep
     bool creases = false, blur = true, motion = true, swing = true, names = true, log = true, chart = true, people = true, rate = false;
     u32 me = 3; // Which one of the cast he is
@@ -27,6 +28,7 @@ struct Settings {
             if (sscanf(line, "%31s %u", name, &value) != 2) continue;
             for (u32 i = 0; i < n; i++) if (!strcmp(name, all[i].name)) this->*all[i].what = value;
             if (!strcmp(name, "me")) me = value;
+            if (!strcmp(name, "scenery")) scenery = std::min(2u, value);
             if (!strcmp(name, "shade")) shade = std::min(2u, value);
             if (!strcmp(name, "level")) level = value;
             if (!strcmp(name, "exp")) exp = value;
@@ -39,6 +41,7 @@ struct Settings {
         u32 n;
         const Entry *all = entries(n);
         for (u32 i = 0; i < n; i++) fprintf(f, "%s %u\n", all[i].name, u32(this->*all[i].what));
+        fprintf(f, "scenery %u\n", scenery);
         fprintf(f, "shade %u\nme %u\nlevel %u\nexp %u\n", shade, me, level, exp);
         return !fclose(f);
     }
@@ -71,7 +74,7 @@ struct Play {
     f32 clock = 0, arrived = 1e9f, held[Arrows] = {}, rate = 0;
     u32 last = 0, spot = 0;
     s32 target = -1;              // Only ever chosen with a button, and only somebody he stands next to: as Fred wants it
-    f32 lost = 0, aimed_ = 9;     // For how long the target has been out of sight, and for how long it is the one
+    f32 lost = 0, aimed_ = 9, striking = 0;     // For how long the target has been out of sight, and for how long it is the one
     f32 step = 0, full = 0, rolled = 0, flash = 1, asking = 0; // Seconds of this picture; how full the gauges are, how far the log has rolled; since a row was chosen, and since a question was asked
     f32 glide[Pages] = {};        // Where the highlight is on its way from one row to the next
     std::vector<f32> plate;       // How much is seen of a name
@@ -132,7 +135,7 @@ struct Play {
         case Actions: { std::vector<Row> r; for (u32 i = 0; i < Battle::Skills; i++) r.push_back({Battle::skill(i).name, print("Level %u", Battle::skill(i).level), nullptr, -1}); return r; }
         case Places: { std::vector<Row> r; for (u32 i : spots) r.push_back({placed(i), square(::map.head.spot[i][0], ::map.head.spot[i][2]), nullptr, -1}); return r; }
         case Return: case Quit: return {{"Yes.", "", nullptr, -1}, {"No.", "", nullptr, -1}};
-        case Config: return {{"Shadows", s.shade > 1 ? "Deep" : s.shade ? "Light" : "Off", nullptr, -1}, {"Dark creases", "", nullptr, s.creases}, {"Blur in the distance", "", nullptr, s.blur}, {"Blur when the view turns", "", nullptr, s.motion}, {"Swinging hair and clothes", "", nullptr, s.swing}, {"Names", "", nullptr, s.names}, {"Log", "", nullptr, s.log}, {"Round map", "", nullptr, s.chart}, {"Other people", "", nullptr, s.people}, {"Pictures a second", "", nullptr, s.rate}, {"As it was at first", "", nullptr, -1}};
+        case Config: return {{"Shadows", s.shade > 1 ? "Deep" : s.shade ? "Light" : "Off", nullptr, -1}, {"Scenery texture quality", s.scenery == 2 ? "Very High" : s.scenery ? "High" : "Normal", nullptr, -1}, {"Dark creases", "", nullptr, s.creases}, {"Blur in the distance", "", nullptr, s.blur}, {"Blur when the view turns", "", nullptr, s.motion}, {"Swinging hair and clothes", "", nullptr, s.swing}, {"Names", "", nullptr, s.names}, {"Log", "", nullptr, s.log}, {"Round map", "", nullptr, s.chart}, {"Other people", "", nullptr, s.people}, {"Pictures a second", "", nullptr, s.rate}, {"As it was at first", "", nullptr, -1}};
         case Support: return {{"Fly", "", hero.body && !ground.cells.empty() ? nullptr : "is all one can do here.", !walking}, {"Time of day", sky ? print("%02d:%02d", int(sky.hour), int(sky.hour * 60) % 60) : std::string("-"), nullptr, -1},
                               {"Weather", sky && ::map.head.open ? weather(sky.weather) : "None", nullptr, -1}, {"You are", hero.body ? Folk::people(s.me) : "-", nullptr, -1}};
         default: return {};
@@ -160,6 +163,7 @@ struct Play {
     }
     void closeAll() { while (!opened.empty()) close(); }
     void apply() {
+        sceneryQuality = settings.scenery;
         if (shadows.deep != (settings.shade > 1)) shadows.deep = settings.shade > 1, shadows.forget();
         shadows.on = settings.shade > 0, creases.turn(settings.creases), focus.on = settings.blur, focus.moves = settings.motion, swinging = settings.swing;
         if (people.away == settings.people) end(), letGo();
@@ -193,9 +197,9 @@ struct Play {
         case Return: close(); if (at == 0) closeAll(), say(print("Returning to %s...", title()), Told), wish = {Wish::Back}; break;
         case Quit: close(); if (at == 0) wish = {Wish::End}; break;
         case Config:
-            if (at == 0) settings.shade = (settings.shade + 1) % 3;
-            else if (at == 10) { const Settings old = settings; settings = Settings(), settings.me = old.me, settings.level = old.level, settings.exp = old.exp; }
-            else { u32 n; bool &is = settings.*Settings::entries(n)[at - 1].what; is = !is; } // They stand in the same order.
+            if (at < 2) { change(page, at, 1); break; }
+            if (at == 11) { const Settings old = settings; settings = Settings(), settings.me = old.me, settings.level = old.level, settings.exp = old.exp; }
+            else { u32 n; bool &is = settings.*Settings::entries(n)[at - 2].what; is = !is; } // They stand in the same order.
             changed = true, apply();
             break;
         case Support: if (at == 0) wish = {Wish::Land}; else change(page, at, 1); break;
@@ -203,8 +207,10 @@ struct Play {
         }
     }
     void change(Page page, s32 at, int by) { // To the left or the right in a row that holds something
-        if (page == Config && at == 0) settings.shade = (settings.shade + 3 + by) % 3, changed = true, flash = 0, apply();
-        else if (page == Config && at < 10) choose(page, at);
+        if (page == Config && at < 2) {
+            u32 &value = at == 0 ? settings.shade : settings.scenery;
+            value = (value + 3 + by) % 3, changed = true, flash = 0, apply();
+        } else if (page == Config && at < 11) choose(page, at);
         if (page != Support) return;
         if (at == 0) wish = {Wish::Land};
         if (at == 1 && sky) sky.turn(by * .25f);
@@ -244,7 +250,7 @@ struct Play {
 
     void aimAt(s32 i) {
         lost = 0;
-        if (i != target) target = i, aimed_ = 0;
+        if (i != target) target = i, aimed_ = striking = 0;
     }
     void letGo() { aimAt(-1), battle.engaged = -1; }
     f32 aside(s32 i) const { const Person &p = crowd.people[i]; return fabsf(Person::wrap(atan2f(p.at[0] - hero.at[0], p.at[2] - hero.at[2]) - hero.yaw)); } // How far he would have to turn
@@ -394,58 +400,42 @@ struct Play {
             x = floorf(x + .5f), y = floorf(y);
             ui.centred(size, x, y - (him ? 7 : 0), name, faded(i == target && !him && !wild ? 0xb4ffc4ffu : own, much), Slant, 1);
             if (him) thin(x - 38, y, 76, f32(self.hp) / self.mostHp, 0xf0a4acffu, much);
-            if (wild && (foe->hp < foe->most || foe->state == Battle::Angry)) thin(x - 34, y + 7, 68, f32(foe->hp) / foe->most, 0xe85a64ffu, much);
+            if (wild && (i == target || foe->hp < foe->most || foe->state == Battle::Angry)) thin(x - 34, y + 7, 68, f32(foe->hp) / foe->most, 0xe85a64ffu, much);
             ui.deepness = 0, ui.grown = 1;
         }
         for (size_t i = 0; i < plate.size(); i++) if (!there_[i]) plate[i] = fmaxf(0, plate[i] - step / .2f);
     }
 
-    // What the game does when somebody is chosen: a ring of three arcs closes round him, breaks, and three darts of light glide towards
-    // him and fade. After that there is only a dart over his head that points down at him, and his glow.
-    static constexpr f32 Closing = .24f, Gliding = .5f; // Seconds
-    void arcs(f32 x, f32 y, f32 r, f32 spin, f32 much) {
-        enum { Parts = 36 };
-        for (int i = 0; i < Parts; i++) {
-            f32 p[2][2], w[2];
-            for (int j = 0; j < 2; j++) {
-                const f32 part = (i + j) / f32(Parts) * 3, own = part - (j && (i + 1) % 12 == 0 ? floorf(part - .5f) : floorf(part)), a = spin + part * 2.0943951f; // own: from 0 to 1 along its arc
-                w[j] = powf(fmaxf(0, sinf(own * 3.1415927f)), .8f), p[j][0] = sinf(a), p[j][1] = -cosf(a);
-            }
-            const Colour core = faded(0xfff8dcffu, much), rim = 0xffd06c00u, light = faded(0xffd880ffu, much * .42f);
-            auto band = [&](f32 in, f32 out, Colour a, Colour b) { // From one line to another, both as shares of how thick it is here
-                f32 q[4][2];
-                for (int j = 0; j < 4; j++) { const f32 d = r * (1 + .19f * w[j & 1] * (j & 2 ? in : out)); q[j][0] = x + p[j & 1][0] * d, q[j][1] = y + p[j & 1][1] * d; }
-                ui.bent(q, {a, a, b, b});
-            };
-            band(-.5f, .5f, core, core), band(.5f, 1.9f, rim, light), band(-1.9f, -.5f, light, rim);
-        }
-    }
     void aimedAt() {
         shine.who = nullptr;
         if (!there(target)) return;
         const Person &p = crowd.people[target];
         shine.who = &p;
-        // A flash at first, then it breathes. When they begin to talk it goes out, and after that he is let go of.
-        const f32 beat = .5f + .5f * sinf(clock * 7), first = expf(-fabsf(aimed_ - Closing) * 6), calm = talking() ? 1 - soft(talk.age / .22f) : battle.engaged >= 0 ? .45f : 1;
-        shine.all = (.08f + .42f * beat * beat + .4f * first) * calm, shine.edge = (.5f + .9f * beat + first) * calm, shine.halo = (.32f + .5f * beat + first) * calm;
-        f32 at[3], q[4], x, y, deep;
+        const f32 beat = .5f + .5f * sinf(clock * 7), first = expf(-fabsf(aimed_ - .2f) * 6);
+        const f32 calm = talking() ? 1 - soft(talk.age / .22f) : 1;
+        shine.all = (.05f + .12f * beat + .4f * first) * calm, shine.edge = (.32f + .36f * beat + first) * calm, shine.halo = (.18f + .32f * beat + first) * calm;
+        f32 at[3], q[4];
         chest(p, at);
         for (int a = 0; a < 4; a++) q[a] = dot(camera.row[a], at) + camera.row[a][3];
-        if (q[3] > .5f && aimed_ < Closing + Gliding) {
-            const f32 sx = 640 + 640 * q[0] / q[3], sy = 360 - 360 * q[1] / q[3], size = fmaxf(30, 360 * camera.tall * fmaxf(.42f, fminf(.8f, p.body->tall * p.size * .46f)) / q[3]);
-            if (aimed_ < Closing) { const f32 k = soft(aimed_ / Closing); arcs(sx, sy, size * (2.3f - 1.5f * k), clock * 2 + 3 * k, k); }
-            else {
-                const f32 t = (aimed_ - Closing) / Gliding, much = 1 - t * t;
-                for (int i = 0; i < 3; i++) { // One from below, two from above, each with its tip to the middle
-                    const f32 a = 3.1415927f + i * 2.0943951f, d = size * (1.42f - .34f * soft(t));
-                    ui.turned(U::Dart, sx + sinf(a) * d, sy - cosf(a) * d, a + 3.1415927f, fmaxf(.45f, size / 105), faded(~0u, much));
-                }
+        if (q[3] < .5f || calm <= 0 || !walking) return;
+        const f32 sx = 640 + 640 * q[0] / q[3], sy = 360 - 360 * q[1] / q[3];
+        const f32 size = fmaxf(18, fminf(92, 360 * camera.tall * p.body->tall * p.size * .39f / q[3]));
+        // At 5:30 in the recording three crescents turn until the attack begins. The points then face inwards.
+        const f32 in = soft(aimed_ / .16f) * calm;
+        for (int i = 0; i < 3; i++) {
+            const f32 angle = 3.1415927f + i * 2.0943951f;
+            if (striking == 0) {
+                const f32 a = angle + 4.2f * aimed_, d = size * (1.6f - .6f * in);
+                const f32 x = sx + sinf(a) * d, y = sy - cosf(a) * d;
+                ui.turned(U::Horn, x, y, a - 3.1415927f, d / 22, faded(~0u, in));
+                ui.turned(U::Horn, x, y, a - 3.1415927f, d / 22, faded(~0u, in * .8f));
+            } else {
+                const f32 d = size * (1.6f - .58f * soft(striking / .28f) + .08f * beat);
+                const f32 x = sx + sinf(angle) * d, y = sy - cosf(angle) * d;
+                ui.turned(U::Dart, x, y, angle + 3.1415927f, 1.25f, faded(0xff9838ffu, in));
+                ui.turned(U::Dart, x, y, angle + 3.1415927f, .92f, faded(~0u, in));
             }
         }
-        if (talking() || !walking || !onScreen(p, x, y, deep)) return;
-        // The one over his head turns about itself as if it hung on a thread.
-        const f32 in = soft((aimed_ - Closing) / .25f), wide = cosf(clock * 2.6f), far = fmaxf(.62f, fminf(1, 1.15f - away(target) * .03f));
-        if (in > 0) ui.turned(U::Dart, x, y - 50 - 26 * (1 - in) + 3.5f * sinf(clock * 4.2f), 3.1415927f, .74f * far, faded(~0u, in), .5f + .5f * fabsf(wide));
     }
     void gauge(f32 x, f32 y, const char *name, U::Sprite fill, U::Sprite flow, u32 value, f32 share) {
         share *= soft(full);
@@ -458,26 +448,26 @@ struct Play {
         ui.right(U::Middle, x + w - 8, y + 24, print("%u", value).c_str(), White, Slant, 1);
     }
     void about() { // Himself, in the middle below
-        gauge(468, 640, "HP", U::Hp, U::HpFlow, self.hp, f32(self.hp) / self.mostHp), gauge(618, 640, "MP", U::Mp, U::MpFlow, self.mp, 1), gauge(768, 640, "TP", U::Tp, U::TpFlow, self.tp, f32(self.tp) / self.mostTp);
-        ui.put(U::Lance, 456, 670);
-        ui.text(U::Small, 492, 682, print("%s Level: %u", self.work, self.level).c_str(), White);
-        ui.fill(490, 689, 432, 6, 0x0c1014d8u), ui.fill(492, 691, 428, 2, 0x34444cffu), ui.fill(492, 691, 428 * soft(full * .8f) * self.exp / self.next, 2, 0x9adcf0ffu, 0x62a8ccffu);
-        ui.centred(U::Small, 706, 709, print("Next %u/%u", self.exp, self.next).c_str(), White, Slant);
+        gauge(468, 655, "HP", U::Hp, U::HpFlow, self.hp, f32(self.hp) / self.mostHp), gauge(618, 655, "MP", U::Mp, U::MpFlow, self.mp, 1), gauge(768, 655, "TP", U::Tp, U::TpFlow, self.tp, f32(self.tp) / self.mostTp);
+        ui.put(U::Lance, 456, 685);
+        ui.text(U::Small, 492, 696, print("%s Level: %u", self.work, self.level).c_str(), White);
+        ui.fill(490, 701, 432, 6, 0x0c1014d8u), ui.fill(492, 703, 428, 2, 0x34444cffu), ui.fill(492, 703, 428 * soft(full * .8f) * self.exp / self.next, 2, 0x9adcf0ffu, 0x62a8ccffu);
+        ui.centred(U::Small, 706, 715, print("Next %u/%u", self.exp, self.next).c_str(), White, Slant);
     }
     void panel(f32 x, f32 y, f32 w, f32 h) { // Dark, and one sees through it
         ui.fill(x, y, w, h, 0x0a0a0c98u, 0x060608b0u);
         ui.fill(x + 3, y + 3, w - 6, 1, 0x9a9aa048u), ui.fill(x + 3, y + h - 4, w - 6, 1, 0x9a9aa048u), ui.fill(x + 3, y + 4, 1, h - 8, 0x9a9aa048u), ui.fill(x + w - 4, y + 4, 1, h - 8, 0x9a9aa048u);
     }
     void written() { // The log, on the left below
-        panel(30, 434, 402, 226);
-        ui.across(36, 440, 74, 19, 0x6c6c72a0u, 0x50505640u), ui.text(U::Small, 47, 454, "General", White, Slant);
-        ui.fill(36, 634, 390, 18, 0x54545a90u, 0x2c2c3090u), ui.text(U::Small, 42, 647, "Say", White, Slant);
+        panel(30, 450, 402, 226);
+        ui.across(36, 456, 74, 19, 0x6c6c72a0u, 0x50505640u), ui.text(U::Small, 47, 470, "General", White, Slant);
+        ui.fill(36, 650, 390, 18, 0x54545a90u, 0x2c2c3090u), ui.text(U::Small, 42, 663, "Say", White, Slant);
         // New lines come in from the left, and the others roll up to make room.
         const u32 many = 9;
         const f32 first = log.size() > many ? log.size() - many : 0;
         rolled = first - rolled > 12 ? first : rolled + (first - rolled) * fminf(1, step * 12);
         for (u32 i = u32(rolled); i < log.size(); i++) {
-            const f32 in = soft((clock - log[i].born) / .3f), y = 478 + 18 * (i - rolled), much = in * fmaxf(0, 1 - fmaxf(0, rolled - i) * 1.5f) * fmaxf(0, fminf(1, (634 - y) / 6));
+            const f32 in = soft((clock - log[i].born) / .3f), y = 494 + 18 * (i - rolled), much = in * fmaxf(0, 1 - fmaxf(0, rolled - i) * 1.5f) * fmaxf(0, fminf(1, (650 - y) / 6));
             if (much > .01f) ui.text(U::Small, 44 + log[i].in - 12 * (1 - in), y, log[i].text.c_str(), faded(log[i].colour, much));
         }
     }
@@ -504,22 +494,32 @@ struct Play {
         if (!there(target)) return;
         const f32 in = soft(aimed_ / .25f);
         ui.way.much = in, ui.way.right = 70 * (1 - in);
-        ui.put(U::Swoosh, 1052, 456, 226, 18);
-        ui.across(1062, 456, 218, 1, 0xe8e8e8ffu, 0xe8e8e820u);
         if (beast(target)) {
             const Battle::Foe &f = battle.foes[Battle::of(target)];
+            const bool near = battle.gap(f) <= Battle::Reach;
+            if (striking > 0) ui.put(U::Hostile, 978, 416, 278, 31);
+            ui.put(U::Swoosh, 957, 445, 298, 18);
+            ui.across(980, 446, 278, 1, 0xe8e8e8ffu, 0xe8e8e820u);
             const f32 full_ = f32(f.hp) / f.most;
-            ui.text(U::Middle, 1080, 450, called(target), f.state == Battle::Angry ? Foul : Beast, Slant, 1);
-            ui.fill(1062, 457, 218, 7, 0x101014d8u), ui.fill(1064, 459, 214 * full_, 3, 0xf0707cffu, 0xb83040ffu);
-            if (f.flash < .25f) ui.fill(1064, 459, 214 * full_, 3, faded(~0u, 1 - f.flash / .25f));
+            ui.text(U::Middle, 1012, 441, called(target), f.state == Battle::Angry ? Foul : Beast, Slant, 1);
+            ui.framed(U::Gauge, 972, 448, 230, 12, 10, 0, 10, 0);
+            if (full_ > 0) ui.put(U::Hp, 981, 451, 212 * full_, 6);
+            if (striking > 0) {
+                ui.put(near ? U::Ready : U::Distant, 953, 450, 25, 11);
+                ui.put(U::Weapon, 1228, 418, 27, 23);
+            }
+            ui.right(U::Small, 1254, 454, "Target", Pale, Slant);
+            if (f.flash < .25f) ui.fill(981, 451, 212 * full_, 6, faded(~0u, 1 - f.flash / .25f));
             if (walking) {
-                const char *what = f.dazed > 0 ? "Dazed" : battle.engaged >= 0 ? battle.gap(f) > Battle::Reach ? "Go nearer" : "Fighting" : "Attack";
-                ui.text(U::Small, 1096, 484, print("Level %u   %s", Battle::kind(f.kind).level, what).c_str(), Pale, Slant);
-                if (battle.engaged < 0) ui.put(U::Cross, 1070, 470, 18, 18, faded(~0u, .75f + .25f * sinf(clock * 6)));
+                const char *what = f.dazed > 0 ? "Dazed" : striking > 0 ? near ? "Fighting" : "Go nearer" : "Attack";
+                ui.text(U::Small, 1012, 478, print("Level %u   %s", Battle::kind(f.kind).level, what).c_str(), Pale, Slant);
+                if (battle.engaged < 0) ui.put(U::Cross, 980, 464, 18, 18, faded(~0u, .75f + .25f * sinf(clock * 6)));
             }
             ui.way = {};
             return;
         }
+        ui.put(U::Swoosh, 1052, 456, 226, 18);
+        ui.across(1062, 456, 218, 1, 0xe8e8e8ffu, 0xe8e8e820u);
         ui.text(U::Middle, 1080, 450, called(target), Green, Slant, 1);
         if (walking) ui.text(U::Small, 1096, 474, away(target) <= Reach ? "Talk" : print("%.0f m", away(target)).c_str(), Pale, Slant), ui.put(U::Cross, 1070, 460, 18, 18, away(target) <= Reach ? faded(~0u, .75f + .25f * sinf(clock * 6)) : 0xffffff60u);
         ui.way = {};
@@ -552,64 +552,128 @@ struct Play {
             for (int k = 0; k < 4; k++) can = can && inWorld(all[k], q[k][0], q[k][1], q[k][2]);
             if (!can) continue;
             const f32 a = 1 - t[i].age / .16f, b = 1 - t[i + 1].age / .16f;
-            const Colour light = battle.blow < Battle::Skills && battle.blow >= 0 ? 0xffd890ffu : 0xd8ecffffu;
+            const Colour light = t[i].skill ? 0xffd890ffu : 0xd8ecffffu;
             ui.hung(q, {faded(light, .05f * a), faded(light, .5f * a), faded(light, .05f * b), faded(light, .5f * b)});
+        }
+        const Battle::Impact &hit = battle.impact;
+        f32 x, y, z;
+        if (hit.skill == Battle::Skills && hit.age < .1875f && inWorld(hit.at, x, y, z)) {
+            const f32 t = hit.age / .45f, fade = 1 - t * 2.4f;
+            const f32 radius = fminf(230, 1800 * camera.tall * (1 - z)) * .87f * (1 + t);
+            z = 1 - .2f / fmaxf(.4f, .2f / fmaxf(.00001f, 1 - z) - .85f);
+            ui.glowing(x, y, z, radius, faded(0xffdf91ffu, fade), Ui::Pierce);
+            ui.glowing(x, y, z, radius * .44f, faded(0xfffbe0ffu, fade));
+        }
+        for (const Ui::Layer &layer : ui.layers) {
+            const Battle::Light &light = battle.light[layer.skill];
+            const f32 frame = (light.frame - layer.start) * 2;
+            if (frame < 0 || frame >= layer.count - 1 || (layer.target && !light.landed)) continue;
+            const f32 chest[] = {hero.at[0], hero.at[1] + hero.body->tall * hero.size * .52f, hero.at[2]};
+            if (!inWorld(layer.target ? light.at : chest, x, y, z)) continue;
+            const Ui::Sample &a = ui.samples[layer.first + u32(frame)], &b = ui.samples[layer.first + u32(frame) + 1];
+            const f32 blend = frame - floorf(frame);
+            auto between = [blend](f32 x, f32 y) { return x + (y - x) * blend; };
+            const f32 unit = fminf(230, 1800 * camera.tall * (1 - z));
+            const f32 wide = unit * .5f * fabsf(between(a.width, b.width)), high = unit * .5f * fabsf(between(a.height, b.height));
+            if (wide < .5f || high < .5f) continue;
+            // Test the near side of the light so that the dodo does not hide the whole burst.
+            z = 1 - .2f / fmaxf(.4f, .2f / fmaxf(.00001f, 1 - z) - (layer.target ? .85f : .42f));
+            const f32 opacity = between(a.rgba[3], b.rgba[3]);
+            // The sheet uses eight bits per channel. Extra additive passes carry values above one.
+            for (int pass = 0; pass < 4; pass++) {
+                Colour colour = 0;
+                for (int c = 0; c < 3; c++) {
+                    const f32 value = opacity * between(a.rgba[c], b.rgba[c]) - pass;
+                    colour = (colour << 8) | u32(.5f + 255 * fmaxf(0, fminf(1, value)));
+                }
+                if (!colour) break;
+                ui.glowing(x, y, z, wide, (colour << 8) | 255, Ui::Sprite(layer.sprite), high);
+            }
         }
         for (const Battle::Spark &s : battle.sparks) {
             f32 x, y, z;
             if (!inWorld(s.at, x, y, z)) continue;
             const f32 left = 1 - s.age / s.last, w = 2 / (1 - z), size = fminf(60, s.size * 360 * camera.tall / fmaxf(.5f, .1f * w));
-            ui.glowing(x, y, z, size * 2.6f, faded(s.red ? 0xff5030ffu : 0xffb040ffu, .5f * left)), ui.glowing(x, y, z, size, faded(s.red ? 0xffd0c0ffu : 0xfffbe0ffu, left));
+            const Colour core = s.red ? 0xffd0c0ffu : 0xfffbe0ffu;
+            ui.glowing(x, y, z, size * 2.6f, faded(s.red ? 0xff5030ffu : 0xffb040ffu, .5f * left));
+            // Follow the spark back at most two frames of the motion, even at a low picture rate.
+            const f32 time = fminf(s.age, 2.f / 30);
+            f32 tail[3], u, v, depth;
+            for (int a = 0; a < 3; a++) tail[a] = s.at[a] - time * s.way[a];
+            tail[1] -= 4.5f * time * time;
+            if (inWorld(tail, u, v, depth)) {
+                const f32 dx = x - u, dy = y - v, length = sqrtf(dx * dx + dy * dy);
+                if (length > 1) {
+                    const f32 width = .18f * size * left / length, across = -dy * width, up = dx * width;
+                    ui.hung({{u, v, depth}, {u, v, depth}, {x - across, y - up, z}, {x + across, y + up, z}},
+                            {faded(core, 0), faded(core, 0), faded(core, left), faded(core, left)});
+                }
+            }
+            ui.glowing(x, y, z, size, faded(core, left));
         }
     }
     void numbers() {
         for (const Battle::Number &n : battle.numbers) {
             f32 x, y, z;
             if (!inWorld(n.at, x, y, z)) continue;
-            const f32 in = n.age < .12f ? .5f + 6 * n.age : fmaxf(1, 1.22f - (n.age - .12f) * 1.6f), much = fminf(1, (1.3f - n.age) / .35f);
-            y -= 46 * soft(n.age / 1.1f);
+            const bool damage = n.look != Battle::Miss && n.look != Battle::Exp;
+            const f32 fade = soft((n.age - .78f) / .22f);
+            if (damage && n.age >= 1) continue;
+            const f32 in = damage ? 1.35f - .35f * soft(n.age / .16f) : n.age < .12f ? .5f + 6 * n.age : fmaxf(1, 1.22f - (n.age - .12f) * 1.6f), much = damage ? fminf(1, n.age / .06f) * (1 - fade) : fminf(1, (1.3f - n.age) / .35f);
+            y -= damage ? 16 * fade : 46 * soft(n.age / 1.1f);
             static const Colour colours[] = {0xffffffffu, 0xffe08cffu, 0xff8078ffu, 0xc8d0d8ffu, 0xd8f0ffffu};
             ui.grown = (n.large ? 1.f : .84f) * in;
             const Colour c = colours[n.look];
-            for (int k = 0; k < 4; k++) ui.centred(U::Large, x + (k & 1 ? 1.6f : -1.6f), y + (k & 2 ? 1.6f : -1.6f), n.text, faded(0x181008ffu, much * .55f), Slant, 1); // So that it can be read on sand, too
-            ui.centred(U::Large, x, y, n.text, faded(c, much), Slant, 1);
+            x -= ui.wide(U::Large, n.text, 1) * .5f;
+            auto draw = [&](const char *text, f32 base) {
+                for (int k = 0; k < 4; k++) ui.text(U::Large, x + (k & 1 ? 1.6f : -1.6f), base + (k & 2 ? 1.6f : -1.6f), text, faded(0x181008ffu, much * .55f), Slant, 1);
+                x = ui.text(U::Large, x, base, text, faded(c, much), Slant, 1);
+            };
+            if (!damage) draw(n.text, y);
+            else for (int i = 0; n.text[i]; i++) {
+                // At 5:58.7 both digits are there before the 2 lifts away from the 0.
+                const f32 age = fmaxf(0, n.age - .06f - .085f * i);
+                const f32 t = age < .28f ? age / .28f : fminf(1, (age - .28f) / .15f);
+                const f32 height = age < .28f ? 17 : 3;
+                const char digit[] = {n.text[i], 0};
+                draw(digit, y - 4 * height * t * (1 - t));
+            }
             ui.grown = 1;
         }
     }
     void skills() { // The bar over the gauges, as it is there when the weapon is drawn
         if (!battle.drawn) return;
-        const f32 in = soft(said_ / .22f), x = 510, y = 604, gap = 44;
+        const f32 in = soft(said_ / .22f), x = 509, y = 603, gap = 44;
         ui.way.much = in, ui.way.down = 16 * (1 - in);
-        ui.across(486, 636, 446, 1, 0xf0e8b8a0u, 0xf0e8b820u);
+        ui.across(484, 630, 448, 15, 0x1c1526c0u, 0x211b3080u);
+        ui.put(U::Line, 474, 641, 460, 12);
         for (int i = 9; i >= 0; i--) {
             const f32 cx = x + gap * i;
             const bool has = i < Battle::Skills;
-            ui.disc(cx, y, 19, 4, 0x0a0a0eb0u), ui.disc(cx, y, 16, 5, has ? 0x2a2620ffu : 0x24262c90u);
+            ui.disc(cx, y, 21, 3, 0x100e14a0u);
             ui.grown = .8f;
-            if (has) { // A medal for each: a colour, and how the blades lie on it
-                static const struct { Colour face, core; struct { f32 lean, size, x, y; } blade[3]; int blades; } medals[] = {
-                    {0xb83428ffu, 0xf09070ffu, {{.7f, .5f, 0, 0}}, 1}, {0x2c4c78ffu, 0x78a0d8ffu, {{.7f, .52f, 2, -2}, {.25f, .3f, -8, 0}, {1.2f, .3f, 1, 9}}, 3}, {0x7ab4d8ffu, 0xe8f8ffffu, {{.7f, .36f, 4, -4}, {-2.45f, .36f, -4, 4}}, 2},
-                    {0xc87820ffu, 0xffd890ffu, {{3.14f, .56f, 0, 1}}, 1}, {0x741428ffu, 0xe04058ffu, {{0, .42f, 0, -3}, {2.1f, .32f, 6, 5}, {-2.1f, .32f, -6, 5}}, 3}};
+            if (has) {
+                static_assert(U::Blood - U::True + 1 == Battle::Skills, "One picture for each skill");
                 const Battle::Skill &s = Battle::skill(i);
                 const char *wrong = battle.wrong(i);
-                const f32 can = !wrong || !*wrong ? 1 : .42f;
-                ui.disc(cx, y, 16, 5, faded(medals[i].face, can)), ui.disc(cx - 3, y - 4, 10, 10, faded(medals[i].core, .75f * can));
-                for (int k = 0; k < medals[i].blades; k++) { const auto &b = medals[i].blade[k]; ui.turned(U::Dart, cx + b.x, y + b.y, b.lean, b.size, faded(~0u, can)); }
+                const Colour colour = !wrong || !*wrong ? 0xffffffffu : 0xb8b8b8ffu;
+                ui.put(U::Sprite(U::True + i), cx - 22, y - 22, colour);
                 if (battle.again[i] > 0) { const f32 left = battle.again[i] / s.again; ui.disc(cx, y, 17, 3, 0x000000a8u), ui.fill(cx - 16, y + 17, 32 * (1 - left), 2, 0x9adcf0ffu), ui.grown = 1, ui.centred(U::Small, cx, y + 5, print("%.0f", ceilf(battle.again[i])).c_str(), White), ui.grown = .8f; }
-                if (s.tp) ui.right(U::Small, cx + 9, y + 29, print("%u", s.tp).c_str(), self.tp >= s.tp ? 0x9ae4f4ffu : 0x7c8c94ffu, Slant);
+                if (s.tp) ui.right(U::Small, cx + 9, y + 39, print("%u", s.tp).c_str(), self.tp >= s.tp ? 0x9ae4f4ffu : 0xa4b6beffu, Slant);
             }
-            ui.text(U::Small, cx + 13, y + 29, print("%d", (i + 1) % 10).c_str(), has ? Pale : Grey, Slant);
+            ui.text(U::Small, cx + 12, y + 39, print("%d", (i + 1) % 10).c_str(), has ? Pale : Grey, Slant);
             ui.grown = 1;
         }
         const f32 sx = x + gap * slide, beat = .7f + .3f * sinf(clock * 6);
-        ui.framed(U::Row, sx - 25, y - 25, 50, 50, 10, 10, 10, 10, faded(~0u, beat));
+        ui.put(U::Weapon, 438, 575);
+        ui.put(U::Select, sx - 28, y - 30, 56, 60, faded(~0u, beat));
         if (flash < .2f) ui.disc(sx, y, 22, 8, faded(0xffffffffu, .8f * (1 - flash / .2f)));
         // What it is, for a while after another one was chosen
         const f32 much = fminf(1, fminf(tip / .1f, (3.2f - tip) / .4f));
         if (much > 0) {
             const Battle::Skill &s = Battle::skill(slot);
             const std::vector<std::string> all = ui.lines(U::Small, s.what, 400);
-            const f32 h = 44 + 18 * all.size(), t = 574 - h;
+            const f32 h = 44 + 18 * all.size(), t = 571 - h;
             ui.way.much = in * much, panel(480, t, 446, h);
             ui.text(U::Small, 494, t + 19, s.name, White), ui.text(U::Small, 494, t + 36, (s.tp ? print("%u TP, ready again after %.0f seconds", s.tp, s.again) : print("No TP, ready again after %.0f seconds", s.again)).c_str(), Gold, Slant);
             for (size_t i = 0; i < all.size(); i++) ui.text(U::Small, 494, t + 54 + 18 * i, all[i].c_str(), Pale);
@@ -662,7 +726,8 @@ struct Play {
         for (s32 i = 0; i < s32(all.size()); i++) {
             const Row &r = all[i];
             const f32 b = y + i * gap;
-            ui.text(U::Small, x + 8, b, r.text.c_str(), r.later ? Grey : White);
+            if (page == Actions) ui.put(U::Sprite(U::True + i), x + 6, b - 18, 24, 24);
+            ui.text(U::Small, x + (page == Actions ? 36 : 8), b, r.text.c_str(), r.later ? Grey : White);
             if (r.on >= 0) ui.middle(r.on ? U::Checked : U::Unchecked, x + w - 18, b - 5);
             else if (!r.value.empty()) ui.right(U::Small, x + w - 10, b, r.value.c_str(), i == at ? White : Pale);
         }
@@ -800,7 +865,7 @@ struct Play {
         }
         case Teleport: window(470, 150, 340, tall, "Teleport"), list(o.page, all, o.at, 482, 178, 316, 26, front); break;
         case Places: window(540, 236, 330, tall, title()), list(o.page, all, o.at, 552, 264, 306, 26, front); break;
-        case Config: window(90, 92, 340, tall, "Configuration"), list(o.page, all, o.at, 102, 120, 316, 26, front); break;
+        case Config: window(90, 92, 400, tall, "Configuration"), list(o.page, all, o.at, 102, 120, 376, 26, front); break;
         case Support: window(90, 92, 400, tall + 26, "Support Desk"), list(o.page, all, o.at, 102, 120, 376, 26, front), ui.text(U::Small, 112, 124 + 26 * all.size(), "Left and right change what is chosen.", Grey, Slant); break;
         case Return: question(o.page, "Do you wish to return?", {all[0].text, all[1].text}, o.at, 640, 400, 300, front); break;
         case Quit: question(o.page, "Do you wish to leave the game?", {all[0].text, all[1].text}, o.at, 640, 400, 300, front); break;
@@ -816,6 +881,7 @@ struct Play {
             else talk.shown += 48 * seconds, asking = choosing() ? asking + seconds : 0;
         }
         fought();
+        striking = battle.foe() && s32(battle.foe()->who) == target ? striking + seconds : 0;
         if (there(target)) {
             bool now = talking() || battle.engaged >= 0;
             for (const Seen &s : seen) now = now || s.p == &crowd.people[target];

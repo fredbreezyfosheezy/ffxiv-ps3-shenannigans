@@ -90,7 +90,10 @@ class Packer:
         if ('material', key) not in self.known:
             self.known['material', key] = len(self.materials)
             self.materials.append(struct.pack('>HHhhhh4fhh', flags, round(m.alpha * 255), base[0], base[1], shade, bumps[0], *tint, bumps[1], shine))
-        return self.known['material', key], two
+        # In the fields the colours come first, then the mask. In the mine the mask lies between them.
+        third = m.samplers.get('_sampler_02', ())
+        mask_last = base[1] >= 0 and shade >= 0 and len(third) > 2 and third[2] == maps['ah'][0]
+        return self.known['material', key], two, mask_last
 
     @staticmethod
     def leaves(corners):
@@ -125,7 +128,7 @@ class Packer:
         out[:, 12:15] = np.clip(out[:, 12:15] * (first * (1 - part) + second * part)[:, :3] + .5, 0, 255)
         return out.tobytes()
 
-    def vertex(self, mesh):
+    def vertex(self, mesh, mask_last=False):
         raw = np.frombuffer(mesh.vertices, 'u1').reshape(mesh.count, mesh.stride)
         out = np.zeros((mesh.count, 32), 'u1')
         def take(usage, to, size):
@@ -147,7 +150,9 @@ class Packer:
             out[:, 8:12] = 128, 255, 128, 0
         if not take(3, 12, 4):
             out[:, 12:16] = 128, 128, 128, 255
-        for i, u in enumerate(xiv1.UV[:2]):
+        # On layered grass the first two sets tile the colours. Only the third follows the mask.
+        second = xiv1.UV[2] if mask_last and xiv1.UV[2] in mesh.elements else xiv1.UV[1]
+        for i, u in enumerate((xiv1.UV[0], second)):
             if not take(u, 16 + 4 * i, 4) and i:
                 out[:, 16 + 4 * i:20 + 4 * i] = out[:, 12 + 4 * i:16 + 4 * i]
         # The game counts v from the bottom of a picture. Turned here once, so that no viewer has to.
@@ -169,8 +174,8 @@ class Packer:
                     if not len(s.indices):
                         continue
                     at, start = len(self.vertices), len(self.indices)
-                    material, two = self.material(m.materials[s.material])
-                    corners = self.vertex(s)
+                    material, two, mask_last = self.material(m.materials[s.material])
+                    corners = self.vertex(s, mask_last)
                     if two:
                         corners = self.weathered(s, corners, two)
                     if m.materials[s.material].mode & 2 and m.materials[s.material].mode & 0x410 != 0x10:  # 0x400: plants

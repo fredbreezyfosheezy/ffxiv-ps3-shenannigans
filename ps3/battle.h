@@ -11,10 +11,10 @@ struct Battle {
     enum { TrueThrust, VorpalThrust, Feint, HeavyThrust, BloodForBlood, Skills };
     static const Skill &skill(u32 i) {
         static const Skill all[Skills] = {
-            {"True Thrust", "A quick thrust. From the front it never misses.", 1, 1000, 10, 105, Body::Thrust, 28},
-            {"Vorpal Thrust", "A strong thrust. From behind it is often critical, and right after True Thrust it is stronger.", 2, 1500, 20, 130, Body::Thrust, 28},
-            {"Feint", "Never misses, but can only be used right after a miss.", 4, 250, 10, 89, Body::Hit3, 11},
-            {"Heavy Thrust", "Three times out of four the enemy stands dazed for 4 seconds.", 10, 1500, 20, 116, Body::Slash, 26},
+            {"True Thrust", "A quick thrust. From the front it never misses.", 1, 1000, 10, 105, Body::Thrust, 31},
+            {"Vorpal Thrust", "A strong thrust. From behind it is often critical, and right after True Thrust it is stronger.", 2, 1500, 20, 130, Body::Thrust, 31},
+            {"Feint", "Never misses, but can only be used right after a miss.", 4, 250, 10, 89, Body::Thrust, 31},
+            {"Heavy Thrust", "Three times out of four the enemy stands dazed for 4 seconds.", 10, 1500, 20, 116, Body::Slash, 30},
             {"Blood for Blood", "Costs a tenth of your HP. Your next skill hits half as hard again.", 6, 0, 60, 0, Body::Able, 12}};
         return all[i];
     }
@@ -55,9 +55,20 @@ struct Battle {
     enum Look { White, Strong, Red, Miss, Exp };
     struct Number { f32 at[3]; char text[24]; Look look; f32 age; bool large; };
     std::vector<Number> numbers;
+    // Separate clocks let the aura finish while the next attack starts.
+    struct Light { f32 frame = 1000; bool landed = false; f32 at[3] = {}; } light[Skills];
+    f32 arrival[Skills] = {};
+    struct Impact { f32 at[3], age; u32 skill; } impact = {{}, 1, Skills};
     struct Spark { f32 at[3], way[3], age, last, size; bool red; };
     std::vector<Spark> sparks;
-    struct Edge { f32 in[3], out[3], age; };
+    struct Edge { f32 in[3], out[3], age; bool skill; };
+    int attack = Skills; // Unlike blow, this lasts through the follow-through.
+    f32 contact(int act) const { return attack < Skills ? skill(attack).hit : act == Body::Hit3 ? 12 : 14; }
+    void swingAt(int act, int which) {
+        trail.clear();
+        attack = blow = which, victim = engaged;
+        hero.perform(act);
+    }
     std::vector<Edge> trail;      // Where the blade has just been
     f32 grown = 9;                // Since he reached another level
 
@@ -84,6 +95,8 @@ struct Battle {
     std::string here;
     // The beasts of a map take their places behind the people. After the crowd was filled, every time.
     void enter() {
+        impact.age = 1;
+        for (Light &l : light) l = {};
         closing = false, foes.clear(), numbers.clear(), sparks.clear(), trail.clear(), engaged = -1, blow = -1, fallen = false;
         if (hero.body) hero.stop();
         put();
@@ -115,7 +128,7 @@ struct Battle {
     // The way to whom he fights, if he should go there now
     bool approach(f32 &x, f32 &z, f32 seconds) {
         const Foe *f = foe();
-        if (!closing || !f || f->state == Dead || gap(*f) < 2.2f || gap(*f) > 20 || hero.busy(Body::Draw)) { if (!f || !hero.busy(Body::Draw)) closing = false; return false; }
+        if (!closing || !f || f->state == Dead || gap(*f) < Reach || gap(*f) > 20 || hero.busy(Body::Draw)) { if (!f || !hero.busy(Body::Draw)) closing = false; return false; }
         const Person &p = body(*f);
         x = p.at[0] - hero.at[0], z = p.at[2] - hero.at[2];
         // Where a ledge or a rock is in the way he tries it to one side, then to the other, and then gives up.
@@ -152,15 +165,16 @@ struct Battle {
             return false;
         }
         const Skill &s = skill(i);
+        light[i] = {0, false, {}};
         self.tp -= s.tp, again[i] = s.again, idle = 0;
         if (i == BloodForBlood) {
             const s32 cost = self.mostHp / 10;
             self.hp = std::max(1, self.hp - cost), blood = 30;
-            hero.perform(s.act, 1.4f), tell(Good, "You use %s.", s.name);
+            hero.perform(s.act), tell(Good, "You use %s.", s.name);
             return true;
         }
-        blow = i, victim = engaged, swing = fmaxf(swing, 2.2f);
-        face(*foe()), hero.perform(s.act, 1.1f), tell(Plain, "You use %s.", s.name);
+        swing = fmaxf(swing, 2.2f);
+        face(*foe()), swingAt(s.act, i), tell(Plain, "You use %s.", s.name);
         return true;
     }
     static void face(const Foe &f) { const Person &p = crowd.people[f.who]; hero.turnTo(atan2f(p.at[0] - hero.at[0], p.at[2] - hero.at[2])); }
@@ -171,12 +185,21 @@ struct Battle {
         snprintf(n.text, sizeof n.text, "%s", text), numbers.push_back(n);
         if (numbers.size() > 24) numbers.erase(numbers.begin());
     }
-    void burst(const Person &p, const Person &from, bool strong, bool red) { // Where a blow lands
+    void burst(const Person &p, const Person &from, bool red, u32 action = Skills) { // Where a blow lands
         const f32 x = from.at[0] - p.at[0], z = from.at[2] - p.at[2], n = 1 / fmaxf(.01f, sqrtf(x * x + z * z)), facing = cosf(atan2f(x, z) - p.yaw), side = p.body->wide * .54f, ahead = p.girth > 0 ? p.body->tall * .66f : side * .6f; // A dodo is longer than it is wide.
-        const f32 out = sqrtf(side * side * (1 - facing * facing) + ahead * ahead * facing * facing) * p.size;
-        for (int i = 0; i < (strong ? 16 : 8); i++) {
-            const f32 a = chance() * 6.28f, v = (strong ? 3.2f : 2.1f) * (.4f + chance());
-            sparks.push_back({{p.at[0] + x * n * out, p.at[1] + p.body->tall * p.size * .52f, p.at[2] + z * n * out}, {cosf(a) * v + x * n, 1.2f + 2 * chance(), sinf(a) * v + z * n}, 0, .2f + .25f * chance(), strong ? .075f : .05f, red});
+        // Aim for the breast, not the end of the beak. At close range the beak reaches behind his hands.
+        const f32 out = fminf(sqrtf(side * side * (1 - facing * facing) + ahead * ahead * facing * facing), red ? side : .28f) * p.size;
+        const f32 height = p.at[1] + p.body->tall * p.size * (red ? .52f : .64f);
+        if (!red) impact = {{p.at[0] + x * n * out, height, p.at[2] + z * n * out}, 0, action};
+        if (action < Skills) {
+            Light &l = light[action];
+            l.landed = true, l.frame = hero.into();
+            memcpy(l.at, impact.at, sizeof l.at);
+            return; // The skill has its own sequence.
+        }
+        for (int i = 0; i < 8; i++) {
+            const f32 a = chance() * 6.28f, v = 2.1f * (.4f + chance());
+            sparks.push_back({{p.at[0] + x * n * out, height, p.at[2] + z * n * out}, {cosf(a) * v + x * n, 1.2f + 2 * chance(), sinf(a) * v + z * n}, 0, .2f + .25f * chance(), .05f, red});
         }
         if (sparks.size() > 96) sparks.erase(sparks.begin(), sparks.begin() + (sparks.size() - 96));
     }
@@ -207,7 +230,7 @@ struct Battle {
         f.hp = std::max(0, f.hp - n), f.flash = 0;
         char text[24];
         snprintf(text, sizeof text, critical ? "%d!" : "%d", n);
-        number(p, plain && !critical ? White : Strong, text, !plain || critical), burst(p, hero, !plain, false);
+        number(p, plain && !critical ? White : Strong, text, !plain || critical), burst(p, hero, false, with);
         tell(Mine, "%s%s hits the %s%s for %d points of damage.", critical ? "Critical! " : "", plain ? "Your attack" : skill(with).name, k.plain, front ? "" : behind ? " from behind" : " from the side", n);
         if (!f.hp) return kill(f);
         if (with == HeavyThrust && chance() < .75f) f.dazed = 4, tell(Good, "The %s is dazed.", k.plain);
@@ -244,7 +267,7 @@ struct Battle {
         char text[24];
         snprintf(text, sizeof text, "%d", n);
         self.hp = std::max(0, self.hp - n), self.tp = std::min(self.mostTp, self.tp + 26);
-        number(hero, Red, text, strong), burst(hero, body(f), false, true);
+        number(hero, Red, text, strong), burst(hero, body(f), true);
         tell(Theirs, "The %s's %s you for %d points of damage.", k.plain, strong ? f.bite == Body::Slash ? "headbutt hits" : "leap hits" : "attack hits", n);
         if (hero.act.which < 0) hero.perform(Body::Hurt, 1.4f), hero.act.most = strong ? .9f : .45f;
         if (engaged < 0 && drawn) engaged = s32(&f - foes.data());
@@ -278,18 +301,10 @@ struct Battle {
         Person &p = body(f);
         const f32 n = 1 / fmaxf(.01f, sqrtf(x * x + z * z));
         p.step(ground, x * n, z * n, how, seconds);
-        if (!how && f.state != Angry) return;
         f32 to[3] = {p.at[0], p.at[1], p.at[2]}, y;
-        bool met = false;
-        for (const Foe &o : foes) if (&o != &f && o.state != Dead) met |= off(to, p, body(o));
-        met |= off(to, p, hero);
-        if (met && ground.at(to[0], to[2], y) && fabsf(y - p.at[1]) < .8f) p.at[0] += (to[0] - p.at[0]) * fminf(1, 6 * seconds), p.at[2] += (to[2] - p.at[2]) * fminf(1, 6 * seconds);
-    }
-    static bool off(f32 *to, const Person &p, const Person &o) {
-        const f32 x = to[0] - o.at[0], z = to[2] - o.at[2], r = p.room() + o.room() + .05f, d = sqrtf(x * x + z * z);
-        if (d >= r || d < 1e-3f) return false;
-        to[0] += x / d * (r - d), to[2] += z / d * (r - d);
-        return true;
+        bool met = p.apart(crowd.people, to);
+        met |= p.apart(hero, to);
+        if (met && ground.at(to[0], to[2], y) && fabsf(y - p.at[1]) < .8f) p.at[0] = to[0], p.at[2] = to[2];
     }
     void live(Foe &f, f32 seconds) {
         const Kind &k = kind(f.kind);
@@ -325,19 +340,21 @@ struct Battle {
         f.next -= seconds * (f.dazed > 0 ? 0 : 1);
         const f32 between = gap(f);
         if (f.dazed > 0) return p.step(ground, 0, 0, 0, seconds);
-        f.how = between > (f.how ? .8f : 1.3f) ? between > 2.5f ? 2 : 1 : 0;
+        f.how = between > (f.how ? Person::buffer + .2f : 1.25f) ? between > 2.5f ? 2 : 1 : 0;
         if (!f.how) {
             const f32 way = atan2f(x, z);
             if (fabsf(Person::wrap(way - p.yaw)) > .25f) p.turnTo(way);
             if (f.next < 0 && aside(p, hero) < .6f && !p.busy(Body::Draw)) {
                 f.next = 4.2f, f.hit = false, f.bites++;
                 f.bite = f.bites % 4 == 0 ? f.bites % 8 ? Body::Slash : Body::Thrust : f.bites % 3 == 0 ? Body::Hit2 : Body::Hit1;
-                p.perform(f.bite, 1.1f);
+                p.perform(f.bite);
             }
         }
         go(f, x, z, f.how, seconds);
     }
     void live(f32 seconds) {
+        impact.age += seconds;
+        for (Light &l : light) if (l.frame < 300) l.frame += 30 * seconds;
         for (f32 &a : again) a = fmaxf(0, a - seconds);
         missed = fmaxf(0, missed - seconds), truly = fmaxf(0, truly - seconds), blood = fmaxf(0, blood - seconds), since += seconds, grown += seconds, idle += seconds, down += fallen ? seconds : 0;
         for (Number &n : numbers) n.age += seconds;
@@ -362,7 +379,8 @@ struct Battle {
         if (hero.busy(Body::Cheer) && hero.speed > .5f) hero.stop();
         if (blow >= 0) {
             const int act = blow < Skills ? skill(blow).act : Body::Hit1 + int((turn + 2) % 3);
-            const f32 frame = blow < Skills ? skill(blow).hit : act == Body::Hit3 ? 11 : 14;
+            // The target schedule can begin later than the spear reaches full extension.
+            const f32 frame = blow < Skills && arrival[blow] > 0 ? arrival[blow] : contact(act);
             if (!hero.busy(act)) blow = -1;
             else if (hero.into() >= frame) strike();
         }
@@ -373,17 +391,20 @@ struct Battle {
         if (gap(*f) > Reach) { swing = fmaxf(swing, .25f); return; }
         if (hero.speed < .3f && !hero.facing && aside(hero, body(*f)) > .2f) face(*f);
         if (swing <= 0 && blow < 0 && hero.act.which < 0 && aside(hero, body(*f)) < 1.1f) {
-            hero.perform(Body::Hit1 + turn++ % 3, 1.1f), swing = 3.5f, blow = Skills, victim = engaged;
+            swingAt(Body::Hit1 + turn++ % 3, Skills), swing = 3.5f;
         }
     }
     // After everybody has been bent: where the blade is now
     void watch(const Person &spear) {
         const Body::Move *m = hero.doing();
-        if (!inHand || !m || hero.act.more || hero.act.which < Body::Hit1 || hero.act.which > Body::Thrust || hero.into() < 4 || hero.into() > (hero.act.which < Body::Slash ? 18 : 33)) return; // Not while he draws it back
+        if (!inHand || !m || hero.act.which < Body::Hit1 || hero.act.which > Body::Thrust) return;
+        const f32 offset = hero.into() - contact(hero.act.which);
+        if (offset < -7 || offset > 4) return;
         f32 w[3][4];
         spear.frame(w);
-        Edge e = {{}, {}, 0};
-        for (int a = 0; a < 3; a++) e.in[a] = w[a][1] * .78f + w[a][3], e.out[a] = w[a][1] * 1.42f + w[a][3];
+        const float end = hero.busy(Body::Hit2) ? -1.f : 1.f;
+        Edge e = {{}, {}, 0, attack < Skills};
+        for (int a = 0; a < 3; a++) e.in[a] = w[a][1] * end * .78f + w[a][3], e.out[a] = w[a][1] * end * 1.42f + w[a][3];
         trail.push_back(e);
     }
 };
