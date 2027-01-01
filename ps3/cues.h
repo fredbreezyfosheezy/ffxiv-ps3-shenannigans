@@ -7,7 +7,7 @@
 #include <vector>
 
 // Every sound effect by name, and what mixes them. The game asks with play() from its own thread, sound.h feeds the speaker.
-// All of them come out of the game's files. What has not been found there stays silent.
+// Move and Accept may come from Fred’s local WAVs. The rest come from the install.
 struct Cues {
     // In the order of tools/sound.py.
     enum Sound { Move, Accept, Back, Target, Menu,
@@ -15,20 +15,20 @@ struct Cues {
                  Swing = Run + 10, Reverse, Impact, Cry, Call, Bite, Peck, Pain, Fall,
                  Attack, AttackOther, Hurt, Attack2, AttackOther2, Hurt2, Puk, Yarzon = Puk + 4, Buzzard = Yarzon + 4, Refused = Buzzard + 4, Reward,
                  SwordCast, SwordHit = SwordCast + 5, SwordSwing = SwordHit + 3, SwordReverse, SwordImpact,
-                 Spell, CaneSwing = Spell + 5, CaneImpact, Guard, Total };
+                 Spell, CaneSwing = Spell + 5, CaneImpact, Guard, Bomb, Total = Bomb + 16 };
     // Two extra request bits let the mixer play existing clips quietly without changing the pack or the usual menu volume.
     enum { LockOn = Total, LockOff };
-    static_assert(Total == 82 && LockOff < 128, "sound.py says otherwise");
+    static_assert(Total == 98 && LockOff < 128, "sound.py says otherwise");
     enum { Voices = 12, Rate = 48000 };
     bool enabled = true, second = false;
     std::atomic<uint64_t> pending[2] = {}; // One bit each. Movement, a menu press and a hit can arrive in the same block.
     void play(int sound) { if (enabled) pending[sound >> 6].fetch_or(uint64_t(1) << (sound & 63)); }
     void beast(unsigned body, Sound sound) {
         if (body < 3) return play(sound);
-        if (body < 4 || body > 6) return;
+        if ((body < 4 || body > 6) && (body < 10 || body > 13)) return;
         // Each new beast shares a call and a strike between its two ordinary attacks.
         const int offset = sound <= Call ? 0 : sound <= Peck ? 1 : sound == Pain ? 2 : 3;
-        play(Puk + 4 * (body - 4) + offset);
+        play((body >= 10 ? Bomb + 4 * (body - 10) : Puk + 4 * (body - 4)) + offset);
     }
     void companion(int offset) { play((second ? Attack : Attack2) + offset); }
     void character(int offset) { play((second ? Attack2 : Attack) + offset); }
@@ -65,7 +65,7 @@ struct Cues {
                 }
                 if (byte != EOF) ungetc(byte, f);
             }
-            if (good && (&c == &clips[Spell] || &c == &clips[Guard])) {
+            if (good && (&c == &clips[Spell] || &c == &clips[Guard] || &c == &clips[Bomb])) {
                 const int byte = fgetc(f);
                 if (byte == EOF && feof(f)) return true;
                 if (byte != EOF) ungetc(byte, f);

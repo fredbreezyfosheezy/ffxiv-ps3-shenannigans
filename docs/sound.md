@@ -4,11 +4,17 @@ Run `python3 tools/sound.py "$HOME/Games/FINAL FANTASY XIV"` from the project fo
 
 Open **Fly in PS3 Viewer.command**. The mine has no song assigned. Under Support Desk go to Ul'dah. Try Start, Down and Circle. In Lower La Noscea, start a fight and listen as the last dodo gives up or falls. The desk and the automatic map tests are silent.
 
+## Fred’s menu sounds
+
+The effects builder reads `work/sounds/tab.wav` for Move and `work/sounds/ffxiv-alpha-confirm-chime-rebuilt.wav` for Accept. Each missing file falls back to the installed sound. Use short 16-bit PCM WAVs. Rebuild with `python3 tools/sound.py "$HOME/Games/FINAL FANTASY XIV" --effects-only`. Keep the WAVs and pack local.
+
+An accepted action chimes when it starts, including a queued action or a released attack. Refusal keeps its own cue. Menu navigation, bar movement and row changes use Move. Back, camera lock and the menu close setting are unchanged.
+
 ## Files
 
 The SEDBSSCF files used here are little-endian. At 0x34 is the stream count, at 0x3c a pointer to the table of stream offsets. At the first offset are seven 32-bit words for byte count, channels, sample rate, codec, two loop fields and the size of the extra header. Data follows 32 bytes plus that size.
 
-* 12 has a Microsoft ADPCM format block with its own coefficient pairs. Each block begins with predictor indices, steps and two samples per channel. Decode high nibble first. effects.pcm starts with SFX4. Each of 81 clips, in the order of `Cues::Sound`, has a big-endian rate, channel count and sample count in 32-bit words followed by signed big-endian 16-bit samples.
+* 12 has a Microsoft ADPCM format block with its own coefficient pairs. Each block begins with predictor indices, steps and two samples per channel. Decode high nibble first. effects.pcm starts with SFX4. Each of 98 clips, in the order of `Cues::Sound`, has a big-endian rate, channel count and sample count in 32-bit words followed by signed big-endian 16-bit samples.
 * 6 can hold plain Ogg Vorbis. Only the six listed streams are used. All six end one sample beyond LoopEnd. LoopStart and LoopEnd in the Vorbis comments are sample positions. The outer fields are unsuitable for seeking by sample.
 
 Use `--effects-only` to rebuild just the effects. Clips 49 through 60, counting from zero, are a call, a strike, pain and a fall for each of the sea puk, yarzon and buzzard. The two attacks share their sounds. The old SFX3 pack needs rebuilding.
@@ -59,3 +65,7 @@ The extra SFX4 clips at 61 and 62 use UI bank 03/5B/00 slots 08 and 05 for refus
 Johnny now starts with voice 1 and K’rhesa with 2. An older saved voice choice reverses once. Saving writes voicePair 1 so it stays put on later loads. Check attacks and pain for both.
 
 The Bone Harpoon still uses the existing swing and impact clips. The pack builder selects 6, 5 and 3. The earlier notes in retail.md refer to 4, 5 and possibly 0 on e003. The correct recordings for the equipped model still need checking.
+
+### Cedarwood wildlife
+
+Clips 82 through 97 add a call, strike, pain and fall for bomb, aldgoat, rock crab and jellyfish in that order. They use slots 32, 99, 35 and 31 of each model's top_snd table, look 1 for the crab and 0 for the others. Older packs ending after Guard still load.

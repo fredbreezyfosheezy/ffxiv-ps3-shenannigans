@@ -127,6 +127,8 @@ Seconds each, with numpy and Pillow. Viewer and packs belong together: a new vie
 
 Choose the Weathered Cane under Gear → Main Hand. The off hand should be empty. Draw with R1. Try Stone and Aero before the dodo comes close, then Cure after a bite. Protect helps a companion within 8 yalms too. Cleric Stance toggles after a 30 second wait. Switch away and back to check the level. For a desk picture use `CLASS=2`.
 
+When Johnny borrows a spell on lancer or gladiator, the viewer plays the short or long cast from that weapon’s own folder (`2sp_emp` or `swd_sld`). The two clips use the same names as the cane clips below. Separate slots keep both physical attacks intact. The spell still lands on its own timer, including with an older fight.chr that lacks these motions.
+
 The cane has one basic attack. All three turns use it. The short and long casts occupy the slash and thrust slots. On c002, c004 and c008 the short motion ends on frame 90, too soon for a three second spell. Both casts start with `bid/base/0001` clip `cbbm_abl_1`. The second clip is `mgc/base/0004` for two seconds or `0001` for three.
 
 | Action | Level | MP | Cast / recast in seconds | Schedule | Sound |

@@ -232,8 +232,8 @@ struct Body {
     enum { Stand, Walk, Run, StrafeL, StrafeR, Retreat, Loops, WalkStart = Loops, RunStart, WalkStopL, WalkStopR, RunStopL, RunStopR, TurnL, TurnR, TurnBackL, TurnBackR, Clips, Levels = 4, Look = 12, Parts = 6 };
     // What a joint is for, as in ROLES of chara.py. Those up to Cloth swing by themselves.
     // What is done once, over whatever the legs do. The second half of an act, if it has one, stands behind all the first ones.
-    enum Act { Draw, Sheathe, Hit1, Hit2, Hit3, Slash, Thrust, Able, Hurt, HurtBack, HurtLeft, HurtRight, Fall, Cheer, Boon, Guard, Acts }; // Boon and Guard: only with a shield
-    static const char *actName(int a) { static const char *const all[Acts] = {"draw", "sheathe", "hit1", "hit2", "hit3", "slash", "thrust", "able", "hurt", "back", "left", "right", "fall", "cheer", "boon", "guard"}; return all[a]; }
+    enum Act { Draw, Sheathe, Hit1, Hit2, Hit3, Slash, Thrust, Able, Hurt, HurtBack, HurtLeft, HurtRight, Fall, Cheer, Boon, Guard, ShortCast, LongCast, Acts }; // Boon and Guard: only with a shield
+    static const char *actName(int a) { static const char *const all[Acts] = {"draw", "sheathe", "hit1", "hit2", "hit3", "slash", "thrust", "able", "hurt", "back", "left", "right", "fall", "cheer", "boon", "guard", "shortcast", "longcast"}; return all[a]; }
     enum Role { Plain, Hair, Tail, Ornament, Ear, Pouch, Cloth, Root, Chest, Neck, Head, FootL, FootR, Roles };
     // How it swings, each sixtieth of a second: how much it is drawn back to where the motion has it, how much of its speed is left,
     // how much of its weight it feels, and how far it gets at most (the cosine). The game has springs of its own for all of this, one
@@ -780,7 +780,7 @@ struct Person {
     }
     float tracking() const {
         // Ignore-look-at commands in the battle MCBs. Dodo bites and spear skills have a recovery clip.
-        if (act.which < Body::Hit1 || act.which > Body::Fall) return 1;
+        if (act.which < Body::Hit1 || (act.which > Body::Fall && act.which != Body::ShortCast && act.which != Body::LongCast)) return 1;
         float until = doing()->clip.length;
         if (act.which == Body::Fall || (!act.more && body->acts[act.which + Body::Acts])) return 1 - act.much;
         if (act.more) until = 15;

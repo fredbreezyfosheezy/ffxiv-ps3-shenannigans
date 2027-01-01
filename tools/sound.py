@@ -60,6 +60,20 @@ def effect(path, slot=0):
     return channels, rate, pcm
 
 
+def menu_sound(path):
+    with wave.open(str(path), 'rb') as source:
+        channels, rate, frames = source.getnchannels(), source.getframerate(), source.getnframes()
+        if (source.getsampwidth() != 2 or channels not in (1, 2) or
+                not 8000 <= rate <= 96000 or not 0 < frames * channels <= 262144):
+            raise ValueError(f'{path}: expected a short mono or stereo 16-bit PCM WAV')
+        pcm = array.array('h', source.readframes(frames))
+        if len(pcm) != frames * channels:
+            raise ValueError(f'{path}: incomplete sound')
+        if sys.byteorder == 'big':
+            pcm.byteswap()
+        return channels, rate, pcm
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('game', type=Path)
@@ -96,15 +110,21 @@ def main():
     # Timed guard uses the second impact in the Bronze Hoplon table.
     table = (args.game/'client/chara/wep/w031/equ/e008/top_snd/0000').read_bytes()
     effects.append((struct.unpack_from('<I', table, 4)[0], (0,)))
-    if sum(len(slots) for _, slots in effects) != 82:
+    for model, look in (('m028', 0), ('m035', 0), ('m013', 1), ('m510', 0)):
+        table = (args.game/f'client/chara/mon/{model}/equ/e001/top_snd/{look:04d}').read_bytes()
+        effects += [(struct.unpack_from('<I', table, slot * 4)[0], (0,)) for slot in (32, 99, 35, 31)]
+    if sum(len(slots) for _, slots in effects) != 98:
         raise ValueError('Cues::Sound says otherwise')
+    # Fred's two local menu sounds take the places of Move and Accept. Keep Back and the camera cues.
+    menu = {number: menu_sound(path) for number, filename in ((0x035b0003, 'tab.wav'), (0x035b0004, 'ffxiv-alpha-confirm-chime-rebuilt.wav'))
+            if (path := work/'sounds'/filename).is_file()}
     with (work/'effects.pcm').open('wb') as pack:
         pack.write(b'SFX4')
         for number, slots in effects:
             path = args.game/'data'/('/'.join(f'{b:02X}' for b in number.to_bytes(4, 'big'))+'.DAT')
             name = f'{number:08x}'
             for slot in slots:
-                channels, rate, pcm = effect(path, slot)
+                channels, rate, pcm = menu[number] if number in menu else effect(path, slot)
                 if sys.byteorder == 'big':
                     pcm.byteswap()
                 with wave.open(str(scratch/f'{name}-{slot}.wav'), 'wb') as out:

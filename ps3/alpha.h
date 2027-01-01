@@ -205,9 +205,19 @@ void actionGlow(const ActionLight &light, U::Sprite icon, f32 x, f32 y, f32 scal
 }
 
 // Only while it is open. Once it stayed and just the chosen slot sank back, and nobody could tell that it had been closed.
+void gaugeWay() {
+    ui.way.much = fminf(1, beside * 1.5f), ui.way.zoom = gaugeSize;
+    ui.way.x = 861, ui.way.y = 444;
+}
+
+void barWay(f32 lift) {
+    ui.way.much = raised;
+    ui.way.down = 128 * (1 - soft(raised)) - lift;
+}
+
 void alphaBar() {
     if (raised < .01f) return;
-    ui.way.much = raised, ui.way.down = 16 * (1 - raised) - BarLift;
+    barWay(BarLift);
     const f32 shift = settings.stamina ? 44 : 0;
     ui.put(battle.drawn ? U::Drawn : U::Sheathed, 320 - shift, 636);
     ui.put(U::Links, 348 - shift, 636);
@@ -279,7 +289,7 @@ void alphaNext() {
 void alphaActions() {
     if (battle.fallen) return;
     alphaBar(), alphaPoints();
-    if (beside >= .01f) ui.way.much = beside, alphaNext(), ui.way = {};
+    if (beside >= .01f) gaugeWay(), alphaNext(), ui.way = {};
     if (onBar() && !basic && bar().cells[slot]) { // What it does, for a while after another one was chosen
         const f32 much = fminf(1, fminf(tip / .1f, (3.2f - tip) / .4f));
         if (much > 0) {
@@ -291,7 +301,7 @@ void alphaActions() {
             else if (s.mp) snprintf(cost, sizeof cost, "MP Cost %u   Cast Time %.0f s   Recast %.0f s", s.mp, s.lands / 30, s.again);
             else if (s.tp) snprintf(cost, sizeof cost, "TP Cost %u   Recast %.0f s", battle.tpCost(action(slot)), battle.stamina.recast(s));
             else snprintf(cost, sizeof cost, "Recast %.0f s", s.again);
-            ui.way.much = much;
+            barWay(0), ui.way.much *= much;
             panel(left, top, 338, h);
             ui.text(U::Small, left + 12, top + 18, s.name, White), ui.text(U::Small, left + 12, top + 35, cost, Brass, Slant);
             if (settings.stamina) ui.right(U::Small, left + 326, top + 18, staminaCost(s), Gold, Slant);
@@ -318,6 +328,9 @@ void alphaTarget() {
     ui.fill(end + 1, 509.5f, 7, 1.5f, 0xb0a888ffu);
     if (foe) {
         const Battle::Foe &f = battle.foes[Battle::of(who)];
+        char detail[32];
+        snprintf(detail, sizeof detail, "Lv.%u  %s", f.level, temper(f));
+        alphaLabel(812, 541, detail, Battle::aggressive(f) ? Colour(Red) : Colour(Brass));
         alphaGauge(812, 520, 162, U::Hp, f32(f.hp) / f.most, enemy.high);
     } else if (mine || hers) alphaGauge(812, 520, 162, U::Hp, mine ? f32(self.hp) / self.mostHp : f32(battle.ally.hp) / battle.ally.most);
     alphaLabel(from, 513, what, marked ? Colour(Gold) : Colour(Brass));

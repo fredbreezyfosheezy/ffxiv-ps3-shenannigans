@@ -2,6 +2,9 @@
 
 | Source | Licence | Used for |
 | --- | --- | --- |
+| Cedarwood wildlife | Local Bahamut SQL (AGPL, numbers only), local 1.23b install | actor_class and actor_class_graphic IDs 2101601, 2102301, 2107601 and 2105401 point to m028, m035, m013 and m510. Models, motions and sounds from the install. Names of bosses, encounter rules and HUD treatment are ours. |
+| Menu and bar feedback | Fred’s two local WAVs, his description and [alpha footage at 12 s](https://youtu.be/-6oiev4WTuc?t=12) | Move and Accept only. HUD timing and scale estimated here. |
+| Borrowed spells | Local 1.23b weapon motion files | Short and long casts for sword and spear. See equipment.md. |
 | Guard cue and Old Stumpfoot | Local 1.23b install, existing UI and collision packs | Aegis sign 0x1c5d0429 and the brass band from the common sheet. Cue, timing and placement in Cedarwood are local choices. |
 | Enemy response in manual combat | Fred’s play feedback and local simulations | Local choice of delays and interruption rules. Existing contact frames and damage. See battle.md. |
 | Medicines and manual attacks | Fred’s install and controls, local Bahamut sql/item.sql (AGPL, numeric item and icon IDs only) | Five icons measured in retail.md. Stock, effects, skill progression, stamina costs, paging and attacker selection are our own. |

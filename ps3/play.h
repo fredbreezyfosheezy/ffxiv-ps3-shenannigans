@@ -162,7 +162,7 @@ struct Play {
     bool refusedShield = false;
     int refusedCost = 1;
     f32 refused_ = 9;             // Seconds since the gauge was not enough
-    f32 slide = 0, raised = 0, beside = 0, said_ = 0, tip = 9; // Where its frame is on its way there, how far the bar is open, how much is seen of the gauges beside the target, how long there has been a tip, and since it changed
+    f32 slide = 0, raised = 0, beside = 0, gaugeSize = .68f, tip = 9;
     std::string settingsPath, key; // key: the map's file name without its end
     std::vector<Line> log;
     std::vector<Opened> opened, closed; // closed: those that are still fading
@@ -213,13 +213,14 @@ struct Play {
     static bool beast(s32 i) { return Battle::of(i) >= 0; }
     static bool dead(s32 i) { return beast(i) && battle.foes[Battle::of(i)].state == Battle::Dead; }
     static int part(s32 i) { return i >= 0 && i < s32(crowd.minds.size()) ? crowd.minds[i].part : int(Crowd::Folk); }
+    static const char *temper(const Battle::Foe &f) { return Battle::aggressive(f) ? "Aggressive" : "Passive"; }
     static const char *called(s32 i) { return part(i) == Crowd::Friend ? Battle::Ally::name() : part(i) == Crowd::Clerk ? Folk::clerk() : beast(i) ? Battle::kind(battle.foes[Battle::of(i)].kind).name : Folk::name(i); }
     f32 away(s32 i) const { const Person &p = crowd.people[i]; const f32 *me = walking ? hero.at : camera.eye, x = p.at[0] - me[0], z = p.at[2] - me[2]; return sqrtf(x * x + z * z); }
 
     // On another map, or somewhere else on this one.
     void arrive(const std::string &map, bool other) {
         end(), letGo(), plate.clear(), opened.clear();
-        health = {}, enemy = {}, response = 1, said_ = 0;
+        health = {}, enemy = {}, response = 1, raised = beside = 0, gaugeSize = .68f;
         clearLights();
         key = map, spots.clear(), arrived = other ? 0 : 1e9f;
         if (other) full = 0;
@@ -659,14 +660,15 @@ struct Play {
     void act(const Asked &a) {
         const s32 foe = Battle::of(target);
         if (a.basic) {
-            if (!battle.manualAttack(foe, a.charge)) cues.play(Cues::Refused);
+            cues.play(battle.manualAttack(foe, a.charge) ? Cues::Accept : Cues::Refused);
             return;
         }
         const u32 which = action(a.slot), rules = battle.skill(which).rules;
         const Battle::Recipient before = battle.recipient;
         if (rules & Armoury::Heal) battle.recipient = a.who;
         used = a.slot, response = 0, accepted = battle.use(which, foe);
-        if (!accepted) cues.play(Cues::Refused), battle.recipient = before;
+        cues.play(accepted ? Cues::Accept : Cues::Refused);
+        if (!accepted) battle.recipient = before;
         else if (!(rules & Armoury::Alone)) battle.engage(foe);
         else if (rules & Armoury::Heal && friendly(target)) back(); // The cast knows whom it is for.
     }
@@ -899,7 +901,7 @@ struct Play {
         else if ((fresh & Menu) && !talking()) cues.play(opened.empty() ? Cues::Menu : Cues::closing(settings.closeSound));
         else if (preview) { /* The selected sound plays alone in change(). */ }
         else if (fresh & Chart) cues.play(charting() ? Cues::Back : Cues::Accept);
-        else if ((fresh & Yes) && (talking() || !opened.empty() || (selected(target) && (battle.drawn && !targeting.bar ? targeting.member == Targeting::None : battle.engaged < 0 && !(battle.drawn && settings.stamina))))) cues.play(Cues::Accept);
+        else if ((fresh & Yes) && (talking() || !opened.empty() || (selected(target) && (battle.drawn ? !targeting.bar && targeting.member == Targeting::None : battle.engaged < 0)))) cues.play(Cues::Accept);
         else if ((fresh & (Up | Down | Left | Right)) && (!opened.empty() || (talking() && choosing()) || (onBar() && (fresh & (Left | Right))))) cues.play(Cues::Move);
         if (talking()) {
             const bool all = talk.shown >= letters();
@@ -1144,6 +1146,12 @@ struct Play {
             const f32 much = fminf(1, (Sight + 6 - far) / 6) * (i == target || !talking() ? 1 : .35f) * (him ? 1 : plate[i]);
             const char *name = him ? self.name : called(i);
             const Battle::Foe *foe = wild ? &battle.foes[Battle::of(i)] : nullptr;
+            char label[64];
+            if (foe) {
+                snprintf(label, sizeof label, "%s%sLv.%u  %s", Battle::aggressive(*foe) ? "! " : "",
+                         Battle::kind(foe->kind).boss ? "Boss " : "", foe->level, name);
+                name = label;
+            }
             const bool mate = !him && part(i) == Crowd::Friend, signed_ = him || wild ? battle.leve.state == Leve::Running && (him || Battle::marked(*foe)) : part(i) == Crowd::Clerk;
             const Colour own = him ? White : mate ? 0xa4dcffffu : wild ? foe->state == Battle::Angry ? (settings.alphaHud ? Red : Foul) : Beast : Green;
             ui.deepness = i == target ? 0 : z, ui.grown = fmaxf(.62f, fminf(1, 1.12f - far * .022f));
@@ -1434,7 +1442,11 @@ struct Play {
             if (f.flash < .25f) ui.fill(981, 451, 212 * full_, 6, faded(~0u, 1 - f.flash / .25f));
             if (walking) {
                 const char *what = f.dazed > 0 ? "Dazed" : striking > 0 ? near ? "Fighting" : "Go nearer" : "Attack";
-                ui.text(U::Small, 1012, 478, print("Level %u   %s", f.level, what).c_str(), Pale, Slant);
+                char detail[48];
+                snprintf(detail, sizeof detail, "Lv.%u   %s   %s", f.level, temper(f), what);
+                ui.grown = fminf(1, 242 / ui.wide(U::Small, detail));
+                ui.text(U::Small, 1012, 478, detail, Pale, Slant);
+                ui.grown = 1;
                 if (battle.engaged < 0) ui.put(U::Cross, 980, 464, 18, 18, faded(~0u, .75f + .25f * sinf(clock * 6)));
             }
             ui.way = {};
@@ -1477,12 +1489,22 @@ struct Play {
         tip += step, response += step;
         if (!battle.drawn) targeting.bar = false;
         slide += (place() - slide) * (1 - expf(-26 * step));
-        raised += (f32(targeting.bar) - raised) * (1 - expf(-20 * step));
+        raised = std::clamp(raised + step * (targeting.bar ? 1 / .24f : -1 / .17f), 0.f, 1.f);
         // The gauges are for an action on somebody. With nobody chosen they go, but not while one is still on its way.
-        beside += (f32(battle.drawn && (selected(marker()) || wanted.left > 0 || battle.casting() >= 0)) - beside) * (1 - expf(-20 * step));
+        const bool showing = battle.drawn && (selected(marker()) || wanted.left > 0 || battle.casting() >= 0);
+        // Keep the current size when he changes his mind halfway through a fade.
+        const f32 before = beside;
+        beside = std::clamp(beside + step * (showing ? 1 / .24f : -1 / .16f), 0.f, 1.f);
+        if (!beside) gaugeSize = .68f;
+        else if (!showing) gaugeSize += .20f * (before - beside);
+        else if (before < .55f && beside < .55f) gaugeSize += (1.09f - gaugeSize) * soft((beside - before) / (.55f - before));
+        else if (before < 1) {
+            if (before < .55f) gaugeSize = 1.09f;
+            const f32 start = fmaxf(before, .55f);
+            gaugeSize += (1 - gaugeSize) * soft((beside - start) / (1 - start));
+        }
         due();
         refused_ += step, mainBeat.follow(battle.stamina.main, step), shieldBeat.follow(battle.stamina.shield, step);
-        said_ = fmaxf(0, fminf(.22f, said_ + (targeting.bar ? step : -1.4f * step)));
         health.update(float(self.hp) / self.mostHp, step);
         if (there(target) && beast(target)) {
             const Battle::Foe &f = battle.foes[Battle::of(target)];
@@ -1626,10 +1648,10 @@ struct Play {
     }
     void skills() { // The bar over the gauges, there while it is open
         if (settings.alphaHud) return alphaActions();
-        if (settings.stamina && beside >= .01f && !battle.fallen) ui.way.much = beside, staminaGauges(), ui.way = {};
-        if (said_ <= 0) return;
-        const f32 in = soft(said_ / .22f), x = 509, y = 609, gap = 44;
-        ui.way.much = in, ui.way.down = 16 * (1 - in);
+        if (settings.stamina && beside >= .01f && !battle.fallen) gaugeWay(), staminaGauges(), ui.way = {};
+        if (raised <= 0) return;
+        const f32 in = raised, x = 509, y = 609, gap = 44;
+        barWay(0);
         ui.across(482, 626, 452, 13, 0x18152db0u, 0x18152d40u);
         ui.across(486, 636, 446, 1, 0xf0e8b8a0u, 0xf0e8b820u);
         for (int i = 9; i >= 0; i--) {

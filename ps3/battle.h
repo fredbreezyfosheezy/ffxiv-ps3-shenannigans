@@ -31,20 +31,31 @@ struct Battle {
     static float contact(const Person &p, int act) {
         return act == Body::Slash ? 29 : act == Body::Thrust ? 30 : timing(p, act).hit;
     }
-    struct Kind { const char *name, *plain; u32 body, level, hp, hits, exp; f32 size; };
-    enum { Kinds = 8 };
+    struct Kind { const char *name, *plain; u32 body, level, hp, hits, exp; f32 size, sight = 0; bool boss = false; };
+    enum { Bomb = 8, Aldgoat, Crab, Jellyfish, FirstBoss, Kinds = FirstBoss + 3 };
     static const Kind &kind(u32 i) {
-        static const Kind all[Kinds] = {{"Lesser Dodo", "lesser dodo", 0, 9, 170, 15, 130, .84f}, {"Dodo", "dodo", 1, 11, 230, 19, 190, 1}, {"Fat Dodo", "fat dodo", 2, 12, 310, 23, 260, 1.14f}, {"Old Stumpfoot", "Old Stumpfoot", 2, 14, 640, 29, 1200, 1.75f},
+        static const Kind all[Kinds] = {{"Lesser Dodo", "lesser dodo", 0, 9, 170, 15, 130, .84f}, {"Dodo", "dodo", 1, 11, 230, 19, 190, 1}, {"Fat Dodo", "fat dodo", 2, 12, 310, 23, 260, 1.14f}, {"Old Stumpfoot", "Old Stumpfoot", 2, 14, 640, 29, 1200, 1.75f, 0, true},
                                    {"Eggbreaker Dodo", "eggbreaker dodo", 1, 10, 210, 17, 140, .94f},
                                    {"Sea Puk", "sea puk", 4, 10, 200, 16, 140, 1},
                                    {"Yarzon Scavenger", "yarzon scavenger", 5, 10, 285, 21, 200, .8f},
-                                   {"Nestling Buzzard", "nestling buzzard", 6, 10, 185, 16, 130, 1}}; // The last ones are for guildleves, see Leve::Plate::kind.
+                                   {"Nestling Buzzard", "nestling buzzard", 6, 10, 185, 16, 130, 1},
+                                   {"Bomb", "bomb", 10, 12, 240, 22, 225, 1, 8},
+                                   {"Aldgoat", "aldgoat", 11, 11, 285, 20, 210, 1},
+                                   {"Rock Crab", "rock crab", 12, 10, 260, 17, 175, 1},
+                                   {"Jellyfish", "jellyfish", 13, 10, 185, 16, 165, 1, 7},
+                                   {"Cindermaw", "Cindermaw", 10, 14, 530, 28, 1050, 1, 12, true},
+                                   {"Ironcarapace", "Ironcarapace", 12, 14, 670, 24, 1100, 1, 12, true},
+                                   {"Stormhorn", "Stormhorn", 11, 15, 610, 29, 1250, 1, 12, true}};
         return all[i];
     }
     struct Home { const char *map; u32 kind; f32 x, z; };
     static const Home *homes(u32 &count) {
         static const Home all[] = {{"lower-la-noscea", 1, 640.6f, -87}, {"lower-la-noscea", 0, 626.7f, -83.5f}, {"lower-la-noscea", 2, 657, -69.2f}, {"lower-la-noscea", 1, 594.7f, -69.9f}, {"lower-la-noscea", 2, 560.8f, -66}, {"lower-la-noscea", 1, 552.1f, -26.3f},
-                                   {"lower-la-noscea", 0, 554.6f, 22.1f}, {"lower-la-noscea", 0, 607, -33}, {"lower-la-noscea", 0, 619, -52}, {"lower-la-noscea", 3, 635, -8}};
+                                   {"lower-la-noscea", 0, 554.6f, 22.1f}, {"lower-la-noscea", 0, 607, -33}, {"lower-la-noscea", 0, 619, -52}, {"lower-la-noscea", 3, 635, -8},
+                                   {"lower-la-noscea", Aldgoat, 570, -10}, {"lower-la-noscea", Aldgoat, 620, 10},
+                                   {"lower-la-noscea", Crab, 580, 30}, {"lower-la-noscea", Crab, 650, 20},
+                                   {"lower-la-noscea", Bomb, 540, -50}, {"lower-la-noscea", Bomb, 660, -10},
+                                   {"lower-la-noscea", Jellyfish, 540, 10}, {"lower-la-noscea", Jellyfish, 630, 50}};
         count = sizeof all / sizeof *all;
         return all;
     }
@@ -201,7 +212,7 @@ struct Battle {
     static s32 of(s32 i) { return i >= 0 && i < s32(crowd.minds.size()) ? crowd.minds[i].foe : -1; } // Which one of them somebody of the crowd is
     bool rooted() const { return fallen || ((blow > Skills && skill(blow).mp) || (work == A::Conjurer && blow >= 0 && blow < Skills)) || ((hero.busy(Body::Thrust) || hero.busy(Body::Slash)) && (stamina.enabled ? blow >= 0 || rest > 0 : !hero.act.more)); } // While he uses a skill he does not walk.
     bool fighting() const { for (const Foe &f : foes) if (f.state == Angry) return true; return false; }
-    u32 most() const { u32 n = 0, count; const Home *h = homes(count); for (u32 i = 0; i < count; i++) n += !strcmp(h[i].map, here.c_str()); u32 goal = 0; for (u32 i = 0; i < Leve::Plates; i++) if (here == Leve::plate(i).map) goal = std::max(goal, Leve::plate(i).goal); return n + 2 + goal; } // And his companion, the levemete, and those of the largest guildleve here
+    u32 most() const { u32 n = 0, count; const Home *h = homes(count); for (u32 i = 0; i < count; i++) n += !strcmp(h[i].map, here.c_str()); u32 goal = 0; for (u32 i = 0; i < Leve::Plates; i++) if (here == Leve::plate(i).map) goal = std::max(goal, Leve::plate(i).goal); return n + 2 + goal + (here == "lower-la-noscea" && gear.bodies.size() >= 14); } // And his companion, the levemete, and those of the largest guildleve here
 
     // ---- Coming and going ----
 
@@ -223,7 +234,17 @@ struct Battle {
             f32 y;
             if (here != h[i].map || !ground.at(h[i].x, h[i].z, y)) continue;
             const Kind &k = kind(h[i].kind);
+            if (k.body >= gear.bodies.size()) continue;
             add(h[i].kind, h[i].x, y, h[i].z, k.level, k.hp);
+        }
+        // Roll once per visit, away from the landing and the leve grounds. Leave combat dice alone for the roll.
+        if (here == "lower-la-noscea" && gear.bodies.size() >= 14) {
+            const u32 roll = (u32(sysGetSystemTime()) * 2654435761u) >> 8;
+            const u32 which = FirstBoss + roll % (Kinds - FirstBoss);
+            const Kind &k = kind(which);
+            const f32 x = roll & 1 ? 530 : 680, z = roll & 1 ? 40 : -40;
+            f32 y;
+            if (ground.at(x, z, y)) add(which, x, y, z, k.level, k.hp);
         }
         clerk(), join();
         // Whoever returns to Cedarwood in the middle of the leve goes on with it. Elsewhere it is over.
@@ -256,6 +277,11 @@ struct Battle {
         }
     }
     bool nearLeve() const { const f32 x = hero.at[0] - leve.is().x, z = hero.at[2] - leve.is().z; return here == leve.is().map && x * x + z * z < leve.is().near * leve.is().near; }
+    static bool aggressive(const Foe &f) { return f.marked || kind(f.kind).sight > 0; }
+    static bool notices(const Foe &f, float distanceSquared, float height, float shown) {
+        const float sight = kind(f.kind).sight;
+        return sight > 0 && shown >= .95f && fabsf(height) <= 3 && distanceSquared <= sight * sight;
+    }
     static bool marked(const Foe &f) { return f.marked; }
     void mark(u32 count) { // Its beasts come, somewhere he can walk to.
         if (gear.bodies.size() <= kind(leve.is().kind).body) return;
@@ -582,9 +608,12 @@ struct Battle {
         if (s.mp) {
             if (s.rules & A::Heal) curingAlly = cureAlly(), recipient = Automatic;
             if (!(s.rules & A::Alone)) face(foes[selected]);
-            // A sword or spear has no cane cast clip. Keep the spell schedule independent of the weapon.
-            if (i > Skills) blow = i, victim = s.rules & A::Alone ? -1 : selected, castLeft = s.lands / 30;
-            else swingAt(s.act, i), victim = s.rules & A::Alone ? -1 : selected;
+            // The sword and spear have spell motions of their own. Keep the timer for older packs without them.
+            if (i > Skills) {
+                swingAt(s.act == Body::Slash ? Body::ShortCast : Body::LongCast, i);
+                castLeft = s.lands / 30;
+            } else swingAt(s.act, i);
+            victim = s.rules & A::Alone ? -1 : selected;
             tell(Plain, "You begin casting %s.", s.name);
             return true;
         }
@@ -862,8 +891,9 @@ struct Battle {
         if (p.gazing) p.gaze[0] = him.at[0], p.gaze[1] = him.at[1] + him.body->tall * .8f, p.gaze[2] = him.at[2];
         switch (f.state) {
         case Calm:
-            if (!marked(f) || !walking || people.away || fallen ||
-                !leve.notices(x*x + z*z, him.at[1] - p.at[1], p.shown)) return roam(f, seconds);
+            if (!walking || people.away || fallen ||
+                !(marked(f) ? leve.notices(x*x + z*z, him.at[1] - p.at[1], p.shown) :
+                              notices(f, x*x + z*z, him.at[1] - p.at[1], p.shown))) return roam(f, seconds);
             if (ground.walls) {
                 const f32 eye[] = {p.at[0], p.at[1] + .7f * p.body->tall * p.size, p.at[2]};
                 const f32 y = him.at[1] + .7f * him.body->tall * him.size - eye[1];
@@ -885,7 +915,7 @@ struct Battle {
         case Dead:
             if (f.dead < 10.f / 30 && f.dead + seconds >= 10.f / 30) cues.beast(k.body, Cues::Fall);
             f.dead += seconds, p.step(ground, 0, 0, 0, seconds);
-            if (marked(f) || f.dead < 45 || x * x + z * z < 36) return; // Those of a guildleve do not come back.
+            if (marked(f) || f.dead < (k.boss && k.sight ? 180 : 45) || x * x + z * z < 36 || (k.sight && hypotf(him.at[0] - f.home[0], him.at[2] - f.home[2]) <= k.sight + 3)) return; // Those of a guildleve do not come back.
             p.act.which = -1, p.last.clear(), p.ghost = false, p.shown = 0, p.manner = Body::Peace, p.put(ground, f.home[0], f.home[2]), poses.drop(p);
             f.state = Calm, f.hp = f.most, f.how = 0, f.wait = 3, f.dazed = 0, f.hurtBy[0] = f.hurtBy[1] = 0;
             return;

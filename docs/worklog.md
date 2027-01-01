@@ -10,6 +10,20 @@ Write a line here before you change something, and take it out when you are done
 | --- | --- | --- | --- |
 | Codex | January 1 | Timed guard feedback | ps3/battle.h, ps3/feedback.h, ps3/play.h, ps3/cues.h, tools/sound.py, docs/equipment.md, docs/retail.md, ps3/desk checks, docs/battle.md, docs/sound.md, docs/sources.md, README.md |
 
+### January 1, 2027, Cedarwood wildlife (Codex)
+
+Both HUDs show levels and aggression. Two each of four new species roam Lower La Noscea. One named boss per visit attacks on sight. Old Stumpfoot stays passive. See battle.md for directions and ranges. Keep fight.chr, effects.pcm and the viewer together. Both menu WAVs and the casting changes are included.
+
+Checked ten sites against the ground and a local desk copy of the walls. Simulated 99 entries under sanitizers including the old pack, six boss and site combinations, blocked sight, height, pursuit and respawns. Inspected both desk target panels and moved the alpha detail below HP to clear Target. Twelve Mac checks, hits, 98 sounds, both patches, two PPU syntax checks and the console build passed with the existing unused warnings at build. The isolated mine rebuild produced the same fight.chr. Signed and compared all 20 staged files. Map list and saves unchanged.
+
+The new textures, indices, vertex data and pose pools add an estimated 11.5 MiB in video memory from pack sizes and Poses::open. Check the memory line on the console. The city map already exceeded the budget and is outside the two selected maps. Docker offline. No full desk play-through, RPCS3, transfer or console run.
+
+### January 1, 2027, menu sounds, action bar and Johnny’s spells (Codex)
+
+Move and Accept use Fred’s WAVs in `work/sounds`. **Keep these two files when rebuilding effects.pcm for Cedarwood.** The combined pack is 8,328,054 bytes. Back and guard match the previous samples. Both HUDs animate the row and the gauges. Johnny now plays his weapon’s own casting motions for borrowed spells.
+
+Inspected five desk frames of each layout. Checked both pairs of clips in all 18 weapon and body sets. Cure and Protect passed 24 simulated casts at 30, 60 and 120 Hz with sanitizers. Isolated mine build passed before the wildlife additions. Combined build passed twelve Mac checks, hits, both patches, all 98 sounds and three PPU syntax checks. Both viewers built with the existing unused warnings. Signed and verified all 20 staged files. Same maps and saves. No RPCS3, transfer or console run.
+
 ### January 1, 2027, the Storm Sergeant's outfit for Johnny and K'rhesa (Claude)
 
 K'rhesa wears the Storm Sergeant's Tabard with its plate and white sleeves, vambraces, plate belt and thighboots, and has the bob with the white band. Johnny owns the same five pieces beside his own clothes and chooses in Gear, slot by slot. Inventory lists all of it. His save begins in his old clothes. hero.chr, fight.chr, ui.ui and the viewer belong together. See characters.md for the items and for how two things for a slot work.

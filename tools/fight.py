@@ -16,7 +16,8 @@ MONSTER, WEAPON = 'client/chara/mon/%s/', 'client/chara/wep/%s/'
 # The folder, its clothes, and which one of their pictures. All three dodos are one model. Keep Johnny's Bone Harpoon at 3. The hunts follow it in Battle::kind order.
 THINGS = (('mon', 'm032', 'e001', 0), ('mon', 'm032', 'e001', 1), ('mon', 'm032', 'e001', 2), ('wep', 'w161', 'e001', 0),
           ('mon', 'm002', 'e001', 0), ('mon', 'm511', 'e001', 0), ('mon', 'm020', 'e001', 0),
-          ('wep', 'w076', 'e001', 10), ('wep', 'w031', 'e008', 0), ('wep', 'w331', 'e001', 2))  # Bronze Gladius with Bronze Hoplon, Weathered Cane
+          ('wep', 'w076', 'e001', 10), ('wep', 'w031', 'e008', 0), ('wep', 'w331', 'e001', 2),  # Bronze Gladius with Bronze Hoplon, Weathered Cane
+          ('mon', 'm028', 'e001', 0), ('mon', 'm035', 'e001', 0), ('mon', 'm013', 'e001', 1), ('mon', 'm510', 'e001', 0))
 # With the weapon in the hand he stands, starts, runs, stops and turns in another way. The names on the left are those of MOTIONS in chara.py,
 # in whose place these come. On the right the file of motions and the name in it.
 # Target-relative loops. Only the forward start and stop have standalone clips in this set.
@@ -43,8 +44,10 @@ STAFF_ACTS = dict(ACTS, hit2=ACTS['hit1'], hit3=ACTS['hit1'],
                   slash=ACTS['able'] + (('mgc/base/0004', 'cbbm_abl_3_stk'),),
                   thrust=ACTS['able'] + (('mgc/base/0001', 'cbbm_abl_3'),),
                   able=(('mgc/base/0002', 'cbbm_abl_3_pow'),))
-SETS = (('2sp_emp', ACTS, None, ''),
-        ('swd_sld', SWORD_ACTS, dict(name='Bronze Gladius', draw=10, sheathe=21, attacks=[[6, 10, 12], [9, 11, 13], [6, 10, 12]],
+# Each weapon has its own spell motions. Keep its physical attacks in the slash and thrust slots.
+SPELLS = dict(shortcast=STAFF_ACTS['slash'], longcast=STAFF_ACTS['thrust'])
+SETS = (('2sp_emp', dict(ACTS, **SPELLS), None, ''),
+        ('swd_sld', dict(SWORD_ACTS, **SPELLS), dict(name='Bronze Gladius', draw=10, sheathe=21, attacks=[[6, 10, 12], [9, 11, 13], [6, 10, 12]],
                                      items=[dict(model=7, drawn='right', stowed='hip'), dict(model=8, drawn='left', stowed='back')]), 'Bronze Hoplon'),
         ('2st_emp', STAFF_ACTS, dict(name='Weathered Cane', draw=7, sheathe=25, attacks=[[10, 12, 14]] * 3,
                                      items=[dict(model=9, drawn='right', stowed='back')]), ''))
@@ -100,7 +103,9 @@ class Thing(chara.Character):
                 attacks['thrust'] = (('wss/base/0002', 'cbbm_sp_a01_1'), ('wss/base/0002', 'cbbm_sp_a01_2'))
             if folder in ('m511', 'm020'):
                 attacks['slash'] = (('wss/base/0003' if folder == 'm511' else 'wss/base/0002', 'cbbm_sp_a01'),)
-            if folder == 'm020':
+            if folder == 'm510':  # Only one ordinary attack.
+                attacks['hit2'] = attacks['hit1']
+            if folder in ('m020', 'm028', 'm510'):
                 attacks['fall'] = (('bid/base/0000', 'cbbm_ft_ded_1'), ('bid/base/0000', 'cbbm_ft_ded_3'))
             self.more = list(listed(files, os.path.join(base, 'act/emp_emp'), BEAST, attacks))
         for i, mesh in enumerate(model.meshes):

@@ -13,6 +13,21 @@ What a monster can do, how much a blow hurts and who wins was never in the game'
 | Where they live, by Cedarwood | The server's tables. There they are of level 26 to 33. Here they are of 9 to 14, so that a lancer of level 11 can fight them |
 | Damage, misses, critical hits, daze, experience for a dodo, and Old Stumpfoot | Ours |
 
+## Cedarwood wildlife
+
+In Lower La Noscea, the level above a beast is its current level, including guildleve difficulty. An exclamation mark means it can start a fight. Both target panels spell out Aggressive or Passive. The name still changes colour when the fight starts. Guildleve marks keep their three-second grace period. Old Stumpfoot is a passive boss.
+
+| Beast | Level | Home (x, z) | Notices you within |
+| --- | --- | --- | --- |
+| Aldgoat | 11 | (570, −10), (620, 10) | Only fights back |
+| Rock Crab | 10 | (580, 30), (650, 20) | Only fights back |
+| Bomb | 12 | (540, −50), (660, −10) | 8 yalms |
+| Jellyfish | 10 | (540, 10), (630, 50) | 7 yalms |
+
+Each visit adds one named boss at (530, 40) or (680, −40). Cindermaw is a level 14 bomb, Ironcarapace a level 14 crab and Stormhorn a level 15 aldgoat. Each wears its own species' usual appearance. They notice you within 12 yalms and return three minutes after defeat. Ordinary beasts return after 45 seconds. Aggressive beasts wait for you to leave their home radius plus three yalms before returning. Walls and height differences over three yalms block notice. Lead one over 45 yalms from home to shake it.
+
+The placements, stats, labels and encounter rules are local choices. The pack adds bodies 10 through 13 after the cane. Bomb and jellyfish have a two-part fall. The jellyfish has one ordinary attack, used in both slots. Older packs skip the new beasts.
+
 ## Optional stamina
 
 Start → Configuration → Stamina. This works with either HUD. Off gives the usual auto-attack. On gives manual normal attacks. With an enemy selected, press ✕ to draw. Wait for the draw, step into reach and tap ✕ for each blow. It goes on release. Attack sits just before the first equipped action. Use → to reach the skills, ← from the first to return. The extra command takes no saved slot. Companion timing stays the same. Enemies answer sooner with Stamina on.

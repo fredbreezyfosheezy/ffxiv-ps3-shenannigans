@@ -2,6 +2,10 @@
 
 What lies over the picture: `tools/ui.py` makes its pictures, `ps3/ui.h` puts them together, `ps3/play.h` says what is shown and what the buttons do, and `drawOver` in `ps3/main.cpp` draws it.
 
+## Opening and closing the action bar
+
+Both layouts use the same clock. The bar rises 128 points over 0.24 s, then travels back down in 0.17 s when closed. Opacity follows time and travel eases near the resting position. TP and EXP stay put. The gauges beside the target grow from 68% to 109%, settle at 100% and expand as they fade over 0.16 s. The two clocks are separate so a cast can keep the gauges visible after the bar closes. Timings are local estimates from Fred’s description.
+
 ## Alpha HUD
 
 Start → Configuration → Alpha HUD. Press ✕ and close the menu. The choice is saved as `alphaHud` in settings.txt. Old settings and a reset leave it off. Use the matching EBOOT.BIN and ui.ui even with the option off.
