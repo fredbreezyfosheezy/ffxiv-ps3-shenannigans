@@ -2,6 +2,8 @@
 
 | Source | Licence | Used for |
 | --- | --- | --- |
+| Guard cue and Old Stumpfoot | Local 1.23b install, existing UI and collision packs | Aegis sign 0x1c5d0429 and the brass band from the common sheet. Cue, timing and placement in Cedarwood are local choices. |
+| Enemy response in manual combat | Fred’s play feedback and local simulations | Local choice of delays and interruption rules. Existing contact frames and damage. See battle.md. |
 | Medicines and manual attacks | Fred’s install and controls, local Bahamut sql/item.sql (AGPL, numeric item and icon IDs only) | Five icons measured in retail.md. Stock, effects, skill progression, stamina costs, paging and attacker selection are our own. |
 | Camera lock sounds | Local 1.23b install and Fred’s choice | Existing Target and Cancel clips at reduced gain. See sound.md and retail.md. |
 | Shield and effect gauge | [4Gamer’s first alpha test](https://www.4gamer.net/games/092/G009287/20100409070/) | Waiting increased the effect of an action. The cost in slices and the Aegis Boon timer in the viewer are local rules. |

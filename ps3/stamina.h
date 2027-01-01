@@ -55,9 +55,10 @@ struct Stamina {
         main.advance(seconds), shield.advance(seconds);
         guard = fmaxf(0, guard - seconds), again = fmaxf(0, again - seconds);
     }
+    static constexpr float GuardWindow = .32f;
     bool brace() {
         if (!enabled || again > 0) return false;
-        cancel(), guard = .32f, again = 1.5f;
+        cancel(), guard = GuardWindow, again = 1.5f;
         return true;
     }
     bool catchBlow(bool front) {

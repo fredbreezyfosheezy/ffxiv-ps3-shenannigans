@@ -44,7 +44,7 @@ struct Battle {
     struct Home { const char *map; u32 kind; f32 x, z; };
     static const Home *homes(u32 &count) {
         static const Home all[] = {{"lower-la-noscea", 1, 640.6f, -87}, {"lower-la-noscea", 0, 626.7f, -83.5f}, {"lower-la-noscea", 2, 657, -69.2f}, {"lower-la-noscea", 1, 594.7f, -69.9f}, {"lower-la-noscea", 2, 560.8f, -66}, {"lower-la-noscea", 1, 552.1f, -26.3f},
-                                   {"lower-la-noscea", 0, 554.6f, 22.1f}, {"lower-la-noscea", 0, 607, -33}, {"lower-la-noscea", 0, 619, -52}, {"lower-la-noscea", 3, 688, -96}};
+                                   {"lower-la-noscea", 0, 554.6f, 22.1f}, {"lower-la-noscea", 0, 607, -33}, {"lower-la-noscea", 0, 619, -52}, {"lower-la-noscea", 3, 635, -8}};
         count = sizeof all / sizeof *all;
         return all;
     }
@@ -58,7 +58,7 @@ struct Battle {
     void grow(u32 level, u32 exp) { self.level = std::max(1u, std::min(u32(MaxLevel), level)), self.next = needs(self.level), self.exp = std::min(exp, self.next - 1), self.mostHp = 342 + 26 * (s32(self.level) - 11), self.hp = std::min(self.hp, self.mostHp); }
 
     enum State { Calm, Angry, Back, Dead };
-    struct Foe { u32 who, kind; s32 hp, most; f32 home[3]; State state; f32 wait, next, dazed, dead, flash; u32 bites; f32 to[2]; int how, bite; bool hit; u32 level; s32 hurtBy[2]; bool other, marked; BeastMove move{}; }; // hurtBy: how much he and his companion did to it. other: that it is after the companion. marked: that it belongs to the guildleve
+    struct Foe { u32 who, kind; s32 hp, most; f32 home[3]; State state; f32 wait, next, dazed, dead, flash; u32 bites; f32 to[2]; int how, bite; bool hit; u32 level; s32 hurtBy[2]; bool other, marked; BeastMove move{}; bool interrupted = false; }; // hurtBy: how much he and his companion did to it. other: that it is after the companion. marked: that it belongs to the guildleve
     std::vector<Foe> foes;
     s32 engaged = -1;             // Which one he fights
     Leve leve;
@@ -642,6 +642,10 @@ struct Battle {
         if (strikes.size() == 12) strikes.erase(strikes.begin());
         strikes.push_back({{p.at[0] + x * n * out, height, p.at[2] + z * n * out}, atan2f(x, z), -late(action), sets, dice ^ u32(strikes.size())});
     }
+    void alert(Foe &f) {
+        f.next = stamina.enabled ? .45f + .4f * chance() : 1.6f + chance();
+        f.interrupted = false;
+    }
     void strike() { // His blow arrives.
         const u32 with = blow;
         blow = -1, rest = recovery(with);
@@ -674,7 +678,7 @@ struct Battle {
         if (f.state == Dead || gap(f) > (spell ? A::SpellRange : Reach + 1.4f)) return;
         const f32 side = aside(p, hero);
         const bool front = side < .8f, behind = side > 2.3f, plain = with == Skills;
-        if (f.state != Angry) p.perform(Body::Draw), f.next = 1.6f + chance();
+        if (f.state != Angry) p.perform(Body::Draw), alert(f);
         f.state = Angry, f.how = 0, idle = 0;
         const Skill *const s = plain ? nullptr : &skill(with);
         const bool sure = s && (s->rules & A::Sure || (s->rules & A::SureInFront && front));
@@ -712,7 +716,16 @@ struct Battle {
         else if (plain) cues.play(work == A::Conjurer ? Cues::CaneImpact : Cues::Impact);
         if (!f.hp) return kill(f);
         if (f.bite < 0) cues.beast(k.body, Cues::Pain);
-        if (s && s->rules & A::Daze && chance() < .75f) f.dazed = 4, tell(Good, "The %s is dazed.", k.plain);
+        const bool daze = s && (s->rules & A::Daze) && chance() < .75f;
+        if (daze) f.dazed = 4, tell(Good, "The %s is dazed.", k.plain);
+        if (stamina.enabled && f.bite >= 0) {
+            // The hit still flashes. Replacing the motion here used to erase the bite as well.
+            if (!daze && (charge != 2 || f.hit || f.interrupted)) return;
+            if (!f.hit) {
+                f.interrupted = true;
+                if (!daze) tell(Good, "You interrupt the %s.", k.plain);
+            }
+        }
         if (!plain || critical || charge == 2) f.bite = -1, p.perform(reaction(p, hero));
         else if (p.act.which < 0 || p.busy(Body::Draw)) p.perform(reaction(p, hero)), p.act.most = .5f;
     }
@@ -748,6 +761,14 @@ struct Battle {
             }
         }
         if (!grown && !fighting()) hero.perform(Body::Cheer);
+    }
+    static f32 biteFrame(const Foe &f) {
+        return f.move.name ? f.move.contact : f.bite == Body::Hit1 ? 19 : 27;
+    }
+    f32 incoming(const Foe &f, const Person &p) const {
+        if (!stamina.enabled || fallen || f.state != Angry || f.bite < 0 || f.hit || !p.busy(f.bite)) return 0;
+        if (f.other && f.move.kind != BeastMove::Tail) return 0;
+        return fmaxf(0, (biteFrame(f) - p.into()) / 30);
     }
     void hurt(Foe &f) { // Its bite arrives.
         const Kind &k = kind(f.kind);
@@ -845,7 +866,7 @@ struct Battle {
                     if (ground.walls.see(eye, way, distance) < distance) return roam(f, seconds);
                 }
             }
-            f.state = Angry, f.how = 0, f.next = 1.6f + chance(), idle = 0;
+            f.state = Angry, f.how = 0, alert(f), idle = 0;
             p.become(Body::Battle), p.perform(Body::Draw);
             tell(Theirs, "The %s spots you!", k.plain);
             return;
@@ -864,6 +885,8 @@ struct Battle {
         default: break;
         }
         if (home > 45 || fallen || people.away || !walking) { f.state = Back, f.bite = -1; if (engaged == s32(&f - foes.data())) engaged = -1; tell(Plain, "The %s loses interest in you.", k.plain); return; }
+        // In manual combat count from the start of the motion. A long special still leaves a recovery.
+        if (stamina.enabled) f.next -= seconds;
         if (f.bite >= 0) { // In the middle of a bite
             const float before = p.into();
             p.step(ground, 0, 0, 0, seconds);
@@ -874,12 +897,18 @@ struct Battle {
                 if (before < call && p.into() >= call) cues.beast(k.body, first ? Cues::Cry : Cues::Call);
                 if (before < strikeFrame && p.into() >= strikeFrame) cues.beast(k.body, first ? Cues::Bite : Cues::Peck);
             }
-            const f32 frame = f.move.name ? f.move.contact : first ? 19 : 27;
-            if (!f.hit && p.busy(f.bite) && p.into() >= frame) f.hit = true, hurt(f);
-            if (!p.busy(f.bite)) f.bite = -1;
+            const f32 frame = biteFrame(f);
+            if (!f.hit && p.busy(f.bite) && p.into() >= frame) {
+                f.hit = true, f.interrupted = false;
+                hurt(f);
+            }
+            if (!p.busy(f.bite)) {
+                f.bite = -1;
+                if (stamina.enabled) f.next = fmaxf(f.next, .45f);
+            }
             return;
         }
-        f.next -= seconds * (f.dazed > 0 ? 0 : 1);
+        if (!stamina.enabled && f.dazed <= 0) f.next -= seconds;
         const f32 between = gap(him, p);
         if (f.dazed > 0) return p.step(ground, 0, 0, 0, seconds);
         f.how = between > (f.how ? Person::buffer + .2f : 1.25f) ? between > 2.5f ? 2 : 1 : 0;
@@ -887,7 +916,7 @@ struct Battle {
             const f32 way = atan2f(x, z);
             if (fabsf(Person::wrap(way - p.yaw)) > .25f) p.turnTo(way);
             if (f.next < 0 && aside(p, him) < .6f && !p.busy(Body::Draw)) {
-                f.next = 4.2f, f.hit = false, f.bites++;
+                f.hit = false, f.bites++;
                 f.bite = k.body < 3 && f.bites % 4 == 0 ? f.bites % 8 ? Body::Slash : Body::Thrust : f.bites % 3 == 0 ? Body::Hit2 : Body::Hit1;
                 f.move = BeastMove::choose(k.body, f.bites, f.who);
                 if (f.move.name) {
@@ -898,6 +927,8 @@ struct Battle {
                         tell(Theirs, "The %s readies %s.", k.plain, f.move.name);
                     } else f.move = BeastMove::choose(k.body, 0);
                 }
+                const bool special = f.bite == Body::Slash || f.bite == Body::Thrust;
+                f.next = stamina.enabled ? (special ? 3.6f : 2.45f + .4f * chance()) : 4.2f;
                 p.perform(f.bite);
             }
         }

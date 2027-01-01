@@ -15,7 +15,7 @@ What a monster can do, how much a blow hurts and who wins was never in the game'
 
 ## Optional stamina
 
-Start → Configuration → Stamina. This works with either HUD. Off gives the usual auto-attack. On gives manual normal attacks. With an enemy selected, press ✕ to draw. Wait for the draw, step into reach and tap ✕ for each blow. It goes on release. Attack sits just before the first equipped action. Use → to reach the skills, ← from the first to return. The extra command takes no saved slot. Allies and enemies keep their own timing.
+Start → Configuration → Stamina. This works with either HUD. Off gives the usual auto-attack. On gives manual normal attacks. With an enemy selected, press ✕ to draw. Wait for the draw, step into reach and tap ✕ for each blow. It goes on release. Attack sits just before the first equipped action. Use → to reach the skills, ← from the first to return. The extra command takes no saved slot. Companion timing stays the same. Enemies answer sooner with Stamina on.
 
 ### What to try
 
@@ -27,6 +27,20 @@ Start → Configuration → Stamina. This works with either HUD. Off gives the u
 - Try True Thrust then Vorpal Thrust, or Fast Blade then Savage Blade. During the eight-second combo the second costs half the listed TP. Plain blows can build TP in between without ending or extending the window. The bar and tip show the current cost. Stamina off keeps the original TP costs.
 
 These are local choices. The two switches are independent. The old auto-attack game has no held attacks or timed guard.
+
+### Finding Old Stumpfoot
+
+From the Cedarwood stand at (591.125, −4.125), go about 44 yalms east and four north. Old Stumpfoot roams within about eight yalms of (635, −8). He is the level 14 dodo and stays peaceful until hit. His home is 68 yalms from the centre of the 30-yalm guildleve circle. The old spot at (688, −96) had holes in the ground cells within his surroundings. The new spot has continuous ground within eleven yalms. On the Mac, work/scratch/guard/walk.cpp checked the straight approach in 300 steps and 72 radial paths out to ten yalms using the Lower La Noscea walls pack. The floor and clearance checks passed.
+
+### Enemy timing with Stamina on
+
+Watch the shield over the attacker. When the ring closes and flashes, press L3. The cue follows the motion that deals damage, including named specials. It warns of contact even if your hands are busy, guard is cooling down or you have stepped out of reach. Face the attacker and leave time to recover from your own swing. Attacks aimed at K'rhesa alone show no shield. Tail Chase can hit both of you.
+
+The first attack can start after 0.45 to 0.85 s, once the beast has finished drawing, turned and come within reach. Ordinary attacks aim for 2.45 to 2.85 s between starts. A special leaves 3.6 s until the next start. These clocks run during the motion and during daze. After a complete motion the beast always rests at least 0.45 s. The old 4.2 s wait after the motion still applies with Stamina off.
+
+A hit still flashes during a windup. A fully charged swing that lands before contact can stop the attack. After an interruption the beast resists another heavy until a strike reaches its contact frame, even if Johnny dodges. A successful daze can still stop it for four seconds. A killing blow always wins. The animation speed, damage per hit and player controls stay the same.
+
+On the Mac, work/scratch/counter/compare.cpp repeated the free attack trial at 30 Hz with the same 400 seeds per class. Counting attacks that took HP from Johnny, mixed lancer fights went from 0.36 to 1.67 hits, gladiator from 0.78 to 2.07 and conjurer from 1.66 to 3.08. All three won all 400 against the dodo. The Stamina off results matched the earlier run. In a separate close-range trial against level 14 Old Stumpfoot, a level 12 solo conjurer won 57 of 400 without healing and 400 of 400 trying Cure below 65% HP. These trials use a stand-in world and no manual guard.
 
 ### Early reference and timing
 
@@ -49,7 +63,7 @@ The screenshots are from the alpha, which worked differently from the reports ab
 
 **A moment too early** counts. Up to 0.6 s before it can go off a press is kept and the ring of the action glows (`Play::ask`, `due`). ○ takes it back. Earlier than that he hears that it is refused and nothing is kept. If it was for want of a slice the gauge's frame flashes red. What else is missing, such as TP or reach, he hears at once.
 
-**Free attack trial.** On the Mac, work/scratch/tactile/compare.cpp ran the rules at 30 Hz against a level 11 dodo. Each level 12 class fought alone 400 times per choice, using a stand-in world. Each won every time. The mixed run tries available skills first and taps between them. The conjurer uses Stone and Aero. No holds, guard or medicine. These times only compare the rules.
+**Free attack trial before the enemy timing change.** On the Mac, work/scratch/tactile/compare.cpp ran the rules at 30 Hz against a level 11 dodo. Each level 12 class fought alone 400 times per choice, using a stand-in world. Each won every time. The mixed run tries available skills first and taps between them. The conjurer uses Stone and Aero. No holds, guard or medicine. These times only compare the rules.
 
 | Class | Taps only | Mixed |
 | --- | --- | --- |
@@ -207,7 +221,7 @@ The light of a hit is the game's own. One hit plays three scenes out of data/15/
 - There is no trail behind the spear any more. The recording shows none.
 - Check: `c++ -std=gnu++17 -O2 ps3/desk/hits.cpp -o work/scratch/hits-check && work/scratch/hits-check work/ui.ui`. It can also draw a hit over a picture. `work/scratch/hit-effects/compare.png` has the recording in rows 1 and 3 and ours below each.
 
-When free to react, both sides use front, back, left or right damage motions. Normal hits preserve a bite already in progress. Strong or critical spear hits can interrupt it. A fatal blow goes directly to the fall. See [the selector and cue measurements](retail.md).
+When free to react, both sides use front, back, left or right damage motions. Normal hits preserve a bite already in progress. With Stamina off, skills and critical hits can interrupt it. With Stamina on, see [enemy timing](#enemy-timing-with-stamina-on). A fatal blow goes directly to the fall. See [the selector and cue measurements](retail.md).
 
 ## Two hands and the light of a hit
 

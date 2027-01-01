@@ -10,6 +10,18 @@ Write a line here before you change something, and take it out when you are done
 | --- | --- | --- | --- |
 | Nobody | | | |
 
+### January 1, 2027, guard cue and Old Stumpfoot (Codex)
+
+With Stamina on, press L3 as the shield above an attacker flashes gold. The installed band closes around the Aegis sign at the opening of the 0.32 s guard window. Old Stumpfoot now roams near (635, −8), about 44 yalms east of the Cedarwood start. The straight approach and ten yalms around him passed checks against the packed walls.
+
+Inspected the four-stage desk preview. Timed guards caught both ordinary attacks and the four named moves in a stand-in world at 30, 60 and 120 Hz under sanitizers. All eleven Mac checks, hits, packed cues and three PPU syntax checks passed. Built both viewers with existing unused warnings, signed and verified all 20 staged files. Same maps, packs and saves. No RPCS3, transfer or console run.
+
+### January 1, 2027, enemy windups and recovery (Codex)
+
+With Stamina on, enemies answer sooner and count recovery from the start of the motion. Only a charged heavy before contact, a daze or a kill stops a windup. After interrupting with a heavy, try L3 on the next bite. See battle.md for timings and trials against the dodo and Old Stumpfoot.
+
+Mac checks passed, including all eleven desk programs, packed cues, hits, three PPU syntax checks and sanitizer checks of contact, heavy interruption and daze at 30, 60 and 120 Hz. Charge and item previews matched the previous pictures. Both viewers built with the existing unused warnings. Signed and verified all 20 staged files. No pack or save changes. No RPCS3, console run or transfer.
+
 ### January 1, 2027, free attacks, medicines and attacker lock (Codex)
 
 With Stamina on, tap or hold to the first pulse for free. A second pulse spends one orange slice on release. Try three hits, True Thrust, more taps, then Vorpal Thrust. Skills open at levels 1 to 5. See battle.md for costs and simulated times. Use L2 with up or down on the open bar. Plain up and down still mark party members. Set medicines in Actions & Traits. Both spare rows must be empty for an old save to gain the starter row automatically. A successful leve restores stock. With no target, hold R2 or press R3 to lock the nearest beast attacking Johnny.

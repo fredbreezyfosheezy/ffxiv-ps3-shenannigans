@@ -24,6 +24,8 @@ A held attack or a cast shows its progress above the action so the orange refill
 
 On both HUDs, `watchActions` checks the recast, stamina, TP, MP and conditions such as a recent block. When the last of those clears with a valid target in reach, the icon glows for 0.32 s. It peaks at 0.08 s with the returning slice. An extra pass of the icon and the existing flare gives weapon skills a warm light and shield skills a blue one. The short recovery between blows, selecting a target and walking into reach do not trigger a flash.
 
+Both HUDs show the guard cue with Stamina enabled, even with names hidden. The installed Aegis sign sits inside the brass band above the attacker. The band shrinks from 52 to 32 points over the final 0.72 to 0.32 s before contact. A second pass of both sprites adds gold light at the opening of the guard window. A named special keeps its own label and bar below the cue. Contact, interruption and death clear it. See Play::guardCue and Battle::incoming.
+
 The party member marked for Cure appears at the target with Confirm. The name fits the width of the rail. K'rhesa has the same HP and MP rails above the player's. The separate party box and thin bars under names are absent in this HUD. The warning over a beast preparing a special stays.
 
 | Piece | Where it is from |

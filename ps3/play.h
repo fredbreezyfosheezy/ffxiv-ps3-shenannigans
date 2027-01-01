@@ -1048,7 +1048,7 @@ struct Play {
 
     // ---- What it looks like ----
 
-    static bool onScreen(const Person &p, f32 &x, f32 &y, f32 &deep) { // Over his head. deep: as the depth of the picture has it, a little nearer
+    static bool onScreen(const Person &p, f32 &x, f32 &y, f32 &deep, bool above = false) { // Over his head. deep: as the depth of the picture has it, a little nearer
         const f32 at[3] = {p.at[0], p.at[1] + p.body->tall * p.size + .2f, p.at[2]};
         f32 c[4];
         for (int a = 0; a < 4; a++) c[a] = dot(camera.row[a], at) + camera.row[a][3];
@@ -1056,7 +1056,7 @@ struct Play {
         x = 640 + 640 * c[0] / c[3], y = 360 - 360 * c[1] / c[3];
         const f32 d = c[3] - fminf(.4f, c[3] * .1f), n = .1f, f = 6000;
         deep = (f + n) / (f - n) - 2 * f * n / (f - n) / d;
-        return x > -80 && x < 1360 && y > -20 && y < 740;
+        return x > -80 && x < 1360 && (above || y > -20) && y < 740;
     }
     void thin(f32 x, f32 y, f32 w, f32 share, Colour c, f32 much = 1) { // A line that says how much there is
         ui.fill(x - 1, y - 1, w + 2, 5, faded(0x101014d0u, much));
@@ -1082,6 +1082,19 @@ struct Play {
         if (all.size() > 90) all.resize(90);
         for (size_t i = all.size(); i--;) ui.glowing(all[i].x, all[i].y, all[i].z, all[i].size, faded(0xffb45cffu, .8f * all[i].much)), ui.glowing(all[i].x, all[i].y, all[i].z, all[i].size * .42f, faded(0xfff0c8ffu, .85f * all[i].much));
     }
+    // The ring closes when a guard can last until contact. Keep the shield bright through that window.
+    void guardCue(f32 x, f32 y, f32 left) {
+        const f32 approach = fmaxf(0, fminf(1, (left - Stamina::GuardWindow) / .4f));
+        const f32 light = fmaxf(0, 1 - fabsf(left - Stamina::GuardWindow) / .085f);
+        const f32 rim = 16 + 10 * approach, sign = 11 + 2 * light;
+        const Colour tint = faded(~0u, 1 - .55f * approach);
+        ui.put(U::Band, x - rim, y - rim, 2 * rim, 2 * rim, tint);
+        ui.put(U::AegisSign, x - sign, y - sign, 2 * sign, 2 * sign, tint);
+        if (light > 0) {
+            ui.turned(U::Band, x, y, 0, 2 * rim / ui.places[U::Band].w, faded(0xffdc8affu, light), 1, true);
+            ui.turned(U::AegisSign, x, y, 0, 2 * sign / ui.places[U::AegisSign].w, faded(0xfff2baffu, light), 1, true);
+        }
+    }
     void plates() {
         plate.resize(crowd.people.size());
         std::vector<bool> there_(plate.size());
@@ -1094,12 +1107,24 @@ struct Play {
             if (wild && dead(i)) continue;
             f32 x, y, z;
             const f32 far = him ? 0 : s.away;
-            if (far > Sight + 6 || !onScreen(*s.p, x, y, z) || (x > 900 && !opened.empty())) continue;
+            if (far > Sight + 6 || !onScreen(*s.p, x, y, z, wild) || (x > 900 && !opened.empty())) continue;
             if (wild) {
                 const Battle::Foe &f = battle.foes[Battle::of(i)];
                 ui.deepness = i == target ? 0 : z;
                 const bool preparing = f.state == Battle::Angry && f.bite >= 0 && f.move.name && !f.hit && s.p->busy(f.bite);
-                if (hunt(i) && !settings.names && i != target) ui.put(U::Leve, x - 9, y - (preparing ? 62 : 22), 18, 18, faded(~0u, s.p->shown)); // Otherwise it stands beside the name.
+                const f32 left = battle.incoming(f, *s.p);
+                const bool warn = left > 0 && left <= .72f;
+                if (warn) {
+                    // Keep the cue in view even when a large beast towers above the camera.
+                    const f32 top = y - (preparing ? 74 : 44);
+                    const f32 offset = top < 20 && y > 0 ? (x > 640 ? -120 : 120) : 0;
+                    guardCue(fmaxf(30, fminf(1250, x + offset)), fmaxf(30, top), left);
+                }
+                if (y <= -20) { ui.deepness = 0; continue; }
+                if (hunt(i) && !settings.names && i != target) {
+                    const f32 lift = (preparing ? 62 : 22) + (warn ? 54 : 0);
+                    ui.put(U::Leve, x - 9, y - lift, 18, 18, faded(~0u, s.p->shown));
+                } // Otherwise it stands beside the name.
                 if (preparing) {
                     ui.centred(U::Small, x, y - 27, f.move.name, 0xffb45cffu, Slant, 1);
                     thin(x - 36, y - 24, 72, fminf(1, s.p->into() / f.move.contact), 0xff6238ffu);
