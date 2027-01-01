@@ -20,7 +20,8 @@ struct Ui {
     // In the order of tools/ui.py.
     enum Sprite { Blue, Ornate, Weave, Row, Button, Pressed, Star, Line, Strip, Soft, Edge, Swoosh, Gauge, Point0, Point1, Point2, Point3, Hp, Mp, Tp, HpFlow, MpFlow, TpFlow, More, Checked, Unchecked,
                   Horn, Dart, Select, Weapon, Hostile, Ready, Distant, White, Dot, Me, Cross, Circle, Triangle, Square, Sun, Moon, Close, Flare, Lance, True, Vorpal, Feint, Blood, Heavy, Pierce, Spiral, VorpalHit, Fire, FeintHit, HeavyHit, BloodAura, TrueGlow, VorpalGlow, FeintGlow, FeintCore, HeavyGlow, HitGlow, HitCore, HitRing, CriticalRing,
-                  Plate, Plaque, Area, Clock, Gil, Leve, Hat, Coat, Belt, Legs, Limbs, Shield, Sword, FastBlade, SavageBlade, Phalanx, Rampart, Aegis, Mark, Ring, Sprites };
+                  Rock, Dust, RockHit, RockGlow, CureGlow, CureVeil, Wind, WindCore, WindFlash, WindRing, Ward, WardRing, StanceGlow, StanceAura, StanceRing,
+                  Plate, Plaque, Area, Clock, Gil, Leve, Hat, Coat, Belt, Legs, Limbs, Shield, Sword, FastBlade, SavageBlade, Phalanx, Rampart, Aegis, Cane, Stone, Cure, Aero, Protect, Cleric, Mark, Ring, Sprites };
     enum Size { Large, Middle, Small, Sizes };
     enum { Room = 4096, Turns = 4, First = 32, Letters = 224 }; // Room: squares in one picture
     struct Head { char magic[4]; u32 width, height, sprites, sizes, first, letters, spriteAt, sizeAt, pointsAt; } head;
@@ -71,7 +72,7 @@ struct Ui {
             fread(samples.data(), sizeof(Hits::Sample), samples.size(), f) != samples.size() ||
             fread(sprays.data(), sizeof(Hits::Spray), sprays.size(), f) != sprays.size()) return "has incomplete effects";
         for (const Hits::Spray &s : sprays)
-            if (s.set < Hits::Large || s.set >= Hits::Sets || s.count > 64 || !(s.life > 0 && s.drag > 0 && s.drag < 1)) return "has a damaged spray";
+            if (s.set < Hits::Large || s.set >= Hits::Spell || s.count > 64 || !(s.life > 0 && s.drag > 0 && s.drag < 1)) return "has a damaged spray";
         for (const Hits::Layer &l : layers)
             if (l.set >= Hits::Sets || l.sprite < Pierce || l.sprite >= Plate || l.count < 2 || l.count > samples.size() ||
                 l.first > samples.size() - l.count || !(l.start >= 0 && l.start <= 300)) return "has a damaged effect";

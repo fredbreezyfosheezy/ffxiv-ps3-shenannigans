@@ -89,7 +89,11 @@ def main():
     effects += one(0x33fe0000, 0x77, 0x78, 0x6a) + one(0x33fc0000, 0x69, 0x82) + one(0x33fe0000, 0x80, 0x79, 0xa5)
     table = (args.game/'client/chara/wep/w076/equ/e001/top_snd/0010').read_bytes()
     effects += [(struct.unpack_from('<I', table, slot * 4)[0], (0,)) for slot in (4, 5, 0)]
-    if sum(len(slots) for _, slots in effects) != 74:
+    # mgc/0513, 0101, 0510, 1085 and abl/0692. The cane has just one swing.
+    effects += one(0x286d0000, 0xe6, 0x68, 0x26, 0xb9) + one(0x33fc0000, 2)
+    table = (args.game/'client/chara/wep/w331/equ/e001/top_snd/0002').read_bytes()
+    effects += [(struct.unpack_from('<I', table, slot * 4)[0], (0,)) for slot in (4, 0)]
+    if sum(len(slots) for _, slots in effects) != 81:
         raise ValueError('Cues::Sound says otherwise')
     with (work/'effects.pcm').open('wb') as pack:
         pack.write(b'SFX4')

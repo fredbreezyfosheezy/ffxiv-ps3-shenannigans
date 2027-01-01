@@ -10,6 +10,12 @@ Write a line here before you change something, and take it out when you are done
 | --- | --- | --- | --- |
 | Nobody | | | |
 
+### December 31, 2026, iris and eye whites (Codex)
+
+Packed the original iris green channel, softened the extra reflection and took skin dye off the whites. See characters.md for the measurements and remaining differences. Compared Johnny and a Hyur with the old and new compressed pictures on the Mac. Inspected Johnny from three angles. All 21 bodies kept the same geometry, joints and motions. hero.chr grew by 11,392 bytes. Rebuilt and verified the console ELF, EBOOT.BIN and hero.chr locally. Map selection unchanged.
+
+Compiled portrait shaders differed by at most 0.00174 in the maths check, including a centred glint. The simulator warned about an invalid cast reading registers. The build warned about unused waitRsx and toLocal. Docker offline. No RPCS3 or console run. Check eye whites and reflections in shade and sun and as the camera pulls back.
+
 ## Where it stands
 
 December 30, 2026, evening. Five maps, 41 people, a day with weather, lamps, collision, menus, talk, dodos to fight, shadows in three steps.
@@ -55,6 +61,42 @@ Fred decides. The size says how much of the program one has to know for it.
 A good way to share: one makes the pack and its page in `docs/`, the other makes the PS3 use it. The page is the contract between both.
 
 ## Entries
+
+### December 31, 2026, terrain to 90 m and Central Thanalan (Codex)
+
+Fred reports smooth 30 fps at 60 m. The local console log predates that build. Try a fade from 52.5 to 90 m on layered surfaces. The cap stays as set. Lower La Noscea opens first, then Start → Teleport → Central Thanalan. Rebuilt the six Thanalan files with a fixed [starting floor](collision.md). The view faces +z. The visibility check over 100 eyes missed 0.28 placements per eye on average, at most 15 points for the largest omission. Watch for scenery popping in.
+
+Three PPU syntax checks, travel at 30, 60 and 120 Hz and compiled shader checks passed. Maximum shader error 0.00270. Signed the console build with the same two unused function warnings. Checked both maps' headers, floors and wall indices, then compared the staged ELF, EBOOT.BIN and 19 data files. Docker offline. No picture, RPCS3 run or transfer. Check frame rate in both fields and walking from the Thanalan start.
+
+### December 31, 2026, distance blur at the skyline (Codex)
+
+The sky now gets full distance weight so the wide blur crosses the ridge. Kept 0.45 and the default off. Updated the desk and shader check. [Skyline check](shadows.md#out-of-focus) gives the measurements. With simulated recording softness the 195 m edge went from 2.66 to 3.36 pixels against 2.1–3.4 on the recording. Check stars and a person against the sky next.
+
+Built and signed the real viewer with the current terrain changes. Verified the dome binary in the ELF, staged EBOOT.BIN and compared Lower La Noscea and shared packs byte for byte. Both compiled shader suites passed. The synthetic test is in ignored work/scratch/dof-review/edge.py. Docker unavailable. No full desk picture, RPCS3, transfer or console run.
+
+### December 31, 2026, longer fade on cliffs (Codex)
+
+Layered ground keeps full bumps to 35 m and fades to 60 m. Other surfaces keep 17.5 to 30 m. See [materials](formats.md#materials-pram). The local Lower La Noscea textures and materials matched the staged zone. No pack changes needed.
+
+All three PPU syntax checks passed. The compiled shader check passed both ranges, with maximum error 0.00270 overall. Linked and signed the console build with the two existing unused function warnings for waitRsx and toLocal. Verified the staged ELF, EBOOT.BIN and 13 data files. Lower La Noscea remains selected.
+
+Docker was offline. No viewer picture, RPCS3 run or transfer. Check the cliffs while backing away in daylight and compare the same two console views with and without bumps and shine.
+
+### December 31, 2026, conjurer effects and companion Cure (Codex)
+
+The five actions now have 22 layers from the local install. Cure picks the lower HP percentage within 20 yalms, shows the name above the icon and keeps that choice until release. See [battle](battle.md#conjurer) for the limits of the projections. AGENTS.md now asks for a staged console build after viewer changes. Fred still starts every transfer.
+
+Rebuilt the mine and restored Lower La Noscea as the only selected map. Inspected isolated effect previews. The hits check read 60 layers, 2634 samples and four sprays. Equipment, sound and a scratch Cure check passed, including loss of the recipient during casting. All three syntax checks passed with the PS3 compiler. Linked and signed the real console build using the local GMP path from setup.sh. Two unused function warnings in local.h and rsxutil.h. Verified the ELF, EBOOT.BIN and 13 data files in the local console staging area. No transfer.
+
+Docker was unavailable. No viewer picture, RPCS3 or console run. Try Cure with K'rhesa hurt, then with the player hurt. Check that the light follows the name shown at the start of the cast. Check Limsa memory when that map is next packed.
+
+### December 31, 2026, conjurer (Codex)
+
+Gear → Main Hand now offers the Weathered Cane after the gladius. Level 10, separate progress, four spells and Cleric Stance. See [equipment](equipment.md) for timing and what remains. The self test now asks the conjurer to win and use all five actions.
+
+Rebuilt the mine and the fight, interface and effects packs. Restored the existing Lower La Noscea map selection. Checked the nine sets of staff clips and handoffs, all 81 sounds, the equipment check and a scratch save and reload for all three classes. The PS3 compiler passed all three syntax checks and linked a self-test ELF with unused function warnings for waitRsx and toLocal.
+
+Docker did not answer. No desk play-through or picture, RPCS3 or console run. Next check the grip and spell timing with CLASS=2, especially Aero on c002, c004 and c008. Check Limsa memory with the larger packs.
 
 ### December 31, 2026, gladiator, and the dots of a leve (Claude)
 

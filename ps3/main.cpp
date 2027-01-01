@@ -230,7 +230,7 @@ struct Programs {
 };
 static Programs programs;
 static u32 whiteAt = 0, blackAt = 0;
-static const float Bumps = 30; // Metres. Further away nothing has bumps or shines. near.vcg says so too.
+static const float Bumps = 30, TerrainBumps = 90; // The two layers of ground fade over three times the distance in near.vcg.
 
 struct Map {
     PackHead head;
@@ -452,7 +452,7 @@ static Camera camera;
 
 struct Placed { float r[4][4], l[3][4], sun[4], up[4], away; const PackPlace *place; };
 static std::vector<Placed> placed;
-struct Group { u32 model, level, first, end, near, beyond; float away; }; // Places of a model that show the same version of it, near ones first, up to near with bumps, and from beyond on without shadows and lamps.
+struct Group { u32 model, level, first, end, near, terrain, beyond; float away; }; // Places of a model that show the same version of it, near ones first, up to near with bumps (terrain for layered ground), and from beyond on without shadows and lamps.
 static std::vector<Group> groups;
 struct Counts { u32 places, draws, triangles; };
 // The light for the next picture: of the day where the sky is open, or else what tools/maps.py says. And that of the lamps.
@@ -1358,9 +1358,9 @@ static Counts draw() {
             auto &n = nearest[l];
             std::sort(n.begin(), n.end(), [](const Near &a, const Near &b) { return a.away < b.away; });
             for (const Near &k : n) placed.push_back(of[l][k.i]);
-            u32 near = first, beyond = first;
-            for (const Near &k : n) near += k.away < Bumps, beyond += k.away < end;
-            groups.push_back({m, l, first, (u32)placed.size(), ways.flat ? first : near, beyond, n[0].away});
+            u32 near = first, terrain = first, beyond = first;
+            for (const Near &k : n) near += k.away < Bumps, terrain += k.away < TerrainBumps, beyond += k.away < end;
+            groups.push_back({m, l, first, (u32)placed.size(), ways.flat ? first : near, ways.flat ? first : terrain, beyond, n[0].away});
             of[l].clear(), n.clear();
         }
     }
@@ -1392,7 +1392,7 @@ static Counts draw() {
         int which = Programs::Plain;
         for (u32 turn = 0; turn < groups.size(); turn++) {
             const Group &g = groups[round.what == Through ? groups.size() - 1 - turn : turn];
-            if (near ? g.near == g.first : round.beyond ? g.beyond == g.end : g.beyond == g.first) continue;
+            if (near ? g.terrain == g.first : round.beyond ? g.beyond == g.end : g.beyond == g.first) continue;
             const PackModel &model = map.models[g.model];
             const u32 first = g.level ? model.far + (g.level - 1) * model.count : model.first;
             for (u32 k = first; k < first + model.count; k++) {
@@ -1401,8 +1401,10 @@ static Counts draw() {
                 const PackMaterial &a = map.materials[mesh.material];
                 if ((a.flags & Blend ? Through : a.flags & Test ? Holes : Solid) != round.what) continue;
                 const bool bumps = a.bump >= 0 && a.base >= 0 && !(a.flags & (Test | ShadeOnly | Water)) && !(a.flags >> 8);
-                const u32 from = round.beyond ? std::max(g.beyond, bumps ? g.near : g.first) : near || !bumps ? g.first : g.near, to = near ? g.near : round.beyond ? g.end : g.beyond;
-                if ((near && !bumps) || from >= to) continue;
+                // A model may hold both layered ground and plain scenery.
+                const u32 split = !bumps ? g.first : a.second >= 0 ? g.terrain : g.near;
+                const u32 from = round.beyond ? std::max(g.beyond, split) : near ? g.first : split, to = near ? split : round.beyond ? g.end : g.beyond;
+                if (from >= to) continue;
                 if (&a != last) {
                     last = &a;
                     which = a.second >= 0 ? Programs::Layered : a.mask >= 0 ? Programs::Edged : Programs::Plain;
@@ -2003,12 +2005,14 @@ int main() {
                 for (; steps < 6000 && f.state != Battle::Dead && running; steps++) {
                     if (steps % 300 == 0) polled();
                     battle.self.hp = battle.self.mostHp;
+                    if (w == Armoury::Conjurer) battle.self.mp = Battle::MaxMp;
                     crowd.live(ground, &hero, 1 / 30.f), battle.live(1 / 30.f), hero.step(ground, 0, 0, 0, 1 / 30.f, &crowd.people);
                     if (hero.busy(Body::Guard) && !shielded) blocks++;
                     shielded = hero.busy(Body::Guard);
                     for (u32 k = Battle::Skills; k--;) if (battle.drawn && !battle.wrong(k)) used[k] += battle.use(k); // The dear ones first, or they never get their turn.
                 }
-                const bool all = f.state == Battle::Dead && (blocks || !Armoury::work(w).shield);
+                bool all = f.state == Battle::Dead && (blocks || !Armoury::work(w).shield);
+                if (w == Armoury::Conjurer) for (int count : used) if (!count) all = false;
                 printf("VIEW   a fight as a %s: %s after %.0f seconds, %d blocks, skills %d %d %d %d %d\n", Armoury::work(w).plain, all ? "won" : "NOT WON", steps / 30., blocks, used[0], used[1], used[2], used[3], used[4]);
                 if (running && !all) failed = 5;
             }

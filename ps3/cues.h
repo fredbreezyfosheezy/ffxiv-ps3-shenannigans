@@ -14,8 +14,9 @@ struct Cues {
                  Cast, Hit = Cast + 5, Walk = Hit + 4, Run = Walk + 10, // Cast and Hit: in the order of the skills in battle.h
                  Swing = Run + 10, Reverse, Impact, Cry, Call, Bite, Peck, Pain, Fall,
                  Attack, AttackOther, Hurt, Attack2, AttackOther2, Hurt2, Puk, Yarzon = Puk + 4, Buzzard = Yarzon + 4, Refused = Buzzard + 4, Reward,
-                 SwordCast, SwordHit = SwordCast + 5, SwordSwing = SwordHit + 3, SwordReverse, SwordImpact, Total }; // Those of a gladiator, in the order of his skills
-    static_assert(Total == 74 && Total <= 128, "sound.py says otherwise");
+                 SwordCast, SwordHit = SwordCast + 5, SwordSwing = SwordHit + 3, SwordReverse, SwordImpact,
+                 Spell, CaneSwing = Spell + 5, CaneImpact, Total };
+    static_assert(Total == 81 && Total <= 128, "sound.py says otherwise");
     enum { Voices = 12, Rate = 48000 };
     bool enabled = true, second = false;
     std::atomic<uint64_t> pending[2] = {}; // One bit each. Movement, a menu press and a hit can arrive in the same block.
@@ -60,6 +61,11 @@ struct Cues {
                     for (int i = 0; i < 3; i++) clips[SwordSwing + i] = clips[Swing + i];
                     return true;
                 }
+                if (byte != EOF) ungetc(byte, f);
+            }
+            if (good && &c == &clips[Spell]) {
+                const int byte = fgetc(f);
+                if (byte == EOF && feof(f)) return true;
                 if (byte != EOF) ungetc(byte, f);
             }
             uint32_t count;

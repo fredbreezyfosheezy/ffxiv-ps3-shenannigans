@@ -61,5 +61,18 @@ int main(int argc, char **argv) {
         }
         assert(seen == (1u << Armoury::Skills) - 1);
     }
+    // The shortest two staff motions end at frames 90 and 103. The last frame clears the act before the spell can land.
+    for (unsigned i = 0; i < Armoury::Skills; ++i) {
+        const auto &s = Armoury::skill(Armoury::Conjurer, i);
+        assert(!s.tp);
+        if (s.rules & Armoury::Cleric) assert(!s.mp && (s.rules & Armoury::Alone));
+        else assert(s.mp && s.lands > 0 && s.lands < (s.act == Armoury::Slash ? 90 : 103));
+    }
+    assert(Armoury::cureCompanion(200, 300, 210, 350));
+    assert(!Armoury::cureCompanion(150, 300, 100, 200));
+    assert(!Armoury::cureCompanion(300, 300, 0, 318));
+    assert(Armoury::cure(300, 318, 10, false) == 318);
+    assert(Armoury::cure(100, 318, 10, false) == 180);
+    assert(Armoury::cure(100, 318, 10, true) == 140);
     puts("PASS equipment");
 }

@@ -2,6 +2,7 @@
 
 | Source | Licence | Used for |
 | --- | --- | --- |
+| Character eyes | Fred’s local 1.23b install | Iris shine parameters from 21 face materials, eye joints and texture channels. The colour mix and extra reflection are ours. |
 | Equipment loader | Our own | Optional EQP1 header, mount choices, cue timing and synthetic test data. |
 | Hunt reactions | Our own | Detection ranges, line of sight and the use of the existing leve sign. |
 | [XIV on Anything](https://github.com/ff-on-anything/xiv-on-anything) | MIT | 1.23b function metadata at 77f6df6 for local icon and sound lookup, camera and movement analysis, client architecture, D3D9 sampler settings and scripted input reference for the retail audit. No code imported |
@@ -64,3 +65,11 @@ Bahamut mob pools, skill lists 5047, 5063 and 5060 and action rows 23058, 23059,
 ## Gladiator, December 31
 
 Item and action tables of the Bahamut server supplied facts only: which model and look the Bronze Gladius and the Bronze Hoplon have, and names, levels, TP and waits of the skills. Models, motions, frames, icons and sounds come from the local install, the look of the leve targets from Fred's recording. The words on the skills, blocking, Rampart, Aegis Boon and the level he begins with are ours.
+
+## Conjurer, December 31
+
+Bahamut item and graphics row 5030101 and actions 27355, 27346, 27353, 27351 and 27342 supplied names, model, look, levels, costs, range, times and schedule numbers. The local install supplied the cane, motions, commands, icons and sounds. The choice of clips and icons, level 10 start, damage, healing and MP recovery are ours.
+
+## Conjurer effects and Cure, December 31
+
+The local install supplied the scenes, meshes, textures, curves and timing in mgc/0513, 0101, 0510, 1085 and abl/0692. The front views, choice of layers, automatic Cure target and range check at release are ours. Fred asked for companion healing and local PS3 preparation after future changes.

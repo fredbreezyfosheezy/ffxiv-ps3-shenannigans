@@ -144,7 +144,7 @@ def main(folder):
             if n=='dome':
                 way,sun=A[5],A[6]/np.linalg.norm(A[6][:3]); B={**A,6:sun,7:np.append(A[7][:3],g.uniform(1,256))}
                 if turn%2: B[5]=way=sun*3+g.uniform(-.2,.2,4)
-                out,steps,reads=fragment(p,B,None,{}); want=np.append(A[4][:3]+B[7][:3]*sat(dot(way,sun)/np.linalg.norm(way[:3]))**B[7][3],.5); off=abs(out-want).max(); worst[n]=max(worst.get(n,(0,))[0],off),steps,reads; continue
+                out,steps,reads=fragment(p,B,None,{}); want=np.append(A[4][:3]+B[7][:3]*sat(dot(way,sun)/np.linalg.norm(way[:3]))**B[7][3],1.); off=abs(out-want).max(); worst[n]=max(worst.get(n,(0,))[0],off),steps,reads; continue
             if n=='cloud':
                 X={k:g.uniform(0,1,4) for k in ('base','bump')}; B={**A,6:g.uniform(0,1,4)}
                 def look(u,c): k=q[u]; assert abs(c[:2]-(at[:2] if k=='base' else at[2:4])).max()<1e-3; return X[k]
@@ -171,8 +171,14 @@ def main(folder):
                     i=seen.count('cast')-1; uv=spot[:2].copy()
                     if max(abs(uv[0]-.25)*4,abs(uv[1]-.5)*2)>.97: uv=np.array([max(.75+(uv[0]-.25)/8,.5005),.5+(uv[1]-.5)/8])
                     assert abs(c[2]-spot[2])<1e-3 and min(abs(c[:2]-uv-np.array(o)).max() for o in((-.00036,-.00024),(.00012,-.00072),(.00036,.00024),(-.00012,.00072)))<3e-5,('shadow looked up in the wrong place',c,uv); return np.full(4,shadow[i])
-                want=at[2:4] if k=='mask' or (k in ('second','bump2') and not how[1]) else at[:2]; assert abs(c[:2]-want).max()<1e-3,('looks up in the wrong place',n,k,c,at); return X[k]
-            if kind=='portrait': C[6]=how.copy(); C[6][1]=-(turn%3)
+                want=at[2:4] if k=='mask' or (k in ('second','bump2') and not how[1]) else C[4][:2]; assert abs(c[:2]-want).max()<1e-3,('looks up in the wrong place',n,k,c,at); return X[k]
+            if kind=='portrait':
+                C[6]=how.copy(); C[6][1]=-(turn%3)
+                if turn%12==1:  # Put the light on the iris. Random directions rarely hit the narrow highlight.
+                    X['shine'][[0,2]]=[1,0]
+                    X['bump'][:2]=.5
+                    C[10]=C[10].copy(); C[10][:3]=[0,0,1]
+                    C[4]=at.copy(); C[4][:2]=[.44,.30]
             out,steps,reads=fragment(p,C,tex,{**U3,**({'glowing':GL} if lampy else {})} if near else {})
             t=X['base'].copy(); m=X['mask'][0]; edge=1.
             if kind in('map','nearlayered'): edge=1+(m-1)*how[1]; part=how[0]*edge; t[:3]=t[:3]+(X['second'][:3]-t[:3])*part
@@ -188,20 +194,23 @@ def main(folder):
                 sun=sat(dot(N,C[8])+(.06 if skin else 0))*(.46 if skin else .74 if hair else 1)
                 op=dot(N,A[9])*.5+.5; L=U3['below']+U3['rise']*op+U3['sunlight']*s*sun+GL*glim*(.56+.44*op); t[:3]=t[:3]*L
                 if kind in ('near','portrait'):
-                    h=A[10][:3]/np.linalg.norm(A[10][:3]); a=sat(dot(N,h)/np.linalg.norm(N)); shine=X['shine'][0]; gloss=a**16
+                    h=C[10][:3]/np.linalg.norm(C[10][:3]); a=sat(dot(N,h)/np.linalg.norm(N)); shine=X['shine'][0]; gloss=a**16
                     if C[6][1]<0:
                         soft=.20*a**8 if skin else .48*a**4*(1-h[1]**2)**8
-                        gloss=soft+sat(4*shine-2)*(.38*a**64-soft)
+                        eye=sat(shine-X["shine"][2]) if skin else 0
+                        gloss=soft*(1-eye)
+                        t[:3]+=U3["sunlight"]*s*eye*.58*X["shine"][1]*a**160
                         if skin:
-                            spot=at[:2]-[.44,.30]-.18*h[:2]
-                            t[:3]+=.68*sat(1-130*(spot@spot))*sat(8*shine-5)*L
+                            spot=C[4][:2]-[.44,.30]-.18*h[:2]
+                            t[:3]+=.2176*sat(1-130*(spot@spot))*eye*L
                     t[:3]+=U3['sunlight']*s*shine*gloss
             want=np.append(t[:3]*lit[:3]+mist[:3],sat(t[3]*lit[3]*edge+how[3])*max(mist[3],.02)); off=abs(out-want).max()/max(1,abs(want).max()); worst[n]=max(worst.get(n,(0,))[0],off),steps,reads
         # corners
         p_=g.uniform(-1,1,4); n_=g.uniform(0,1,4); c_=g.uniform(0,1,4); a_=g.uniform(-3,3,4); b_=g.uniform(0,1,4); N=n_[:3]*2-1
-        un={k:g.uniform(-1,1,4) for k in ('r0','r1','r2','r3','sun','up','tint','sky','glow','sunlight','below','rise','eye','size','west','east','drift','cut','l0','l1','l2','step','g0','g1','g2','lamp')}; un['kind']=np.array([1,1,.01,0]); un['r3']=np.array([1,1,1,20*g.uniform(.2,3)]); un['eye']=un['eye']*20; un['lamp'][3]=g.uniform(-.5,6)
+        un={k:g.uniform(-1,1,4) for k in ('r0','r1','r2','r3','sun','up','tint','sky','glow','sunlight','below','rise','eye','size','west','east','drift','cut','l0','l1','l2','step','g0','g1','g2','lamp')}; un['kind']=np.array([1,1,.01,0]); un['r3']=np.array([1,1,1,20*g.uniform(.2,5)]); un['eye']=un['eye']*20; un['lamp'][3]=g.uniform(-.5,6)
         o=np.append(p_[:3],1); pos=np.array([un['r%d'%k]@o for k in range(4)]); un['haze']=np.array([g.uniform(0,3),g.uniform(.01,.2),g.uniform(.25,2),g.uniform(.3,1)]); sh=un['haze'][3]*max(sat((pos[3]-un['haze'][0])*un['haze'][1]),1e-5)**un['haze'][2]; end=sat(pos[3]*.01)**8; edge=un['west']+(un['east']-un['west'])*sat(pos[0]/max(pos[3],1)*.5+.5)
         for n,p in V.items():
+            un['kind'][0]=turn%2 if n.startswith('near') else 1
             names=[k for k in un if k in p.par and p.par[k]['res']==1]; O,steps=vertex(p,{0:p_,2:n_,3:c_,8:a_,9:b_},{k:un[k] for k in names})
             W={0:pos,7:a_}
             suf=n.partition('-')[2]; shade=suf in('shade','both'); lampy=suf in('lamp','both'); Q=np.append(pos[[0,1,3]]*(1-.7/max(pos[3],1.4)),1); hang=[un['g%d'%k]@Q for k in range(3)]; where=[un['l%d'%k]@o for k in range(3)]
@@ -218,7 +227,7 @@ def main(folder):
             elif n=='cloud': v=b_*2-1; u=np.cross(v[:3],N); W={0:pos,7:a_+un['drift'],8:np.append(un['tint'][:3],un['tint'][3]*c_[3]),9:un['glow'],10:[dot(u,un['sun']),dot(v,un['sun'])]}
             else:
                 v=b_*2-1; u=np.cross(v[:3],N)*v[3]; e=un['eye'][:3]-p_[:3]*un['size'][:3]; h=e/np.linalg.norm(e)+un['sun'][:3]
-                W[8]=np.append(c_[:3]*un['tint'][:3]*(1-sh),c_[3]*un['tint'][3]*un['cut'][0]); W[9]=[n_[3],1,2*sat((30-pos[3])*.08),un['cut'][1]]; W[10]=np.append(un['sky'][:3]*sh,pos[3]*un['cut'][2]+un['cut'][3])
+                W[8]=np.append(c_[:3]*un['tint'][:3]*(1-sh),c_[3]*un['tint'][3]*un['cut'][0]); W[9]=[n_[3]*un['kind'][0],1,2*(sat((90-pos[3])/37.5) if turn%2 else sat((30-pos[3])*.08)),un['cut'][1]]; W[10]=np.append(un['sky'][:3]*sh,pos[3]*un['cut'][2]+un['cut'][3])
                 if shade: W[14]=where
                 for k,z in ((11,un['sun']),(12,un['up']),(13,h)): W[k]=[dot(u,z),dot(v,z),dot(N,z)]+([hang[k-11]] if lampy else [])
             off=max(abs(O[k][:len(w)]-np.array(w)).max()/max(1,abs(np.array(w)).max()) for k,w in W.items()); worst[n+' corners']=max(worst.get(n+' corners',(0,))[0],off),steps,''

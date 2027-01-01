@@ -16,7 +16,7 @@ MONSTER, WEAPON = 'client/chara/mon/%s/', 'client/chara/wep/%s/'
 # The folder, its clothes, and which one of their pictures. All three dodos are one model. Keep Johnny's Bone Harpoon at 3. The hunts follow it in Battle::kind order.
 THINGS = (('mon', 'm032', 'e001', 0), ('mon', 'm032', 'e001', 1), ('mon', 'm032', 'e001', 2), ('wep', 'w161', 'e001', 0),
           ('mon', 'm002', 'e001', 0), ('mon', 'm511', 'e001', 0), ('mon', 'm020', 'e001', 0),
-          ('wep', 'w076', 'e001', 10), ('wep', 'w031', 'e008', 0))  # Bronze Gladius and Bronze Hoplon
+          ('wep', 'w076', 'e001', 10), ('wep', 'w031', 'e008', 0), ('wep', 'w331', 'e001', 2))  # Bronze Gladius with Bronze Hoplon, Weathered Cane
 # With the weapon in the hand he stands, starts, runs, stops and turns in another way. The names on the left are those of MOTIONS in chara.py,
 # in whose place these come. On the right the file of motions and the name in it.
 # Target-relative loops. Only the forward start and stop have standalone clips in this set.
@@ -38,9 +38,16 @@ SWORD_ACTS = dict({k: v for k, v in ACTS.items() if k != 'thrust'}, able=(('mgc/
 # What one can fight with, one for every class, in the order of Battle::Work in battle.h: the folder of its motions, what is done once, and how it is
 # held, as equipment.py has it. Nothing for the first: that is the spear, for which equipment.h knows everything.
 # Voice and swing of the three blows are the commands in atk/base/0001, the hit is where the blade has gone furthest (contacts.py).
+# One blow in atk. The two weapon skill slots hold short and long casts. The short one ends at frame 90 on c002, c004 and c008.
+STAFF_ACTS = dict(ACTS, hit2=ACTS['hit1'], hit3=ACTS['hit1'],
+                  slash=ACTS['able'] + (('mgc/base/0004', 'cbbm_abl_3_stk'),),
+                  thrust=ACTS['able'] + (('mgc/base/0001', 'cbbm_abl_3'),),
+                  able=(('mgc/base/0002', 'cbbm_abl_3_pow'),))
 SETS = (('2sp_emp', ACTS, None, ''),
         ('swd_sld', SWORD_ACTS, dict(name='Bronze Gladius', draw=10, sheathe=21, attacks=[[6, 10, 12], [9, 11, 13], [6, 10, 12]],
-                                     items=[dict(model=7, drawn='right', stowed='hip'), dict(model=8, drawn='left', stowed='back')]), 'Bronze Hoplon'))
+                                     items=[dict(model=7, drawn='right', stowed='hip'), dict(model=8, drawn='left', stowed='back')]), 'Bronze Hoplon'),
+        ('2st_emp', STAFF_ACTS, dict(name='Weathered Cane', draw=7, sheathe=25, attacks=[[10, 12, 14]] * 3,
+                                     items=[dict(model=9, drawn='right', stowed='back')]), ''))
 # Feathers his harpoon has not got in the recording.
 WITHOUT = dict(w161=('atr_tv_a', 'atr_tv_b', 'atr_tv_c'))
 # A spear is as long as it is made for c001. For the others it goes by how far apart the hands are on it. On a Lalafell that is 0.55, and the recording says 0.51 to 0.59.
@@ -165,23 +172,27 @@ def commands(data, name):
         at += size
 
 
-def sword(folder, files):
-    """How somebody holds sword and shield. The skeleton has joints for both when they are put away (j_buki_kosi_l on the left hip, j_buki_sebo_l
+def mounts(folder, files, motions):
+    """How somebody holds a cane or a sword and shield. The cane goes on the right of the back. The skeleton has joints for both when they are put away (j_buki_kosi_l on the left hip, j_buki_sebo_l
     on the back) and when they are held (n_buki_r, n_buki_tate_l). In the frame in which the game hands them over (WeaponAutoConstClip) one lies on
     the other, turned by a quarter, for all nine peoples. So that frame says how they hang."""
     s = xivchar.Skeleton(open(os.path.join(folder, 'skl/0001'), 'rb').read())
     joint, base = s.names.index, 'bid/base/0000'
-    motion(files, os.path.join(folder, 'act/swd_sld'), base, 'cbbm_activ')
+    motion(files, os.path.join(folder, 'act', motions), base, 'cbbm_activ')
     when = {name: {n[-1]: int(t) for kind, t, n in commands(files[base].data, name) if kind == 'RaptureWeaponAutoConstClip'} for name in ('cbbm_activ', 'cbbm_deact')}
     draw, sheathe = when['cbbm_activ'], when['cbbm_deact']
     holds = []
-    for item, (held, stowed) in enumerate((('n_buki_r', 'j_buki_kosi_l'), ('n_buki_tate_l', 'j_buki_sebo_l'))):
+    staff = motions == '2st_emp'
+    joints = [('n_buki_r', 'j_buki_sebo_r')] if staff else [('n_buki_r', 'j_buki_kosi_l'), ('n_buki_tate_l', 'j_buki_sebo_l')]
+    for item, (held, stowed) in enumerate(joints):
         pose = s.pose(files[base]['cbbm_activ'], draw[item])
         holds.append(pose[joint(held)] @ np.linalg.inv(pose[joint(stowed)]))
         pose = s.pose(files[base]['cbbm_deact'], sheathe[item])
         off = np.linalg.norm((pose[joint(held)] @ np.linalg.inv(pose[joint(stowed)]) - holds[-1])[3, :3])
-        if off > .08 or abs(abs(holds[-1][0, 1]) - 1) > .05:
-            raise xiv1.FormatError('sword and shield do not hang as expected in ' + folder)
+        if off > .08 or (not staff and abs(abs(holds[-1][0, 1]) - 1) > .05):
+            raise xiv1.FormatError('weapons do not hang as expected in ' + folder)
+    if staff:
+        return s, joint('n_buki_r'), joint('n_buki_l'), joint('j_buki_sebo_r'), holds[0], 0, np.eye(4), (draw[0], 0, sheathe[0], 0)
     return s, joint('n_buki_r'), joint('n_buki_tate_l'), joint('j_buki_sebo_l'), holds[1], joint('j_buki_kosi_l'), holds[0], (draw[0], draw[1], sheathe[0], sheathe[1])
 
 
@@ -225,7 +236,7 @@ def write(game, path, slim):
                 sizes[c] = np.linalg.norm(ready[held][3, :3] - ready[hand][3, :3]) / SPAN
                 sets[-1] += bytes(64)
             else:  # As large as a spear is for them.
-                s, hand, held, back, hung, hip, slung, frames = sword(folder, files)
+                s, hand, held, back, hung, hip, slung, frames = mounts(folder, files, motions)
                 sets[-1] += struct.pack('>I12f4B', hip, *slung[:, :3].T.flatten(), *frames).ljust(64, b'\0')
             all_, table, seen = bytearray(), [], {}
             for name, data in listed(files, os.path.join(folder, 'act', motions), STANCE, acts):

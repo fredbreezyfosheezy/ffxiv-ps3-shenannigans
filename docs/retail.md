@@ -234,3 +234,11 @@ Ours goes from 27 to 9. How solid it is grows evenly, which is by eye.
 ## Sword and shield
 
 December 31, 2026, from the local 1.23b install. Joints, frames, schedules and sounds stand in [equipment](equipment.md). Checked for all nine peoples: hand and stow joint lie on each other in the frame of the hand-over, and drawing and putting away agree within 5 cm. The recording shows a lancer only, so no picture of a gladiator was compared.
+
+## Weathered Cane, December 31, 2026
+
+Measured against the local 1.23b install from project revision eac3721. The `2st_emp` draw and stow commands put the cane in the right hand and on the right of the back. Comparing the two offsets gave 0 to 7.6 cm difference across c001–c009. The sole basic attack has voice at frame 10 and swing at 12. Rotation of the right weapon joint changes fastest at 14 across all nine, where we place contact. The casting clips total 90–131 and 103–138 frames. The [cast times](equipment.md) come from server data. No Windows playback comparison.
+
+## Conjurer effects, December 31, 2026
+
+Local 1.23b packs, project base eac3721. The target schedules for Stone, Cure, Aero, Protect and Cleric Stance start at 0 and last 32, 64, 39, 35 and 60 frames. The Stone root list has four entries. Its order table has eight besides the root, including the hit and glow at 6.5 frames. For the selected meshes the vertex block is 11, with 20 or 24 bytes per vertex, followed by block 12 with 16-bit triangle indices. The 2D projection is a viewer approximation. No retail playback comparison.

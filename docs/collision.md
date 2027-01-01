@@ -18,6 +18,8 @@ The rest is a tree to find triangles fast, which we do not use. `xiv1.walls` rea
 
 **Gates.** `col_cube` is a box that is made larger where it is needed. Seven in Ul'dah are more than 10 m high and close off streets, three of them around the street where one arrives. There is one more in Central Thanalan. They look like gates that are only shut during a story, the first one of a new adventurer most likely. They are left open, and `maps.py` prints where they stand. For the arrival in the city they will be worth having.
 
+**Central Thanalan.** The widest view in the December 31 rebuild landed at x −186.8, z −380.1 on an isolated patch. The ground file was only 5 by 5 cells. At the intended x 4.1, z −780.2 the collision triangles put the floor at 232.11 m. Giving that position to `maps.py` directly reached 1,186,798 walkable cells at 0.75 m spacing. The starting view faces +z.
+
 ## How he walks on them
 
 - `tools/walls.cpp` keeps the triangles within 5 m of wherever one can get to, over and under each other as they are, makes them a little simpler (2.5 cm) and sorts them into squares of 2 m. It also makes the `.ground` for the people, one height for a cell, which used to be guessed from the scenery.

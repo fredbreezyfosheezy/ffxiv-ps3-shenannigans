@@ -33,7 +33,7 @@ Compare `as it is`, `scenery High` and `scenery Very High` under the same spot i
 
 Each file is a 256 by 256 DXT1 tile. Read across, then down. Tile 256 is `01/00.DAT`. The joins show the width of each sheet. Matching roads and walls to the walkable ground gives the scale and the place of world (0, 0) in the sheet. See `CHARTS` in `tools/ui.py`. The fields have one point per metre and the towns and mine have two. Both maps on the screen use the same 1024 square crop and the old bounds. A town shows one floor, even on the upper deck.
 
-To make one again, run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/lower-la-noscea.map work/lower-la-noscea.ground`. For the bar and markers run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/ui.ui`. The viewer and its 66 sprites go together. Sixteen are effects of skills and hits. Their samples follow the sheet in ui.ui and stay in main memory. See battle.md.
+To make one again, run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/lower-la-noscea.map work/lower-la-noscea.ground`. For the bar and markers run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/ui.ui`. The viewer and its 107 sprites go together. Thirty-one are effects of skills and hits. Their samples follow the sheet in ui.ui and stay in main memory. See battle.md.
 
 ## The font
 
@@ -41,7 +41,7 @@ Chunks of a name, a size (little-endian) and their bytes. `GTEX` holds a picture
 
 ## How it is drawn
 
-- Everything is a square with a place in one picture of 1024 x 640, so all of it goes to the graphics chip in a handful of pieces. Some 700 squares while walking, 1,000 with a menu open, 4,096 at most.
+- Everything is a square with a place in one picture of 1024 x 768, so all of it goes to the graphics chip in a handful of pieces. Some 700 squares while walking, 1,000 with a menu open, 4,096 at most.
 - The squares are put together anew for every picture in main memory and then sent over, into one of four buffers in turn, so that none is changed while it is read.
 - Places are points of 1280 x 720. Letters are drawn on whole points, which keeps them sharp. Only names further away are drawn smaller.
 - It is drawn after the blur, straight on the screen. The depth of the world is still there then, so a name disappears behind a house.
@@ -100,4 +100,4 @@ Configuration → Controller vibration is on by default. Its key is `vibration` 
 
 ## Main Hand
 
-Cross on Main Hand goes from one weapon to the next and then to none, and with it the class. Off Hand goes with it. `level` and `exp` in the settings are those of the lancer, `gladiatorLevel` and `gladiatorExp` those of the gladiator.
+Cross on Main Hand goes from one weapon to the next and then to none, and with it the class. Off Hand goes with it. `level` and `exp` in the settings are those of the lancer, `gladiatorLevel` and `gladiatorExp` those of the gladiator. The conjurer uses `conjurerLevel` and `conjurerExp`. The bar shows spell costs in MP and the name of the person Cure will heal.

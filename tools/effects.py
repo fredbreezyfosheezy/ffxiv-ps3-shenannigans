@@ -92,3 +92,64 @@ def pictures(game):
                 pixels[..., 3] = np.sqrt(pixels[..., 3].astype(float) * 255)
             yield name, pixels
     yield from shared(game)
+    for path, models in zip(particles.SPELLS, particles.SPELL_MODELS):
+        data = (Path(game) / 'client/vfx' / path).read_bytes()
+        textures = particles.pictures(data)
+        for model in models:
+            yield model, projected(data, model, textures[model])
+
+
+def projected(data, model, texture):
+    """Bake a front view of the effect mesh into the sheet. Keep its UV seams and vertex opacity."""
+    at = next(m.start() for m in re.finditer(b'GTEX', data) if data[m.start()-34:m.start()-24].rstrip(b'\0') == texture.encode())
+    t = xiv1.texture(data[:16] + bytes(at - 16) + data[at:])
+    if t.format in ('dxt1', 'dxt5'):
+        image = Image.frombytes('RGBA', (t.width, t.height), t.mips[0], 'bcn', 1 if t.format == 'dxt1' else 3)
+    elif t.format in ('argb', 'xrgb'):
+        image = Image.frombytes('RGBA' if t.format == 'argb' else 'RGB', (t.width, t.height), t.mips[0], 'raw',
+                                'BGRA' if t.format == 'argb' else 'BGRX').convert('RGBA')
+    else:
+        raise xiv1.FormatError(texture)
+    if texture == 'smok_f02t':  # A single animated quad with a different vertex format.
+        return np.asarray(image.resize((64, 64), Image.Resampling.LANCZOS))
+    block = next(b for b in particles.sections(data, b'vmdl') if particles.string(b, particles.word(b, 24)) == model)
+    h = particles.word(block, 24)
+    mesh = block[particles.word(block, h+44):][:particles.word(block, h+48)]
+    word = particles.word
+    a = next(i for i in range(0, len(mesh)-20, 4) if word(mesh, i) == 11 and word(mesh, i+8) == 1 and word(mesh, i+12) >> 16)
+    n, step = word(mesh, a+12) >> 16, mesh[a+16]
+    b = a + 8 + word(mesh, a+4)
+    first = b - step*n
+    end, count = b + 8 + word(mesh, b+4), word(mesh, b+12)
+    if step not in (20, 24) or word(mesh, b) != 12 or count % 3 or end > len(mesh):
+        raise xiv1.FormatError(model)
+    faces = np.frombuffer(mesh[end-2*count:end], '<u2').reshape(-1, 3)
+    xyz = np.ndarray((n, 3), '<i2', mesh, first, (step, 2)) / 32767
+    uv = np.ndarray((n, 2), '<f2', mesh, first+16, (step, 2)).astype(float)
+    tint = np.ndarray((n, 4), 'u1', mesh, first+12, (step, 1)) / 255
+    # A slight view from above keeps horizontal rings visible.
+    xy = xyz[:, :2].copy()
+    if np.ptp(xyz[:, 2]) > .1:
+        xy[:, 1] = .94 * xy[:, 1] + .34 * xyz[:, 2]
+    xy *= 62 / np.abs(xy).max()
+    xy[:, 1] *= -1
+    xy += 63.5
+    source = np.asarray(image)
+    out = np.zeros((128, 128, 4), 'u1')
+    for face in faces:
+        tri = xy[face]
+        x0, y0 = np.floor(tri.min(0)).astype(int)
+        x1, y1 = np.ceil(tri.max(0)).astype(int)
+        y, x = np.mgrid[y0:y1+1, x0:x1+1]
+        base = tri[1:] - tri[0]
+        if abs(np.linalg.det(base)) < 1e-6:
+            continue
+        weights = (np.stack((x, y), -1) - tri[0]) @ np.linalg.inv(base)
+        weights = np.dstack((1 - weights.sum(-1), weights))
+        inside = weights.min(-1) >= -1e-6
+        w, x, y = weights[inside], x[inside], y[inside]
+        u, v = ((w @ uv[face] % 1) * [t.width, t.height]).astype(int).T
+        colour = source[v, u] * (w @ tint[face])
+        keep = colour[:, 3] >= out[y, x, 3]
+        out[y[keep], x[keep]] = colour[keep].clip(0, 255)
+    return np.asarray(Image.fromarray(out).resize((64, 64), Image.Resampling.LANCZOS))

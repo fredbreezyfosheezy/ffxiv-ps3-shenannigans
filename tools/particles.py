@@ -6,6 +6,12 @@ import struct
 import sys
 
 PACKS = ('wsc/1030', 'wsc/1032', 'wsc/0039', 'wsc/1031', 'abl/0689')
+# Conjurer schedules begin on the recipient at release. Their sets follow the shared hits.
+SPELLS = ('mgc/0513', 'mgc/0101', 'mgc/0510', 'mgc/1085', 'abl/0692')
+# The draw models we can flatten, in Ui order. Protect wraps the same gradient round two different meshes.
+SPELL_MODELS = (('1WkA6aso1roc1t', '3yhlhHsmk_c02t', '32THVccr0htm02t', '4vtGuLpl0glw01t'), ('3OpOV2gl00', '2TVKo9pr02'),
+                ('0VUF7Psp0wid02t', '1mLExNpl0fla01t', '2lfOo0pl0glw01t', '3c9nopcr0snc12t'),
+                ('3hkdnlcr1non01t', '4vhFbHcr1non03t'), ('2njVynpl0glo01w', '3FA15Zpl0aur02w', '31d31crg0aur02w'))
 # The client plays one strength, one kind of attack and one result for every hit (0x7a19e1). The order is Hits::Set in ps3/hits.h.
 SHARED = 'data/15/D9/00/00.DAT'
 HITS = ('dkpv_l', 'dkpv_crit', 'dkdt_norm', 'dkdt_kill', 'dkpa_totu', 'dkpa_da', 'dmt_sway', 'dkpa_zan')
@@ -68,15 +74,19 @@ def curve(data, at):
     return keys
 
 
-def scene(data, models):
+def scene(data, models, flat=False):
     h = word(data, 24)
     controls, _, labels, _, parts, count, order, entries, duration, _, types = struct.unpack_from('<11I', data, h+48)
     if count != entries:
         raise ValueError('incomplete layer list')
     # The root orders the layers by time. Its indices omit the root itself.
     start, total = struct.unpack_from('<II', data, parts+16)
-    for j in range(total):
-        tick, index = struct.unpack_from('<II', data, start + 8*j)
+    # Nested flashes (Stone) are absent from the root list. Their order entries still give absolute start times.
+    for j in range(entries - 1 if flat else total):
+        if flat:
+            tick, index = word(data, order + 72*(j+1) + 4), j
+        else:
+            tick, index = struct.unpack_from('<II', data, start + 8*j)
         entry = order + 72*(index+1)
         if index+1 >= entries or tick != word(data, entry+4):
             raise ValueError('inconsistent start time')
@@ -89,7 +99,9 @@ def scene(data, models):
             resource, kind = struct.unpack_from('<II', data, control+24)
             name = string(data, word(data, types+24*kind+16))
             if name.endswith('/DrawResource'):
-                model = string(data, resource+16)
+                # A table of alternatives (Stone debris) has pointers here instead of an inline model name.
+                if not flat or word(data, resource+12) == 1:
+                    model = string(data, resource+16)
             elif name.endswith(':MatrixRoot'):
                 facing = data[resource+1] == 4  # 5 keeps its place in the world.
             elif name.endswith('/ManyGenerateFormSphere'):
@@ -100,7 +112,7 @@ def scene(data, models):
             elif name.endswith('/ManyGenerateDrawLine'):
                 spray.update(life=word(data, resource+44), colours=struct.unpack_from('<8f', data, resource+48),
                              trail=word(data, resource+80), wide=tuple(data[resource+84:resource+86]))
-            elif name.endswith('/GenerateMaster'):
+            elif not flat and name.endswith('/GenerateMaster'):
                 master = word(data, resource)
                 at, many = struct.unpack_from('<II', data, master+28)
                 for pointer in struct.unpack_from('<%dI' % many, data, at):
@@ -115,7 +127,7 @@ def scene(data, models):
             for lane in range(lanes):
                 curves[group, lane] = curve(data, at+12*lane)
         yield dict(id=word(data, entry), children=children, name=label, start=tick/10000, length=word(data, part+40)/10000,
-                   texture=models[model] if model else None, model=model, curves=curves, facing=facing, spray=spray)
+                   texture=models.get(model) if flat else models[model] if model else None, model=model, curves=curves, facing=facing, spray=spray)
 
 
 def pictures(data):
@@ -211,6 +223,23 @@ def pack(game, names):
                 hits[skill] = start
             for part in parts:
                 add(skill, part, start, min(part['length'], duration - part['start']), float(target))
+    for i, path in enumerate(SPELLS):
+        data = (Path(game) / 'client/vfx' / path).read_bytes()
+        calls, target = schedules(data)
+        leaves = bound(data)
+        models = {model: model for model in SPELL_MODELS[i]}
+        seen = set()
+        for block in sections(data, b'veff'):
+            action = leaves[string(block, word(block, 24)+4)]
+            start, duration = calls[action]
+            for part in scene(block, models, flat=True):
+                if not part['texture']:
+                    continue
+                length = min(part['length'], duration / 10000 - part['start'])
+                add(len(PACKS) + len(HITS) + i, part, (target + start) / 10000, length, 1.)
+                seen.add(part['texture'])
+        if seen != set(models):
+            raise ValueError('missing spell layer in ' + path)
     for i, parts in enumerate(shared(game)):
         for part in parts:
             if part['texture']:

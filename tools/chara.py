@@ -242,6 +242,24 @@ class Character:
             places, normals, colours, uv, ups, joints, weights = (v[used] for v in (places, normals, colours, uv, ups, joints, weights))
         whole = dict(name=mesh.name, kind=kind, part=1 if family[1] == 'h' else 0 if family[1] == 's' or family == 'fi' else PARTS[kind], small=family == 'fi', brows=False, places=places, normals=normals,
                      colours=colours, uv=uv, ups=ups, joints=joints, weights=weights, indices=indices, picture=self.paint(kind, mesh.name, a, pictures), flags=flags, limit=a.alpha, **worn)
+        if kind == 'fac' and family == 'fs':
+            # The whites share the face atlas. Follow the eye joints, since the patch moves from face to face.
+            from PIL import Image, ImageDraw
+            rgb = self.pictures[whole['picture']][..., :3]
+            eye = np.array([self.skeleton.names[j].startswith('j_f_eye_') for j in joints[:, 0]])
+            triangles = indices.reshape(-1, 3)
+            mask = Image.new('1', rgb.shape[1::-1])
+            draw = ImageDraw.Draw(mask)
+            # c002 f003 shares some texels. Leave anything used by the rest of the face alone.
+            for fill, group in ((1, eye[triangles].all(1)), (0, ~eye[triangles].all(1))):
+                for triangle in triangles[group]:
+                    points = uv[triangle]
+                    for tile in np.unique(np.floor(points), axis=0):
+                        draw.polygon(list(map(tuple, (points - tile) * mask.size)), fill=fill)
+            whites = np.asarray(mask)
+            # Retain the original warm shadows, without the character's complexion.
+            original = rgb[whites] / self.wears.get('skin', SKINS[self.wears['body']])
+            rgb[whites] = np.clip(.45 * original + .70 * original.mean(1, keepdims=True), 0, 1)
         if kind != 'fac' or family[1] != 'h':
             self.meshes.append(whole)
             return
@@ -266,7 +284,8 @@ class Character:
             if family[1] == 'h':    # Hair and brows: grey, the colour comes from outside.
                 out = np.concatenate([shine[..., :1] * np.array(self.wears.get('hairs', HAIR)) * 1.5, shine[..., 1:2]], -1)
             elif family == 'fi':
-                out = np.concatenate([shine[..., :1] * np.array(self.wears.get('eyes', EYES)) * 1.4, np.ones_like(shine[..., :1])], -1)
+                iris = shine[..., :1] * np.array(self.wears.get('eyes', EYES)) * (1.4 * 1.26)
+                out = np.concatenate([iris + .16 * shine[..., 1:2] ** 3, np.ones_like(shine[..., :1])], -1)
             else:
                 out = picture(pictures[maps['d']]).copy()
                 out[..., 3] = fit(shine[..., 3:], out)[..., 0]
@@ -283,10 +302,14 @@ class Character:
                     out[..., :3] *= np.array(self.wears.get('skin', SKINS[self.wears['body']])) * np.clip(self.tone / np.maximum(tone, .01), .7, 1.3)
             self.pictures[key] = np.clip(out, 0, 1)
             # The normalized highlight washes out cheeks at close range. Keep the eyes separate.
-            much = dict(h=shine[..., 0] * .22, i=np.full(shine.shape[:2], .8)).get(family[1] if family != 'fi' else 'i', shine[..., 1])
+            much = shine[..., 0] * .22 if family[1] == 'h' else shine[..., 1]
             if family == "fs":
                 much = much * .28
             self.shines[key] = np.concatenate([np.repeat(np.clip(much, 0, 1)[..., None], 3, 2), np.ones_like(shine[..., :1])], 2)
+            if family == 'fi':
+                # Red minus blue marks the iris. Green keeps the original variation in shine.
+                self.shines[key][..., 0] = 1
+                self.shines[key][..., 2] = 0
             self.bumps[key] = pictures[maps['n']]
         return key
 

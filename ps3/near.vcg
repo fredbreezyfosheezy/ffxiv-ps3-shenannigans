@@ -40,7 +40,9 @@ void main(float4 p:POSITION,float4 n:NORMAL,float4 c:COLOR,float4 a:TEXCOORD0,fl
  middle=float4(dot(u,h),dot(v.xyz,h),dot(m,h),lamps.z);
  float share=haze.w*pow(max(saturate((s.w-haze.x)*haze.y),0.00001),haze.z);
  lit=float4(c.xyz*tint.xyz*(1.0-share),c.w*tint.w*cut.x);
- how=float4(n.w*kind.x,kind.y,2.0*saturate((30.0-s.w)*0.08),cut.y); // Bumps fade out before they end. Twice, as they come from 0 to 1.
+ // Layered ground fades from 52.5 to 90 metres. Everything else keeps 17.5 to 30.
+ float depth=s.w*(1.0-(2.0/3.0)*kind.x);
+ how=float4(n.w*kind.x,kind.y,2.0*saturate((30.0-depth)*0.08),cut.y); // Bumps fade out before they end. Twice, as they come from 0 to 1.
  mist=float4(sky.xyz*share,s.w*cut.z+cut.w);
 #ifdef SHADE
  where=float4(dot(l0,o),dot(l1,o),dot(l2,o),0.0);

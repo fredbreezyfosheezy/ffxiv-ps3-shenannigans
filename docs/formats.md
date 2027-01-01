@@ -58,6 +58,8 @@ Found out or confirmed on game version 2012.09.19.0001 while writing `tools/xiv1
 
 When two colours come before the mask (`_sampler_02` names the first mask), take the third pair of coordinates (usage 10) where present. This occurs in Central Thanalan, Limsa Lominsa and Lower La Noscea, including `2GJH7Ys0f_00_00`. Ul'dah has no such surfaces. On a hill the first two pairs run from 0 to 8 and the third from 0 to 1. Repeating the mask eight times made streaks. The 28-byte corner still has room for two pairs. With a mask the two colours share the first and the mask takes the other. Without a mask the second colour and its bumps get the second pair. A masked surface with two different colour scales is still an approximation. Do not assume every third pair is a mask. The mine has one on usage 9.
 
+The viewer uses a second colour as the sign of layered terrain. This includes the main rock faces in Lower La Noscea. Single-layer rock keeps the shorter range. The pack has no separate terrain flag. In `main.cpp` each mesh takes its own cutoff using the distance to the model's bounding sphere. In `near.vcg` the corners fade by camera depth, from 52.5 to 90 m for two colours and 17.5 to 30 m otherwise. These distances are our choice for the PS3.
+
 ## Textures, GTEX
 
 - 6 format, 7 levels, 10 width, 12 height, 16 table of levels, 20 start of the points. Formats 4 ARGB, 0x18 DXT1, 0x19 DXT3, 0x1a DXT5.

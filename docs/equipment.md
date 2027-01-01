@@ -1,6 +1,6 @@
 # Weapons and classes: how the armoury works, and how to add to it
 
-For agents who are asked for another class or another weapon, and for whoever wants to know how it hangs together. As in 1.0 **the weapon in the main hand is the class**. Two are there: the lancer (Bone Harpoon) and the gladiator (Bronze Gladius and Bronze Hoplon). The gladiator is the example on this page.
+For agents who are asked for another class or another weapon, and for whoever wants to know how it hangs together. As in 1.0 **the weapon in the main hand is the class**. The choices are lancer (Bone Harpoon), gladiator (Bronze Gladius and Bronze Hoplon) and conjurer (Weathered Cane). The gladiator is the example on this page.
 
 **Everything comes out of the person's own install.** Models, how they are held, motions, timing, icons and sounds are all in there, and `tools/` reads them. Nobody has to supply GLB, FBX or WAV files. Do not stretch another weapon into the shape, and do not make motions up. What gets committed is the tool that reads it, never what it read.
 
@@ -41,12 +41,13 @@ Weapons are in `client/chara/wep/wNNN/equ/eNNN`: `top_mdl/0001` the model, `top_
 | Bone Harpoon | w161 | e001 | 0000 |
 | Bronze Gladius | w076 | e001 | 0010 |
 | Bronze Hoplon | w031 | e008 | 0000 |
+| Weathered Cane | w331 | e001 | 0002 |
 
 Add a row to `THINGS`, behind all others. The numbers 0 to 6 are the dodos, the spear and the hunts, and are used by number elsewhere.
 
 ### 2. The motions
 
-`client/chara/pc/c001` to `c009` are the nine peoples, and `act/` in each has a folder for every way of fighting. These have a stance, blows and weapon skills: `2sp_emp` (spear), `swd_sld` (sword and shield), `swd_emp`, `2ax_emp`, `2bw_emp`, `2st_emp`, `clw_clw`, `stf_emp`, `stf_sld`. Only the first two have been used. The rest goes by their names.
+`client/chara/pc/c001` to `c009` are the nine peoples, and `act/` in each has a folder for every way of fighting. These have a stance, blows and weapon skills: `2sp_emp` (spear), `swd_sld` (sword and shield), `swd_emp`, `2ax_emp`, `2bw_emp`, `2st_emp`, `clw_clw`, `stf_emp`, `stf_sld`. The cane uses `2st_emp`. The rest goes by their names.
 
 **Spear and sword use the same names for files and clips**, so `STANCE` and `ACTS` serve both. Try them on the new folder first. What differs gets a small table of its own, as `SWORD_ACTS`. A new act needs its place in `Body::Act` and `actName` in `ps3/hero.h`, at the end, before `Acts`.
 
@@ -60,7 +61,7 @@ Add a row to `THINGS`, behind all others. The numbers 0 to 6 are the dodos, the 
 
 ### 3. How it is held
 
-The skeleton has joints for weapons in the hand and put away. Do not place anything by eye. Drawing and putting away have a command, `RaptureWeaponAutoConstClip`, for the frame in which the weapon changes hands (its last number: 0 main hand, 1 off hand). **In that frame both joints lie on each other**, so `hand · inverse(put away)` is how it hangs. `sword()` in `tools/fight.py` works that out for each people, and stops if drawing and putting away differ by more than 8 cm.
+The skeleton has joints for weapons in the hand and put away. Do not place anything by eye. Drawing and putting away have a command, `RaptureWeaponAutoConstClip`, for the frame in which the weapon changes hands (its last number: 0 main hand, 1 off hand). **In that frame both joints lie on each other**, so `hand · inverse(put away)` is how it hangs. `mounts()` in `tools/fight.py` works that out for each people, and stops if drawing and putting away differ by more than 8 cm.
 
 | | In the hand | Put away | Seen from there |
 | --- | --- | --- | --- |
@@ -70,7 +71,7 @@ The skeleton has joints for weapons in the hand and put away. Do not place anyth
 
 The spear is not drawn that way yet: it still hangs as the recording shows it, see [battle](battle.md).
 
-`sword()` is made for something at the hip and something on the back. Another pair of joints needs a function beside it. The viewer knows the mounts left, back, right, hidden and hip (`Equipment::Mount`).
+`mounts()` knows the sword on the hip, the shield on the left of the back and the cane on the right. The viewer knows the mounts left, back, right, hidden and hip (`Equipment::Mount`).
 
 ### 4. The frames of the blows
 
@@ -94,7 +95,7 @@ What is special about a skill is one of the bits in `Armoury::Rule`: never misse
 
 - Icons are 44 x 44 points in `data/1C`. The number of the file is `0x1c590000 + 0x10000 * (icon / 10000) + icon % 10000`. The fifteen of the gladiator are 41116 to 41130. **Which is which was taken from their order**, not from a table.
 - Badges: `0x1c5d04fb` sword, `fc` fist, `fd` axe, `fe` spear, `ff` bow.
-- The sheet of the interface is **full: 640 of 640 rows**. The next class needs a larger `HEIGHT` in `tools/ui.py`. 64 rows are 256 KB of video memory, and Limsa has little to spare.
+- The interface uses 703 of 704 rows. The next class needs a larger `HEIGHT` in `tools/ui.py`. 64 rows are 256 KB of video memory, and Limsa has little to spare.
 - `top_snd` of a weapon is a table of sound numbers. Slots 4 and 5 are the swings, slot 0 the hit.
 
 ### 7. Put it together and check
@@ -121,6 +122,24 @@ Seconds each, with numpy and Pillow. Viewer and packs belong together: a new vie
 - `bash ps3/desk/docker.sh syntax`, then `quick`. The self test has every class fight a beast. Look for `a fight as a ...` and that every skill was used.
 - Pictures, with `CLASS=1` for the gladiator: `CLASS=1 NOWORLD=1 bash ps3/desk/docker.sh look lower-la-noscea 0.6 -0.1 "cccA;;" 0`. Look at him with the weapon put away, drawn, in a blow, and as a Lalafell and a Roegadyn (`ME=3`, `ME=5`). `b` lifts the shield.
 - As both Miqo'te women (`ME=2`, `ME=11`). One of them is also the body of K'rhesa, and two people cannot share one body with two weapons.
+
+## Trying the conjurer
+
+Choose the Weathered Cane under Gear → Main Hand. The off hand should be empty. Draw with R1. Try Stone and Aero before the dodo comes close, then Cure after a bite. Protect helps a companion within 8 yalms too. Cleric Stance toggles after a 30 second wait. Switch away and back to check the level. For a desk picture use `CLASS=2`.
+
+The cane has one basic attack. All three turns use it. The short and long casts occupy the slash and thrust slots. On c002, c004 and c008 the short motion ends on frame 90, too soon for a three second spell. Both casts start with `bid/base/0001` clip `cbbm_abl_1`. The second clip is `mgc/base/0004` for two seconds or `0001` for three.
+
+| Action | Level | MP | Cast / recast in seconds | Schedule | Sound |
+| --- | --- | --- | --- | --- | --- |
+| Stone | 1 | 75 | 2 / 6 | mgc/0513 | 286d00e6 |
+| Cure | 2 | 40 | 2 / 5 | mgc/0101 | 286d0068 |
+| Aero | 4 | 75 | 3 / 6 | mgc/0510 | 286d0026 |
+| Protect | 6 | 80 | 3 / 30 | mgc/1085 | 286d00b9 |
+| Cleric Stance | 10 | 0 | 0 / 30 | abl/0692 | 33fc0002 |
+
+The badge and action icons are inferred from the order and pictures in the install. The five actions have their own [effects](battle.md#conjurer). Stone and Aero deal direct damage only.
+
+With the cane drawn, choose Cure with ← or →. Look for Self or K'rhesa above the icon. Press ✕ to heal that person without losing the enemy. Try once with her HP bar lower than yours, once the other way round. The effect should follow the one healed and the log should give the amount. With her out of the party, Cure should always say Self.
 
 ## What is ours
 

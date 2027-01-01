@@ -130,6 +130,7 @@ Change both, or it breaks in quiet ways.
 2. **Start from what is on this Mac**, not from an older copy. With git: look at `git status` first. What is changed there and not yours belongs to somebody, so ask. Commit only what your task changed, with Fred's yes, and push only when he asks for it.
 3. **One subject at a time**, small enough that Fred can try it in ten minutes.
 4. **After**: run the checks, look at the pictures, bring the page in `docs/` and the table in `README.md` up to date, take your line out of "Who has what", and write an entry at the top of the log: what changed, how it was checked, what was not, what the next one should know.
-5. **For Fred**, at the end: what to open, what he should see, what to look out for. Plain words.
+5. **Leave changes ready for Fred to test on his PS3.** For changes that affect the viewer, rebuild the affected packs and the real console build locally. Stage the matching EBOOT.BIN and packs in ignored `work/console/pkg/USRDIR` and verify them. Preserve his map selection and saves. If anything prevents this, say exactly what is missing. Stop before any console or network step. Only Fred starts the transfer and retrieves results.
+6. **For Fred**, at the end: what to open, what he should see, what to look out for. Plain words.
 
 Claude works from a copy in the cloud and puts files back into this folder. So Claude compares every file with the one here before writing, and does not write over one that has changed since. Claude cannot commit from there, so Fred or Codex does it. Codex works in the folder itself.

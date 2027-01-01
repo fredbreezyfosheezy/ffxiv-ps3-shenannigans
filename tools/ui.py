@@ -24,7 +24,7 @@ import interface as assets
 
 SHEET = 'client/sqwt/common/default.win32.gtex'
 FONT = 'data/27/95/00/01.DAT'
-WIDTH, HEIGHT = 1024, 640
+WIDTH, HEIGHT = 1024, 768
 # Name, and where it lies on the sheet: left, top, right, bottom. The order is the one of enum Sprite in ps3/ui.h.
 SPRITES = (
     ('blue', 348, 249, 509, 331), ('ornate', 522, 516, 595, 590), ('weave', 114, 670, 162, 718), ('row', 674, 722, 720, 752), ('button', 806, 567, 880, 596), ('pressed', 391, 553, 465, 583),
@@ -42,6 +42,10 @@ FIRST, COUNT = 32, 224
 # and the light that marks its area on a map. The numbers are those of the files.
 SIGNS = ('clock', 0x1c59006f, 22), ('gil', 0x1c5900e8, 22), ('leve', 0x1c590254, 20), ('hat', 0x1c590400, 20), ('coat', 0x1c590402, 20), ('belt', 0x1c590403, 20), ('legs', 0x1c590404, 20), ('limbs', 0x1c590405, 20), ('shield', 0x1c59040b, 20), \
     ('sword', 0x1c5d04fb, 28), ('fast', 0x1c5d0462, 44), ('savage', 0x1c5d0464, 44), ('phalanx', 0x1c5d046a, 44), ('rampart', 0x1c5d045e, 44), ('aegis', 0x1c5d045d, 44)  # The gladiator: his badge and his skills
+
+
+SIGNS += (('cane', 0x1c5d0500, 28), ('stone', 0x1c5d04b5, 44), ('cure', 0x1c5d04ac, 44), ('aero', 0x1c5d04b3, 44),
+          ('protect', 0x1c5d04b1, 44), ('cleric', 0x1c5d04aa, 44))
 
 
 def sign(game, number):

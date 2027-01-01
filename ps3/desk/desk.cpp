@@ -237,7 +237,7 @@ static void raster(const Corner *c) {
 		if (isOver()) { check(p == uiFragmentShader && !state.write && state.blend, "what lies over the picture"); const gcmTexture &pic = unit[0]; if ((pic.format & 0x1f) == GCM_TEXTURE_FORMAT_A8R8G8B8) mixed(pic, v[1][0], v[1][1], t); else texel(pic, v[1][0], v[1][1], 0, t); for (int k = 0; k < 4; k++) o[k] = t[k] * v[2][k]; to = put(o); continue; } // ui.fcg
 		if (isGlow()) { check(p == glowFragmentShader && !state.write && state.blend && state.dfc == GCM_ONE, "the shine is laid over"); at0(0, t); for (int k = 0; k < 3; k++) o[k] = (t[k] + .35f) * v[2][k]; o[3] = t[3]; if (state.test && !(o[3] * 255 > state.ref)) continue; to = put(o); continue; } // glow.fcg
 		if (isDome() || isCloud()) { // dome.fcg, cloud.fcg
-			if (isDome()) { const float *H = haloNow, l = 1 / sqrtf(v[3][0] * v[3][0] + v[3][1] * v[3][1] + v[3][2] * v[3][2]), g = powf(clamp1((v[3][0] * v[4][0] + v[3][1] * v[4][1] + v[3][2] * v[4][2]) * l), H[3]); for (int k = 0; k < 3; k++) o[k] = v[2][k] + H[k] * g; o[3] = .5f; }
+			if (isDome()) { const float *H = haloNow, l = 1 / sqrtf(v[3][0] * v[3][0] + v[3][1] * v[3][1] + v[3][2] * v[3][2]), g = powf(clamp1((v[3][0] * v[4][0] + v[3][1] * v[4][1] + v[3][2] * v[4][2]) * l), H[3]); for (int k = 0; k < 3; k++) o[k] = v[2][k] + H[k] * g; o[3] = 1; }
 			else { at0(0, t); texel(unit[3], v[1][2], v[1][3], turn1 * w3, m); const float n0 = m[0] - .5f + (t[0] - .5f) * v[3][3], n1 = m[1] - .5f + (t[1] - .5f) * v[3][3], g = clamp1((n0 * v[4][0] + n1 * v[4][1]) * 1.6f + .55f); for (int k = 0; k < 3; k++) o[k] = v[3][k] + v[2][k] * g; o[3] = clamp1(t[3] * v[2][3]); }
 			to = put(o); if (state.write) zb = z; continue;
 		}
@@ -262,10 +262,10 @@ static void raster(const Corner *c) {
 				const float a = clamp1(along(7, scale / length)), fourth = a*a*a*a, eighth = fourth*fourth;
 				const float strand = clamp1(1 - h[1]*h[1]*scale*scale);
 				const float soft = .20f*eighth*(1-hair) + .48f*fourth*powf(strand, 8)*hair;
-				const float hard = eighth*eighth, glint = hard*hard, eye = clamp1(4*s[0] - 2);
-				g = s[0] * (hard + face*(soft + eye*(.38f*glint*glint - soft) - hard));
+				const float hard = eighth*eighth, glint = hard*hard, eye = skin*clamp1(s[0] - s[2]);
+				g = s[0]*(hard + face*(soft - hard))*(1-eye) + eye*.58f*s[1]*glint*glint*glint*glint*glint;
 				const float x = v[1][0] - .44f - .18f*h[0]*scale, y = v[1][1] - .30f - .18f*h[1]*scale;
-				spark = .68f*clamp1(1 - 130*(x*x + y*y))*skin*clamp1(8*s[0] - 5);
+				spark = .2176f*clamp1(1 - 130*(x*x + y*y))*eye;
 			}
 			seen[5] = n[0], seen[6] = n[1], seen[7] = sunny;
 			static const std::vector<float> &hs = held["sunlight"], &hb = held["below"], &hr = held["rise"], &hl = held["glowing"]; const float *S = hs.data(), *B = hb.data(), *R = hr.data(), *H = hl.data();

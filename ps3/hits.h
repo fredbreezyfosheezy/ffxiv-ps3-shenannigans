@@ -6,7 +6,7 @@
 #include <stdint.h>
 
 namespace Hits {
-    enum Set { Large = 5, Critical, Normal, Kill, Thrust, Blunt, Evade, Cut, Sets }; // After the five skills, in the order of HITS in particles.py
+    enum Set { Large = 5, Critical, Normal, Kill, Thrust, Blunt, Evade, Cut, Spell, Sets = Spell + 5 }; // Five lancer actions, shared hits, then five conjurer actions in particles.py
     enum Where { Self, Facing, Standing }; // On him; on the one hit, turned to the eye; on the one hit, as it stands in the world
     struct Layer { uint32_t set, sprite, first, count; float start, where, turn[3]; };
     struct Sample { float rgba[4], width, height; };
@@ -27,7 +27,7 @@ namespace Hits {
     template <class Picture> void pictures(const Strike &hit, const Layer *layers, uint32_t count, const Sample *samples, const float *right, const float *up, Picture picture) {
         for (uint32_t i = 0; i < count; i++) {
             const Layer &l = layers[i];
-            if (l.set < Large || !(hit.sets >> l.set & 1)) continue;
+            if (l.set < Large || l.set >= Spell || !(hit.sets >> l.set & 1)) continue;
             const float frame = (hit.frame - l.start) * 2;
             if (frame < 0 || frame >= l.count - 1) continue;
             const Sample &a = samples[l.first + uint32_t(frame)], &b = samples[l.first + uint32_t(frame) + 1];

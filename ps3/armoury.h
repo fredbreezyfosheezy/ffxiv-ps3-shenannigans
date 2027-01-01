@@ -7,7 +7,7 @@
 // The words are ours, too.
 
 struct Armoury {
-    enum Work { Lancer, Gladiator, Works }; // In the order of SETS in tools/fight.py
+    enum Work { Lancer, Gladiator, Conjurer, Works }; // In the order of SETS in tools/fight.py
     enum { Skills = 5 };                    // Of every class, for the bar and the gauges
     // What is special about a skill, one bit each
     enum Rule {
@@ -20,7 +20,8 @@ struct Armoury {
         Alone = 64,      // For himself. It needs no target and hits nobody.
         Blood = 128,     // Costs HP, and the next skill is stronger
         Rampart = 256,   // Less harm for a minute, for his companion as well if she is near
-        Boon = 512       // His shield catches more for half a minute
+        Boon = 512,      // His shield catches more for half a minute
+        Heal = 1024, Protect = 2048, Cleric = 4096
     };
     struct Skill {
         const char *name, *what;
@@ -33,6 +34,7 @@ struct Armoury {
         // By the schedule of the skill in client/vfx: in which frame its sound begins, in which it calls its target, and how many frames later
         // the damage comes. A 0 for `lands` leaves that to ui.ui, which has it for the lancer.
         float sounds, lands, late;
+        unsigned mp = 0;
     };
     struct Class {
         const char *name, *plain; // For the interface, and in the middle of a sentence
@@ -41,7 +43,8 @@ struct Armoury {
         unsigned order[Skills];   // Which skill stands where on the bar
     };
     static const Class &work(unsigned w) {
-        static const Class all[Works] = {{"Lancer", "lancer", false, false, {0, 1, 2, 4, 3}}, {"Gladiator", "gladiator", true, true, {0, 1, 2, 3, 4}}};
+        static const Class all[Works] = {{"Lancer", "lancer", false, false, {0, 1, 2, 4, 3}}, {"Gladiator", "gladiator", true, true, {0, 1, 2, 3, 4}},
+                                          {"Conjurer", "conjurer", false, false, {0, 1, 2, 3, 4}}};
         return all[w < Works ? w : 0];
     }
     // Acts by their number, as this file knows nothing of bodies. battle.h checks them.
@@ -57,10 +60,24 @@ struct Armoury {
              {"Savage Blade", "A savage cut, stronger right after Fast Blade.", 10, 1000, 30, 105, Slash, 0, 0, 20, 34, 0},
              {"Phalanx", "Never misses, but can only be used right after your shield has caught a blow.", 4, 250, 5, 92, Slash, Sure | AfterBlock, -1, 27, 30, 2},
              {"Rampart", "For a minute you take a quarter less harm, and so does a companion who stands near.", 2, 0, 120, 0, Able, Alone | Rampart, -1, 0, 0, 0},
-             {"Aegis Boon", "For half a minute your shield catches most of what comes from the front.", 6, 0, 60, 0, BoonAct, Alone | Boon, -1, 0, 0, 0}}};
+             {"Aegis Boon", "For half a minute your shield catches most of what comes from the front.", 6, 0, 60, 0, BoonAct, Alone | Boon, -1, 0, 0, 0}},
+            {{"Stone", "Strike a foe within 20 yalms with earth. Takes two seconds.", 1, 0, 6, 95, Slash, Sure, -1, 0, 60, 0, 75},
+             {"Cure", "Heal whoever has the lower share of HP within 20 yalms. Takes two seconds.", 2, 0, 5, 0, Slash, Alone | Heal, -1, 0, 60, 0, 40},
+             {"Aero", "Strike a foe within 20 yalms with wind. Takes three seconds.", 4, 0, 6, 80, Thrust, Sure, -1, 0, 90, 0, 75},
+             {"Protect", "For five minutes you and a nearby companion take less harm. Takes three seconds.", 6, 0, 30, 0, Thrust, Alone | Protect, -1, 0, 90, 0, 80},
+             {"Cleric Stance", "Strengthen attack spells and weaken Cure. Use again to leave the stance.", 10, 0, 30, 0, Able, Alone | Cleric, -1, 0, 0, 0}}};
         return all[w < Works ? w : 0][i < Skills ? i : 0];
     }
     // How often a shield catches a blow from the front, how much still comes through, and what Rampart leaves of it. Ours.
+    // A tie goes to the caster. Compare shares so that different maximum HP do not bias the choice.
+    static bool cureCompanion(int hp, int most, int other, int otherMost) {
+        return other > 0 && other * most < hp * otherMost;
+    }
+    static int cure(int hp, int most, unsigned level, bool cleric) {
+        const int after = hp + (cleric ? 4 : 8) * int(level);
+        return after < most ? after : most;
+    }
+    static constexpr float SpellRange = 20;
     static constexpr float Often = .2f, OftenBoon = .7f, Through = .4f, Spared = .75f, Near = 8;
     enum { RampartLasts = 60, BoonLasts = 30, Chance = 8 }; // Seconds. Chance: how long one can follow up on a miss, a block or a skill
 };

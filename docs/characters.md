@@ -67,15 +67,23 @@ The breast depends on the feather mesh. Simplifying it dropped whole groups and 
 - Clothes: `_d` colour, `_s` shine with what one can see through in its alpha, `_n` normals, red to the side and green up as in the maps. **The blue of `_n` marks the part of the cloth that takes the second dye.**
 - The second letter of the family in a mesh's name says what it is: `tc` cloth, `ts` skin, `hh` hair, `fi` eyes. Skin is nearly white, its colour comes from outside and is ours (`SKINS`).
 - Hair and eyes are grey in the red of `_s`, hair can be seen through by its green. Their colour comes from outside.
-- For the console every picture of his is three: colour, bumps (the game's own blocks), and shine in grey. The pack keeps the green of the skin shine map, 0.22 times hair red and 0.8 for the iris.
+- For the console every picture of his is three: colour, bumps (the game's own blocks), and shine. The pack keeps 28% of face green, full green for other skin and 22% of hair red. The iris keeps its own green channel.
 
 ### Light on the face
 
 Bodies with bumps use `portrait.fcg`. The mask number in `near.vcg` is free on a body. In `drawPeople` it carries -1 for part 0 of hero.chr (skin and eyes), -2 for part 1 (hair and brows, including any trim in that part) and zero elsewhere. The map keeps its own programs. No pack needs rebuilding.
 
-On those two parts the outward normal is the square root of what remains of unit length squared, with a small floor for compressed normals. Skin takes 46% of direct diffuse light with 0.06 added to the cosine before clamping to soften the shadow edge. Hair takes 74%. The sky and lamps keep their strength. Skin takes 0.20 of a broad highlight (power 8). Shine from 0.5 to 0.75 blends towards a small glint (0.38 at power 64). The iris also gets a small reflection that moves in the texture with the halfway vector and takes its brightness from the local light. This picks out the iris without another read, though a very bright skin texel can get it too. Hair uses the vertical texture direction as the direction of the locks. A broad highlight fades as the halfway vector points along them. This is an approximation and depends on how the hair was unwrapped.
+On those two parts the outward normal is the square root of what remains of unit length squared, with a small floor for compressed normals. Skin takes 46% of direct diffuse light with 0.06 added to the cosine before clamping to soften the shadow edge. Hair takes 74%. The sky and lamps keep their strength. Skin takes 0.20 of a broad highlight (power 8). Hair uses the vertical texture direction as the direction of the locks. A broad highlight fades as the halfway vector points along them. This is an approximation and depends on how the hair was unwrapped.
 
-The six programs together use 48,384 bytes of video memory for four copies, counted from the compiled code rounded up to 64 bytes per copy. The plain one takes 65 steps, up from 51 (30 for the map) with the same three reads. All nearby bodies with bumps pay that cost, including clothing. Check timing on the console in a crowd.
+### Eyes and other materials, December 31
+
+All 21 iris materials in the local 1.23b cast give 160 for ps_shininess and 0.58 for ps_specularInfluence. The old viewer used power 64 and constant shine. Now the shine picture has red 1 and blue 0 only on the iris. Green controls the strength of the highlight. The small extra reflection falls from 0.68 to 0.2176. The colour gets 1.26 times the previous tint and 0.16 times green cubed. These choices match the Mac comparison Fred picked. The use of green and the lighting equation are estimates. The original reflection map and Fresnel response remain to be matched.
+
+The whites share a picture with the cheeks. Use triangles attached to the left and right eye joints. Leave shared texels alone, including those on c002 f003. Undo the skin dye there and mix 45% of the original colour with 70% of its grey value. This keeps some warmth and lifts the shadows. The mask was checked on all 21 faces before compression. Replace hero.chr and the program together.
+
+On Johnny, c005 f001 has 50 iris vertices and 64 triangles across both eyes. His hair h004 crosses one eye in the standing pose. His hair and brows have normal power 0.5 and two shininess values, 2 and 4. The viewer uses full bumps and one highlight across the strands. The face requests a light tone map. We use softened sunlight instead. The e013 coat, gloves, boots and cap share the viewer's power 16 highlight. Their files give shininess 1 and multiShininess 1. The Windows shader may transform these values. They are not necessarily exponents.
+
+The plain portrait program takes 67 steps and three reads in the compiled shader check. The old one took 65 steps. Check timing in a crowd on the console.
 
 ## Simpler bodies
 

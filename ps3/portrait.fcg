@@ -46,14 +46,16 @@ void main(float4 at:TEXCOORD0,half4 lit:TEXCOORD1,half4 how:TEXCOORD2,half4 mist
  light=light+direct*(sun*(1.0h-0.54h*skin-0.26h*hair));
  half4 s=tex2D(shine,at.xy);
  half4 t=tex2D(base,at.xy);
- // Skin shares its part with the eyes. Their shine is packed at 0.8.
+ // Only the iris has unequal red and blue. Its green follows the original shine map.
+ half eye=skin*saturate(s.x-s.z);
  half soft=lerp(0.20h*eighth,0.48h*fourth*strand*strand,hair);
  half hard=eighth*eighth;
  half glint=hard*hard;
+ half sharp=glint*glint;
  // The iris fills its own picture. Move the small reflection with the light and eye.
  half2 spot=at.xy-half2(0.44h,0.30h)-0.18h*halfway.xy;
- half spark=saturate(1.0h-130.0h*dot(spot,spot))*skin*saturate(8.0h*s.x-5.0h);
- g=lerp(hard,lerp(soft,0.38h*glint*glint,saturate(4.0h*s.x-2.0h)),face);
- half3 c=(t.xyz+spark*0.68h)*light+direct*(s.x*g);
+ half spark=saturate(1.0h-130.0h*dot(spot,spot))*eye;
+ g=lerp(s.x*lerp(hard,soft,face),0.58h*s.y*sharp*sharp*glint,eye);
+ half3 c=(t.xyz+spark*0.2176h)*light+direct*g;
  color=half4(c*lit.xyz+mist.xyz,saturate(t.w*lit.w+how.w)*max(mist.w,0.02h));
 }
