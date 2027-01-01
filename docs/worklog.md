@@ -10,6 +10,12 @@ Write a line here before you change something, and take it out when you are done
 | --- | --- | --- | --- |
 | Nobody | | | |
 
+### January 1, 2027, shared weapon slices and refill glow (Codex)
+
+Attack and True Thrust already drew from the same three slices. Spending the second could leave the third almost ready. Each spend now restarts that hand's 1.65 s refill. Try Attack, then True Thrust just before the strip fills. Expect one slice left unless a bonus gives one back. New slices glow softly. Both HUDs name the shared cost in the tips. The alpha ring shows x1 or x2.
+
+Reproduced the quick return before the change and checked it afterwards at 30, 60 and 120 Hz. All eleven Mac checks, hits, packed cues, button checks with sanitizers and three PPU syntax checks passed. Compared 400 fights per case and inspected isolated draws of both HUDs in work/scratch/refill. Both viewers built with existing unused warnings. Signed the console build and verified all 20 staged files. Same packs, maps and saves. No whole scene, RPCS3, transfer or console run.
+
 ### January 1, 2027, manual R2 and a flash on spent slices (Codex)
 
 Fred changed the empty hold. R2 no longer searches. With nobody selected it centres once and ignores the rest of the press. With an NPC or enemy selected, hold for 0.15 s to lock while that target lasts. Release frees the camera unless R3 is set. The usual selection range still applies. Try choosing someone while already holding an empty press, then release and hold again.

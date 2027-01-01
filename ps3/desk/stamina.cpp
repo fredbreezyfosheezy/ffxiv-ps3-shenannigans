@@ -55,10 +55,23 @@ int main() {
         assert(!s.ready(false) && s.main.gauge > .9f);
         wait(.2f);
         assert(s.main.slices == 1 && s.main.gauge < .1f && s.main.until() == 0);
-        // An action does not touch what is on its way to the next one, but the last slice takes it along: from there it is a whole gauge again.
-        wait(2.2f);
+        // Attack followed by True Thrust just before the third slice returns. Only the paid weapon action restarts it.
+        s.refill();
+        assert(s.spend(false) == 2);
+        wait(1.6f);
         const float part = s.main.gauge;
-        assert(part > .3f && s.main.slices == 2 && s.spend(false) == 1 && s.main.gauge == part);
+        assert(part > .95f && s.main.slices == 2);
+        s.spend(false, 0);
+        s.spend(true);
+        assert(s.main.gauge == part && s.main.spent == 1);
+        const auto &thrust = A::skill(A::Lancer, 0);
+        assert(s.spend(Stamina::shielded(thrust), Stamina::cost(thrust)) == 1);
+        assert(s.main.slices == 1 && s.main.spent == 2 && s.main.gauge == 0 && s.main.until(2) == Stamina::Fill);
+        wait(1.6f);
+        assert(!s.ready(false, 2) && s.main.slices == 1);
+        wait(.1f);
+        assert(s.ready(false, 2) && s.main.slices == 2);
+        assert(s.spend(false) == 1);
         assert(s.spend(false) == 0 && s.main.gauge == 0 && fabsf(s.main.until() - Stamina::Fill) < .01f);
         wait(1.6f);
         assert(!s.ready(false));

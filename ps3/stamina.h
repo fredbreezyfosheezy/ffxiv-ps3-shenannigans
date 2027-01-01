@@ -2,7 +2,7 @@
 #include "armoury.h"
 #include <cmath>
 
-// The strip is progress towards one more action. Spending the last slice always starts a whole new strip.
+// Each hand shares its slices across actions. Only spending from that hand restarts its strip.
 struct Stamina {
     enum { Slices = 3 };
     static constexpr float Fill = 1.65f, Light = 2.f / 3;
@@ -20,8 +20,8 @@ struct Stamina {
         int take(int cost) {
             if (!cost || !holds(cost)) return 0;
             const int before = slices;
-            slices -= cost, spent += cost;
-            if (!slices || before == Slices) gauge = 0;
+            // Carrying a nearly full strip through a second blow made the slice come straight back.
+            slices -= cost, spent += cost, gauge = 0;
             return before - 1; // Strength depends on how rested he was when he chose to strike.
         }
     } main, shield;

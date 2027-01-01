@@ -36,7 +36,7 @@ void alphaLine(f32 x, f32 y, f32 width, Colour c = ~0u) {
 }
 
 const char *staminaCost(const Battle::Skill &s) const {
-    return Stamina::shielded(s) ? "1 shield" : Stamina::cost(s) == 2 ? "2 slices" : Stamina::cost(s) ? "1 slice" : "No stamina";
+    return Stamina::shielded(s) ? "1 shield slice" : Stamina::cost(s) == 2 ? "2 shared slices" : Stamina::cost(s) ? "1 shared slice" : "No stamina";
 }
 
 // A gauge beside the target, in the slim frame of the cast bar. The pictures have the orange and the blue one bare. Fred wanted them in it.
@@ -77,9 +77,15 @@ void alphaSlices(f32 x, f32 y, f32 radius, int slices, U::Sprite s, const Beat &
         const Colour tint = light || s != U::WarmArc ? ~0u : Colour(Warm);
         ui.turned(s, x + sinf(angle) * (radius - 2 + off), y - cosf(angle) * (radius - 2 + off), angle, 1 + off / radius, faded(tint, much), 1, light);
     };
+    // A slice is spendable the instant it arrives. Keep it visible as it settles, with just one wash of light.
+    const f32 arrival = soft(beat.came / .16f);
     for (int i = 0; i < slices; ++i) {
-        const f32 t = i >= beat.from ? fminf(1, beat.came / .2f) : 1;
-        lay(i, 9 * (1 - t) * (1 - t), t);
+        const f32 left = i >= beat.from ? 1 - arrival : 0;
+        lay(i, 4 * left, 1 - .35f * left);
+    }
+    if (beat.came < .34f) {
+        const f32 glow = .42f * soft(beat.came / .08f) * (1 - soft((beat.came - .08f) / .26f));
+        for (int i = beat.from; i < slices; ++i) lay(i, 4 * (1 - arrival), glow, true);
     }
     if (beat.gone >= .35f) return;
     const int end = std::min(int(Stamina::Slices), beat.firstSpent + beat.spent);
@@ -98,7 +104,7 @@ void alphaSlices(f32 x, f32 y, f32 radius, int slices, U::Sprite s, const Beat &
 // The gauge of one hand. It runs full, flashes, becomes a slice and begins again. Red: asked for much too early
 void alphaStamina(f32 x, f32 y, f32 w, f32 h, const Stamina::Hand &hand, const Tint &t, const Beat &beat) {
     alphaCased(x, y, w, h, hand.gauge, t, refused_ < .3f && refusedShield == (&hand == &battle.stamina.shield) && !hand.holds(refusedCost) ? 0xff6a50ffu : ~0u);
-    if (beat.came < .25f) ui.fill(x + 7, y + .3f * h, w - 14, .4f * h, faded(~0u, .9f * (1 - beat.came / .25f)));
+    if (beat.came < .18f) ui.fill(x + 7, y + .3f * h, w - 14, .4f * h, faded(~0u, .45f * (1 - beat.came / .18f)));
 }
 // Beside the target with the alpha's screen, and by themselves with the other one
 void staminaGauges() {
@@ -245,8 +251,11 @@ void alphaNext() {
     ui.grown = .92f;
     const f32 end = ui.text(U::Small, 891, 448, basic ? "Attack" : battle.skill(action(slot)).name, White);
     ui.grown = 1;
-    if (settings.stamina && !heals && !basic && Stamina::cost(battle.skill(action(slot))) == 2)
-        alphaLabel(end + 6, 448, "x2", battle.stamina.main.holds(2) ? Gold : Red);
+    if (settings.stamina) {
+        const int cost = basic ? Stamina::price(battle.stamina.charge()) : Stamina::cost(battle.skill(action(slot)));
+        const Colour ink = l.cool ? 0x9ddaffffu : Colour(Gold);
+        if (cost) alphaLabel(end + 6, 448, cost == 2 ? "x2" : "x1", battle.stamina.ready(l.cool, cost) ? ink : Colour(Red));
+    }
     if (heals) ui.text(U::Small, end + 8, 448, hers ? Battle::Ally::first() : "Self", hers && !battle.canCureAlly() ? Colour(Red) : friendly(marker()) ? Colour(Gold) : Colour(Brass), Slant); // Whom it is for
     staminaGauges();
 }

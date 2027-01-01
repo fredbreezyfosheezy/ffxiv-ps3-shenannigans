@@ -2,6 +2,7 @@
 
 | Source | Licence | Used for |
 | --- | --- | --- |
+| Shared stamina and refill glow | Fred’s feedback and local timing tests | Restart on spend, cost labels and softer light on the existing arcs are local choices. See battle.md and interface.md. |
 | R2 with a confirmed target and spent slice light | Fred’s controls and close-up of a stamina slice, local 1.23b install | The camera uses the existing selection. The flash uses the same curved gold and blue fills. Timing and additive light are local choices. |
 | Enemy highlight and R2 tap | Fred’s recollection, existing recording notes and local 1.23b meshes | Yellow tint and strength estimated here. Feather coverage checked in fight.chr. Capturing the heading on press is a local control choice. |
 | Temporary battle lock, casting and UI sound | Fred’s control idea, [alpha recording](https://www.youtube.com/watch?v=-6oiev4WTuc&t=18s) and local 1.23b install | Timing and camera transition are ours. Spell colour estimated from the recording. Existing TP and audio assets, local sample interpolation. See retail.md. |
