@@ -1,5 +1,6 @@
 #pragma once
 #include "actions.h"
+#include "stamina.h"
 #include "leve.h"
 #include "feedback.h"
 // Fighting: what he can do with his weapon, what a dodo does about it, and who wins. It is a part of main.cpp and uses what stands
@@ -11,9 +12,11 @@
 
 struct Battle {
     Vibration vibration;
+    Stamina stamina;
     typedef Armoury A;
     typedef A::Skill Skill;
     enum { Skills = A::Skills };
+    static constexpr f32 SwingInterval = 3.5f;
     static_assert(int(A::Slash) == Body::Slash && int(A::Thrust) == Body::Thrust && int(A::Able) == Body::Able && int(A::BoonAct) == Body::Boon, "armoury.h says otherwise");
     u32 work = A::Lancer;         // What he is. The weapon in his main hand decides, see become().
     const Skill &skill(u32 i) const { return i > Skills ? ActionBar::skill(i - Skills) : A::skill(work, i); }
@@ -95,6 +98,7 @@ struct Battle {
     f32 rampart = 0, boon = 0;    // How long these still last
     s32 link = -1;                // The skill that hit last, for one that is stronger after it
     f32 castLeft = 0;
+    int force = 0; // Steps of the effect gauge in the blow that is on its way
     f32 again[Skills + 1 + ActionBar::Count] = {};       // Until each can be used again
     f32 heal = 0, tire = 0;
     u32 turn = 0, dice = 88172645;
@@ -109,6 +113,11 @@ struct Battle {
     struct Light { f32 frame = 1000; bool landed = false; f32 at[3] = {}; } light[Skills], spells[Skills];
     enum Recipient { Automatic, Myself, Companion } recipient = Automatic;
     bool curingAlly = false;
+    f32 casting() { // How much of a spell is cast, from 0 to 1. Less than 0 without one.
+        if (blow < 0 || blow == Skills || !skill(blow).mp) return -1;
+        const f32 done = blow > Skills ? 1 - castLeft * 30 / skill(blow).lands : hero.into() / skill(blow).lands;
+        return fmaxf(0, fminf(1, done));
+    }
     bool castingCure() { return blow >= 0 && blow != Skills && (skill(blow).rules & A::Heal); }
     bool canCureAlly() { return helped() && ally.hp > 0 && gap(*friend_(), hero) <= A::SpellRange; }
     bool cureAlly() {
@@ -456,6 +465,19 @@ struct Battle {
 
     // ---- What he does ----
 
+    bool manualAttack(s32 selected) {
+        if (!stamina.enabled || !can() || !drawn || fallen || blow >= 0 || hero.act.which >= 0) return false;
+        if (selected < 0 || selected >= s32(foes.size()) || foes[selected].state == Dead) return false;
+        if (gap(foes[selected]) > Reach) { tell(Plain, "The target is too far away."); return false; }
+        if (!stamina.ready(false)) { tell(Plain, "Your action gauge is not full."); return false; }
+        force = stamina.spend(false);
+        engaged = selected, idle = 0;
+        face(foes[selected]);
+        swingAt(Body::Hit1 + turn++ % 3, Skills);
+        swing = SwingInterval;
+        return true;
+    }
+
     // Why a skill cannot be used now, or nothing
     const char *wrong(u32 i, s32 selected) {
         const Skill &s = skill(i);
@@ -468,6 +490,7 @@ struct Battle {
         if (self.tp < s.tp) return "You have not enough TP.";
         if ((s.rules & A::Heal) && recipient == Companion && !canCureAlly()) return "Your companion is unavailable or too far away.";
         const bool alone = s.rules & A::Alone;
+        if (!stamina.ready(Stamina::shielded(s))) return Stamina::shielded(s) ? "Your shield gauge is not full." : "Your action gauge is not full.";
         if (s.rules & A::AfterMiss && missed <= 0) return "Only right after a miss.";
         if (s.rules & A::AfterBlock && blocked <= 0) return "Only right after a block.";
         if (!alone && (!f || f->state == Dead)) return "You have no target.";
@@ -476,6 +499,11 @@ struct Battle {
         return ((hero.busy(Body::Thrust) || hero.busy(Body::Slash)) && !hero.act.recovered()) || hero.busy(Body::Able) || hero.busy(Body::Boon) || hero.busy(Body::Draw) || blow >= 0 ? "" : nullptr;
     }
     const char *wrong(u32 i) { return wrong(i, engaged); }
+    // Whether something of his own is missing for it, whatever the target and the gauges say.
+    bool lacks(u32 i) {
+        const Skill &s = skill(i);
+        return self.mp < s32(s.mp) || self.tp < s.tp || (!shieldOn && Stamina::shielded(s)) || (s.rules & A::AfterMiss && missed <= 0) || (s.rules & A::AfterBlock && blocked <= 0);
+    }
     bool use(u32 i) { return use(i, engaged); }
     bool use(u32 i, s32 selected) {
         if (fallen || !drawn) return false;
@@ -484,6 +512,7 @@ struct Battle {
             return false;
         }
         const Skill &s = skill(i);
+        if (!s.mp) force = stamina.spend(Stamina::shielded(s)); // A spell keeps its gauge until it is cast.
         // ui.ui has the lights of the lancer's skills only, and sound.h goes by them.
         const unsigned source = i > Skills ? ActionBar::owner(i - Skills) : work;
         const unsigned number = i > Skills ? ActionBar::index(i - Skills) : i;
@@ -561,13 +590,14 @@ struct Battle {
             const Skill &cast = skill(with);
             if ((cast.rules & A::Heal) && curingAlly && !canCureAlly())
                 return tell(Plain, "Cure could not reach %s.", Ally::first());
-            self.mp -= cast.mp;
+            self.mp -= cast.mp, force = stamina.spend(false);
             const unsigned number = with > Skills ? ActionBar::index(with - Skills) : with;
             cues.play(Cues::Spell + number);
             if (cast.rules & A::Heal) {
                 s32 &hp = curingAlly ? ally.hp : self.hp;
                 const s32 before = hp;
-                hp = A::cure(hp, curingAlly ? ally.most : self.mostHp, self.level + (trait(A::Conjurer, 0) ? 1 : 0), cleric);
+                const s32 most = curingAlly ? ally.most : self.mostHp;
+                hp = std::min(most, before + s32((A::cure(hp, most, self.level + (trait(A::Conjurer, 0) ? 1 : 0), cleric) - before) * Stamina::power(force) + .5f));
                 shine(number, curingAlly ? *friend_() : hero);
                 return tell(Good, "Cure restores %d HP to %s.", hp - before, curingAlly ? Ally::first() : "you");
             }
@@ -588,12 +618,13 @@ struct Battle {
         f.state = Angry, f.how = 0, idle = 0;
         const Skill *const s = plain ? nullptr : &skill(with);
         const bool sure = s && (s->rules & A::Sure || (s->rules & A::SureInFront && front));
-        if (!sure && chance() < .09f) {
+        if (!sure && chance() < .09f + Stamina::misses(force)) {
             missed = A::Chance, number(p, Miss, "Miss"), burst(p, hero, false, 1 << Hits::Evade);
             return tell(Plain, plain ? "Your attack misses the %s." : "Your skill misses the %s.", k.plain);
         }
         const bool critical = chance() < (s && s->rules & A::Behind && behind ? .5f : .07f);
         f32 much = (13 + self.level) * (.88f + .24f * chance()) * (1 + .04f * (s32(self.level) - s32(f.level)));
+        much *= Stamina::power(force);
         if (!spell && trait(A::Lancer, 0)) much *= 1.08f;
         if (s) much *= 2.9f * s->power / 100 * (follows(with, s->after) ? 1.4f : 1) * (blood > 0 ? 1.5f : 1), blood = 0;
         else self.tp = std::min(self.mostTp, self.tp + (trait(A::Lancer, 1) ? 350 : 333));
@@ -802,6 +833,7 @@ struct Battle {
         go(f, x, z, f.how, seconds);
     }
     void live(f32 seconds) {
+        if (casting() < 0) stamina.advance(seconds, drawn); // It stands still while he casts.
         impact.age += seconds;
         for (Light &l : spells) if (l.frame < 300) l.frame += 30 * seconds;
         for (Light &l : light) if (l.frame < 300) l.frame += 30 * seconds;
@@ -857,8 +889,8 @@ struct Battle {
         swing -= seconds;
         if (gap(*f) > Reach) { swing = fmaxf(swing, .25f); return; }
         if (hero.speed < .3f && !hero.facing && aside(hero, body(*f)) > .2f) face(*f);
-        if (swing <= 0 && blow < 0 && hero.act.which < 0 && aside(hero, body(*f)) < 1.1f) {
-            swingAt(Body::Hit1 + turn++ % 3, Skills), swing = 3.5f;
+        if (!stamina.enabled && swing <= 0 && blow < 0 && hero.act.which < 0 && aside(hero, body(*f)) < 1.1f) {
+            force = 0, swingAt(Body::Hit1 + turn++ % 3, Skills), swing = SwingInterval;
         }
     }
 };

@@ -24,7 +24,7 @@ import interface as assets
 
 SHEET = 'client/sqwt/common/default.win32.gtex'
 FONT = 'data/27/95/00/01.DAT'
-WIDTH, HEIGHT = 1024, 768
+WIDTH, HEIGHT = 1024, 896
 # Name, and where it lies on the sheet: left, top, right, bottom. The order is the one of enum Sprite in ps3/ui.h.
 SPRITES = (
     ('blue', 348, 249, 509, 331), ('ornate', 522, 516, 595, 590), ('weave', 114, 670, 162, 718), ('row', 674, 722, 720, 752), ('button', 806, 567, 880, 596), ('pressed', 391, 553, 465, 583),
@@ -79,6 +79,139 @@ def signs(game):
         group, index = divmod(icon, 10000)
         item = sign(game, 0x1c590000 + group * 65536 + index)
         yield name, np.asarray(item.resize((40, 40), Image.LANCZOS))
+
+    # Keep earlier sprite numbers stable. The two four-row strips are the game's gold and blue fills.
+    for name, number in (('sheathed', 121), ('drawn', 122), ('links', 123), ('bag', 125), ('speech', 126),
+                         ('menu', 127), ('objective', 25), ('amber', 838), ('azure', 984)):
+        picture = sign(game, 0x1c590000 + number)
+        if picture.width == picture.height:
+            picture = picture.resize((24, 24), Image.LANCZOS)
+        yield name, np.asarray(picture)
+
+
+    yield from alpha(game)
+
+
+# The alpha HUD of 2010. Its plates and free-standing signs are still in the install, though nothing in 1.23b shows them together.
+# Which sign stands for which of our skills is ours. The order is the one of Armoury::skill.
+TILTED = (('ovalplate', 0x1c590080), ('steelplate', 0x1c590081), ('bronzeplate', 0x1c590082), ('oliveplate', 0x1c590083))
+FACING = (('ovalface', 0x1c5900c2), ('steelface', 0x1c5900c3), ('bronzeface', 0x1c5900c4), ('oliveface', 0x1c5900c5))
+FREE = ('lancesign', 0x26), ('swordsign', 0x22), ('canesign', 0x27), \
+    ('truesign', 0x30), ('vorpalsign', 0x48), ('feintsign', 0x35), ('heavysign', 0x46), ('bloodsign', 0x3b), \
+    ('fastsign', 0x3d), ('savagesign', 0x39), ('phalanxsign', 0x2d), ('rampartsign', 0x44), ('aegissign', 0x29), \
+    ('stonesign', 0x4c), ('curesign', 0x3a), ('aerosign', 0x49), ('protectsign', 0x41), ('clericsign', 0x36)
+# Parts of the same sheet as SPRITES that only the alpha HUD uses.
+RAIL, SLIM, CHEVRON, NEEDLE = (984, 857, 1004, 908), (281, 776, 315, 792), (258, 874, 282, 896), (480, 878, 497, 892)
+
+
+def trimmed(picture):
+    return picture.crop(picture.getchannel('A').point(lambda a: 255 * (a > 8)).getbbox())
+
+
+def alpha(game):
+    for name, number in TILTED:
+        plate = trimmed(sign(game, number))
+        yield name, np.asarray(plate.resize((50, round(50 * plate.height / plate.width)), Image.LANCZOS))
+    for name, number in FACING:
+        plate = trimmed(sign(game, number))
+        yield name, np.asarray(plate.resize((round(46 * plate.width / plate.height), 46), Image.LANCZOS))
+    for name, number in FREE:
+        yield name, np.asarray(sign(game, 0x1c5d0400 + number).resize((44, 44), Image.LANCZOS))
+    with open(os.path.join(game, SHEET), 'rb') as f:
+        t = xiv1.texture(f.read())
+    sheet = Image.frombytes('RGBA', (t.width, t.height), t.mips[0], 'raw', 'BGRA')
+    # The gauge with brass ends stands upright on the sheet. In the alpha it lies.
+    # Its light comes from one side there, so the far end is the near one turned round.
+    rail = np.asarray(trimmed(sheet.crop(RAIL)).transpose(Image.Transpose.ROTATE_90))
+    yield 'rail', np.concatenate([rail[:, :20], rail[:, :20][:, ::-1]], 1)
+    for name, box in (('slim', SLIM), ('chevron', CHEVRON), ('needle', NEEDLE)):
+        yield name, np.asarray(trimmed(sheet.crop(box)))
+    yield 'orb', np.asarray(trimmed(sign(game, 0x1c5903f2)).resize((20, 20), Image.LANCZOS))
+    # No trace was found of these. They are drawn after the pictures of 2010, with colours measured there.
+    yield 'warmbar', capsule(WARM)
+    yield 'coolbar', capsule(COOL)
+    yield 'warmarc', arc(WARM, 35.5)
+    yield 'coolarc', arc(COOL, 26.)
+    yield 'band', band()
+    yield 'saying', saying()
+    yield 'ovalrim', rim(trimmed(sign(game, TILTED[0][1])))
+    yield 'hexrim', rim(trimmed(sign(game, TILTED[3][1])))
+
+
+# Red, green, blue from the rim of a strip to its middle.
+WARM = (160, 112, 90), (186, 134, 104), (236, 186, 146), (255, 228, 190)
+COOL = (66, 94, 132), (88, 124, 170), (138, 176, 218), (200, 226, 248)
+
+
+def glow(far, colours):
+    """far: 0 in the middle of a strip, 1 at its rim. What lies outside fades to nothing."""
+    at = np.array([0, .3, .65, 1])
+    rgb = np.stack([np.interp(far, at, [c[i] for c in colours[::-1]]) for i in range(3)], -1)
+    solid = np.interp(far, [0, .85, 1.1, 1.6], [255, 245, 110, 0])
+    return np.concatenate([rgb, solid[..., None]], -1)
+
+
+def smaller(picture, by):
+    """Averages by x by points. Colours count as much as they are seen."""
+    h, w = picture.shape[0] // by, picture.shape[1] // by
+    p = picture.reshape(h, by, w, by, 4)
+    a = p[..., 3:]
+    seen = a.sum((1, 3))
+    rgb = (p[..., :3] * a).sum((1, 3)) / np.maximum(seen, 1e-6)
+    return np.concatenate([rgb, seen / by / by], -1).clip(0, 255).round().astype('u1')
+
+
+def capsule(colours, wide=32, high=12, half=3.6):
+    y, x = (np.mgrid[:high * 4, :wide * 4] + .5) / 4
+    reach = wide / 2 - high / 2
+    along = np.maximum(0, np.abs(x - wide / 2) - reach)
+    return smaller(glow(np.hypot(along, y - high / 2) / half, colours), 4)
+
+
+def arc(colours, radius, wide=32, high=14, half=2.9, turn=math.radians(19)):
+    """One step of the effect gauge, as it lies at twelve o'clock."""
+    y, x = (np.mgrid[:high * 4, :wide * 4] + .5) / 4
+    dx, dy = x - wide / 2, y - 5 - radius
+    way = np.arctan2(dx, -dy)
+    # Blunt ends: a strip that stops, not one that is rounded off.
+    past = np.maximum(0, (np.abs(way) - turn) * radius + half)
+    return smaller(glow(np.maximum(np.abs(np.hypot(dx, dy) - radius), past) / half, colours), 4)
+
+
+def band(side=64, radius=29.):
+    """The dark metal round the chosen action. Thick on the left, and it thins out to both ends."""
+    y, x = (np.mgrid[:side * 4, :side * 4] + .5) / 4 - side / 2
+    far, way = np.hypot(x, y), np.degrees(np.arctan2(x, -y)) % 360  # As a clock goes, from twelve
+    along = ((way - 207) % 360) / 180  # From seven o'clock over nine to one
+    thick = np.where(along <= 1, 2.6 + 4.4 * np.sin(np.pi * np.clip(along, 0, 1)) ** .7, 0)
+    into = (radius - far) / np.maximum(thick, .01)  # 0 at the outer rim, 1 at the inner one
+    on = (into >= 0) & (into <= 1) & (thick > 0)
+    metal = np.stack([np.interp(into, [0, .18, .45, 1], c) for c in ((92, 176, 104, 30), (84, 164, 98, 29), (66, 138, 84, 25))], -1)
+    out = np.concatenate([metal, np.where(on, 240., 0)[..., None]], -1)
+    hair = ~on & (np.abs(far - radius + 1.5) < .7)  # The rest of the circle is a hairline.
+    out[hair] = 120, 116, 96, 90
+    return smaller(out, 4)
+
+
+def saying(wide=40, high=26):
+    """The sign over the bar that says what the button does: blue in a rim of steel, round at both ends."""
+    im = Image.new('RGBA', (wide * 8, high * 8), (150, 154, 160, 0))
+    d = ImageDraw.Draw(im)
+    for n, c in ((0, (20, 20, 24, 150)), (8, (196, 199, 204, 255)), (18, (70, 72, 82, 255)), (25, (14, 12, 54, 250))):
+        d.rounded_rectangle((n, n, wide * 8 - 1 - n, high * 8 - 1 - n), (high * 4 - n) * .86, c)
+    return np.array(im.resize((wide, high), Image.LANCZOS))
+
+
+def rim(plate):
+    """The gold round the plate of the chosen action. It follows the plate's own edge."""
+    solid = plate.getchannel('A').point(lambda a: 255 * (a > 225))
+    a = np.asarray(solid.filter(ImageFilter.GaussianBlur(1))).astype(float) / 255
+    inner = [np.asarray(solid.filter(ImageFilter.MinFilter(n)).filter(ImageFilter.GaussianBlur(1))).astype(float) / 255 for n in (7, 17)]
+    line, slope = a - inner[0], inner[0] - inner[1]
+    seen = np.clip(line + .8 * slope, 0, 1)
+    rgb = (np.array([226, 212, 160.]) * line[..., None] + np.array([134, 116, 60.]) * .8 * slope[..., None]) / np.maximum(line + .8 * slope, 1e-3)[..., None]
+    picture = Image.fromarray(np.concatenate([rgb, seen[..., None] * 255], -1).clip(0, 255).round().astype('u1'))
+    return np.asarray(picture.resize((50, round(50 * plate.height / plate.width)), Image.LANCZOS))
 
 
 class Font:

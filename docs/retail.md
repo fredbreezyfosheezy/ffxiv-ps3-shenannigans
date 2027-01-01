@@ -299,3 +299,31 @@ The CameraActorContextTPS_Lock table at 0xff110c points to update 0x7f7260. This
 - At unit sensitivity, full horizontal input changes the angle by 0.04 rad per 30 Hz tick with a 110 degree limit each way. It also moves the eye sideways by 1.5 divided by one plus half the eye-to-focus distance per tick. The neutral branch near 0x7f6a32 returns the angle by the smaller of 0.03 and one tenth of the remaining magnitude at one tick. Height changes by 0.15 per tick, bounded at −5 and 8 before clearance.
 - 0x7f4b20, 0x7f6330 and 0x7f63f0 give the preferred eye, radius and permitted displacement. The horizontal allowance blends from the smaller of 4 and zoom minus 0.3 towards 1.5 over 15 units. Eye and focus each move halfway to their goal per tick, scaled linearly with elapsed ticks up to a full step at 0x7f7353.
 - The viewer uses the player's existing pivot and the target's chest in place of the client attachment transforms at 0x663f80 and 0x663ce0. It keeps the PS3 wall and terrain checks. Test full horizontal travel, close zoom, slopes and tall opponents. The eye can retain a sideways offset after release. At close zoom and large separation a character can leave the frame. No Windows or PS3 comparison in motion yet.
+
+## Early HUD icons
+
+January 1, 2027, at 6990000. Compared Fred's two undated screenshots with local Windows 1.23b textures. The images do not establish a patch date. IDs below are hexadecimal.
+
+| Picture | Installed resource |
+| --- | --- |
+| Hungry, Hungry Opo-opos | 1C5B0016 with frame 1C5B0005 |
+| Herbal Remedy | 1C5B0015 with the same frame, already used by tools/ui.py |
+| Clock | 1C59006F, already packed |
+| Sheathed and drawn swords beside the bar | 1C590079 and 1C59007A |
+| Blue symbol, bag and menu | 1C59007B, 1C59007D and 1C59007F |
+
+Composited the frame and cropped the same 164 by 256 region as tools/ui.py. At 80 by 125, RGB correlation over opaque pixels within three pixels of the card position was 0.82 and 0.81 respectively. Swapping the pictures gave 0.36 and 0.34.
+
+Of the 476 square 64 pixel pictures in 1C/5C, 1C5C00C7, 1C5C00C8 and 1C5C00CC resemble slots 1, 2 and 4. Slot 2 is weak. The speech symbol 1C59007E also differs. No clear match for the other seven actions including the Circle Slash burst in these pictures or the 174 square 44 pixel icons in 1C/5D. This does not establish their absence elsewhere. No skill IDs, stamina costs or timings inferred.
+
+## Early action gauges
+
+January 1, 2027, at 6990000. The Windows 1.23b executable names Window_ActionGaugeWidget at file offset 0xbc1b5c beside Window_ActionMenuWidget. The ActionGaugeWidget form and template filenames survive in standard and SD versions under client/sqwt/widget. Their contents stayed locked. No literal stamina in the ASCII or UTF-16LE strings checked. A widget name does not identify its rules.
+
+The two later uploads match the original Herbal Remedy picture pixel for pixel. In that 1277 by 715 picture, the ten small fills start around (424 + 44 × slot, 658), counting from zero. The visible interiors are about 32 by 6. Slot 4 is blue. Slot 6 has about five lit pixels across. Its fill is full in the other scene. TP lies below. Beside Circle Slash the orange and blue strips occupy roughly (848,463) to (974,470) and (806,473) to (908,479), excluding the far edge. These are visible lengths. The maximums, costs, recovery and relation to stamina remain unknown.
+
+January 1, 2027, again. More of the alpha's screen is in the install than was thought. 1C590080 to 83 are the tilted plates under the slots (round, steel, bronze, olive), 1C5900C2 to C5 the same from the front. 1C5D0422 to 044C are free-standing signs, 64 points wide: 0422 is the sword of slot 1, 0429 the shield of slot 4, 0444 resembles Rampart. The gauge with brass ends stands upright at (984,857) to (1004,908) of default.win32.gtex. Not found: the orange and blue strips with a pale middle (that sheet has blue, green and pink ones with a dark middle), the steps of the effect gauge, the ring, the signs of slots 2, 3, 5, 8, 9 and 10, and the speech sign.
+
+Sounds: 1,712 short clips from seven folders were compared with the recording of the alpha by how their loudness rises in 24 bands. data/03/5B/00/03, the cursor, comes first of all at eleven moments, three of them slot changes (0.39 to 0.73). 03/5B/00/01, going back, comes first at 37.47 s and 44.11 s, when the bar is closed. The viewer already plays both there. Nothing stood out when an action was confirmed. Spells were not identified.
+
+Compared six vertical RGB samples per strip against common, common_c and system/common default.win32.gtex at native scale. No exact column match. Scaling, tint and blending could change the colours. The local preview uses the supplied pictures for the scene and fill samples, including the dark part of slot 6 for empty space. It establishes placement only.

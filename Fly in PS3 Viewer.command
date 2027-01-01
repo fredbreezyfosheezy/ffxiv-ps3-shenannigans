@@ -9,6 +9,9 @@ new=0; for f in ps3/*.cpp ps3/*.h ps3/*.vcg ps3/*.fcg; do [ "$f" -nt "$WORK/View
 if [ $new = 1 ]; then
   echo "Building"; build "" "$WORK/Viewer.elf" "$RES/build.log" || { tail -15 "$RES/build.log"; stop "the build failed (work/results/build.log)"; }
 fi
+[ -s "$WORK/ui.ui" ] || stop "The interface pack is missing. Rebuild work/ui.ui with tools/ui.py."
+echo "Start > Configuration > Stamina enables manual attacks. Alpha HUD is a separate switch."
+echo "Confirm a foe, move close and press Cross for each strike. Right chooses a skill."
 echo "RPCS3 opens now. The first start prepares the program, which can take a minute."
 echo "Leave this window open. It ends by itself when you leave the game in its menu (start, Exit Game)."
 mark="$(date +%s)"; rm -f "$RES/walk.log"

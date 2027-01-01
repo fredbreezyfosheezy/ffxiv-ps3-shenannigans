@@ -2,6 +2,23 @@
 
 What lies over the picture: `tools/ui.py` makes its pictures, `ps3/ui.h` puts them together, `ps3/play.h` says what is shown and what the buttons do, and `drawOver` in `ps3/main.cpp` draws it.
 
+## Alpha HUD
+
+Start → Configuration → Alpha HUD. Press ✕ and close the menu. The choice is saved as `alphaHud` in settings.txt. Old settings and a reset leave it off. Use the matching EBOOT.BIN and ui.ui even with the option off.
+
+The layout in ps3/alpha.h was measured on the [early screenshots](retail.md#early-action-gauges) on a 1280 by 720 screen. The class and experience line and the map clock are hidden. The latency display at the lower left of the pictures is left out, because there is no server. The side icons are visual cues. The controls stay the same.
+
+With [Stamina](battle.md#optional-stamina) on, the plain attack is the first slot and every action moves on by one. Beside the target stand the chosen action in its ring, orange for the action gauge, blue for the shield, and up to three pale steps round the ring for the effect gauge. A spell shows its cast in place of orange. The bar and this group fade away while he strikes (0.15 s out, 0.2 s in, as in the recording). The small strip under each slot is always that action's recast. With Stamina off, orange shows the recast of the chosen action and blue the auto-attack timer.
+
+| Piece | Where it is from |
+| --- | --- |
+| Plates, tilted under the slots and upright in the ring | The install, 1C590080 to 83 and 1C5900C2 to C5 |
+| Free-standing signs of the actions | The install, 1C5D0422 to 044C. Sword, shield and Rampart are those of the pictures. Which sign stands for which other skill is ours |
+| Gauge with brass ends, arrows, line with a curl, cast frame, kites | The install, client/sqwt/common/default.win32.gtex |
+| Orange and blue strips, steps of the effect gauge, ring, orange target circle, gold rim of the chosen plate, blue sign over the bar | Not found. Drawn by tools/ui.py and ps3/alpha.h after the pictures |
+
+No screenshot pixels go into the pack. The sheet is 1024 by 896 points now, 512 KB more of video memory than before, with 895 rows used. The 39 new sprites follow Azure, so earlier sprite numbers and the effects are unchanged.
+
 ## Scenery texture quality
 
 The second row of Configuration changes the colour textures of scenery immediately. Left and right cycle both ways. ✕ steps forward. Closing the menu saves `scenery` in `settings.txt`. Old settings and a reset give Normal.
@@ -33,7 +50,7 @@ Compare `as it is`, `scenery High` and `scenery Very High` under the same spot i
 
 Each file is a 256 by 256 DXT1 tile. Read across, then down. Tile 256 is `01/00.DAT`. The joins show the width of each sheet. Matching roads and walls to the walkable ground gives the scale and the place of world (0, 0) in the sheet. See `CHARTS` in `tools/ui.py`. The fields have one point per metre and the towns and mine have two. Both maps on the screen use the same 1024 square crop and the old bounds. A town shows one floor, even on the upper deck.
 
-To make one again, run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/lower-la-noscea.map work/lower-la-noscea.ground`. For the bar and markers run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/ui.ui`. The viewer and its 107 sprites go together. Thirty-one are effects of skills and hits. Their samples follow the sheet in ui.ui and stay in main memory. See battle.md.
+To make one again, run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/lower-la-noscea.map work/lower-la-noscea.ground`. For the bar and markers run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/ui.ui`. The viewer and its 122 sprites go together. Thirty-one are effects of skills and hits. Their samples follow the sheet in ui.ui and stay in main memory. See battle.md.
 
 ## The font
 

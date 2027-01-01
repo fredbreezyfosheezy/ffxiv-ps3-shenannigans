@@ -12,7 +12,7 @@ struct Settings {
     Settings() { for (unsigned w = 0; w < Armoury::Works; ++w) bars[w].reset(w); }
     u32 scenery = 0;
     u32 shade = 2; // Shadows: none, light or deep
-    bool creases = false, blur = false, motion = true, swing = true, names = true, log = true, chart = true, people = true, rate = false, half = false, sound = true, vibration = true;
+    bool creases = false, blur = false, motion = true, swing = true, names = true, log = true, chart = true, people = true, rate = false, half = false, sound = true, vibration = true, alphaHud = false, stamina = false;
     u32 voice = 0, closeSound = 1;
     u32 me = 3; // Which one of the cast he is
     u32 level = 11, exp = 4859; // What he has reached by fighting
@@ -32,7 +32,7 @@ struct Settings {
     }
     struct Entry { const char *name; bool Settings::*what; };
     static const Entry *entries(u32 &count) {
-        static const Entry all[] = {{"creases", &Settings::creases}, {"blur", &Settings::blur}, {"motion", &Settings::motion}, {"swing", &Settings::swing}, {"names", &Settings::names}, {"log", &Settings::log}, {"map", &Settings::chart}, {"people", &Settings::people}, {"rate", &Settings::rate}, {"half", &Settings::half}, {"sound", &Settings::sound}, {"vibration", &Settings::vibration}};
+        static const Entry all[] = {{"creases", &Settings::creases}, {"blur", &Settings::blur}, {"motion", &Settings::motion}, {"swing", &Settings::swing}, {"names", &Settings::names}, {"log", &Settings::log}, {"map", &Settings::chart}, {"people", &Settings::people}, {"rate", &Settings::rate}, {"half", &Settings::half}, {"sound", &Settings::sound}, {"vibration", &Settings::vibration}, {"alphaHud", &Settings::alphaHud}, {"stamina", &Settings::stamina}};
         count = sizeof all / sizeof *all;
         return all;
     }
@@ -126,7 +126,23 @@ struct Play {
         return U::Sprite((w == Armoury::Conjurer ? U::Stone : w == Armoury::Gladiator ? U::FastBlade : U::True) + ActionBar::place(id));
     }
     static U::Sprite badge(u32 work) { return work == Armoury::Conjurer ? U::Cane : work == Armoury::Gladiator ? U::Sword : U::Lance; }
+    // A manual strike sits before the first equipped action. It never takes a saved slot.
+    bool basic = false;
+    void moveAction(bool forward) {
+        if (basic) {
+            slot = bar().next(forward ? ActionBar::Size - 1 : 0, forward);
+            basic = false;
+        } else {
+            const u32 next = bar().next(slot, forward);
+            basic = settings.stamina && (forward ? next <= slot : next >= slot);
+            slot = next;
+        }
+        tip = 0;
+    }
+    // In the alpha the plain attack was the first slot. With stamina it is here too, and the rest moves on by one.
+    u32 place() const { return settings.stamina ? basic ? 0 : slot + 1 : slot; }
     u32 slot = 0;                 // Which skill is chosen
+    f32 aside_ = 0;               // How far the alpha's bar has made room for a blow
     f32 slide = 0, said_ = 0, tip = 9; // Where its frame is on its way there, how long there has been a tip, and since it changed
     std::string settingsPath, key; // key: the map's file name without its end
     std::vector<Line> log;
@@ -291,7 +307,7 @@ struct Play {
         case Reward: return {{"Stay here", "", nullptr, -1}, {"Return to " + camp(), "", nullptr, -1}};
         case Party: return {{Battle::Ally::name(), "", nullptr, s32(s.party)}};
         case Return: case Quit: return {{"Yes.", "", nullptr, -1}, {"No.", "", nullptr, -1}};
-        case Config: return {{"Shadows", s.shade > 1 ? "Deep" : s.shade ? "Light" : "Off", nullptr, -1}, {"Scenery texture quality", s.scenery == 2 ? "Very High" : s.scenery ? "High" : "Normal", nullptr, -1}, {"Dark creases", "", nullptr, s.creases}, {"Blur in the distance", "", nullptr, s.blur}, {"Motion blur", "", nullptr, s.motion}, {"Swinging hair and clothes", "", nullptr, s.swing}, {"Names", "", nullptr, s.names}, {"Log", "", nullptr, s.log}, {"Round map", "", nullptr, s.chart}, {"Other people", "", nullptr, s.people}, {"Pictures a second", "", nullptr, s.rate}, {"Max frame rate", s.half ? "30" : "60", nullptr, -1}, {"Sound effects", "", nullptr, s.sound}, {"Controller vibration", "", nullptr, s.vibration}, {"As it was at first", "", nullptr, -1}};
+        case Config: return {{"Shadows", s.shade > 1 ? "Deep" : s.shade ? "Light" : "Off", nullptr, -1}, {"Scenery texture quality", s.scenery == 2 ? "Very High" : s.scenery ? "High" : "Normal", nullptr, -1}, {"Dark creases", "", nullptr, s.creases}, {"Blur in the distance", "", nullptr, s.blur}, {"Motion blur", "", nullptr, s.motion}, {"Swinging hair and clothes", "", nullptr, s.swing}, {"Names", "", nullptr, s.names}, {"Log", "", nullptr, s.log}, {"Round map", "", nullptr, s.chart}, {"Other people", "", nullptr, s.people}, {"Pictures a second", "", nullptr, s.rate}, {"Max frame rate", s.half ? "30" : "60", nullptr, -1}, {"Sound effects", "", nullptr, s.sound}, {"Controller vibration", "", nullptr, s.vibration}, {"Alpha HUD", "", nullptr, s.alphaHud}, {"Stamina", "", nullptr, s.stamina}, {"As it was at first", "", nullptr, -1}};
         case Support: return {{"Fly", "", hero.body && !ground.cells.empty() ? nullptr : "is all one can do here.", !walking}, {"Time of day", sky ? print("%02d:%02d", int(sky.hour), int(sky.hour * 60) % 60) : std::string("-"), nullptr, -1},
                               {"Weather", sky && ::map.head.open ? weather(sky.weather) : "None", nullptr, -1}, {"You are", hero.body ? Folk::people(s.me) : "-", nullptr, -1},
                               {"Battle voice", s.voice ? "2" : "1", nullptr, -1},
@@ -347,6 +363,11 @@ struct Play {
         if (!battle.shieldOn) battle.blocked = battle.boon = 0;
     }
     void apply() {
+        if (settings.stamina != battle.stamina.enabled) {
+            restore();
+            battle.stamina.enabled = settings.stamina;
+            basic = settings.stamina;
+        }
         cues.enabled = settings.sound, cues.second = settings.voice == 1;
         sceneryQuality = settings.scenery, eachFor = settings.half ? 2 : 1;
         if (shadows.deep != (settings.shade > 1)) shadows.deep = settings.shade > 1, shadows.forget();
@@ -436,7 +457,7 @@ struct Play {
         case Quit: close(); if (at == 0) wish = {Wish::End}; break;
         case Config:
             if (at < 2) { change(page, at, 1); break; }
-            if (at == 14) { const Settings old = settings; settings = Settings(); for (unsigned w = 0; w < Armoury::Works; ++w) settings.bars[w] = old.bars[w]; u32 n; const Settings::His *mine = Settings::his(n); for (u32 i = 0; i < n; i++) settings.*mine[i].what = old.*mine[i].what; }
+            if (at == s32(all.size()) - 1) { const Settings old = settings; settings = Settings(); for (unsigned w = 0; w < Armoury::Works; ++w) settings.bars[w] = old.bars[w]; u32 n; const Settings::His *mine = Settings::his(n); for (u32 i = 0; i < n; i++) settings.*mine[i].what = old.*mine[i].what; }
             else { u32 n; bool &is = settings.*Settings::entries(n)[at - 2].what; is = !is; } // They stand in the same order.
             changed = true, apply();
             break;
@@ -448,7 +469,11 @@ struct Play {
         if (page == Config && at < 2) {
             u32 &value = at == 0 ? settings.shade : settings.scenery;
             value = (value + 3 + by) % 3, changed = true, flash = 0, apply();
-        } else if (page == Config && at < 14) choose(page, at);
+        } else if (page == Config) {
+            u32 count;
+            Settings::entries(count);
+            if (at < 2 + s32(count)) choose(page, at);
+        }
         if (page == Party) return choose(page, at);
         if (page != Support) return;
         if (at == 0) wish = {Wish::Land};
@@ -771,16 +796,24 @@ struct Play {
             restore();
             battle.draw(!battle.drawn);
             targeting.focus = battle.drawn ? Targeting::Bar : Targeting::Field;
+            basic = settings.stamina;
             return;
         }
         if (targeting.focus == Targeting::Enemy) {
             if (fresh & (Left | Right)) aim(fresh & Right ? 1 : -1);
-            else if (fresh & Yes) { useSkill(); if (accepted) restore(); }
+            else if (fresh & Yes) {
+                if (basic) {
+                    const int chosen = target;
+                    restore();
+                    aimAt(chosen);
+                    battle.engage(Battle::of(chosen));
+                } else { useSkill(); if (accepted) restore(); }
+            }
             return;
         }
         if (fresh & (Up | Down)) {
             const int mate = battle.ally.with && battle.friend_() ? battle.ally.who : Targeting::None;
-            if (targeting.focus == Targeting::Bar && (battle.skill(action(slot)).rules & Armoury::Heal)) {
+            if (targeting.focus == Targeting::Bar && !basic && (battle.skill(action(slot)).rules & Armoury::Heal)) {
                 if (battle.castingCure()) return;
                 const int current = battle.recipient == Battle::Automatic ? Targeting::None :
                                     battle.recipient == Battle::Myself ? Targeting::Self : mate;
@@ -795,7 +828,7 @@ struct Play {
         if (fresh & (Left | Right)) {
             targeting.member = Targeting::None;
             battle.recipient = Battle::Automatic;
-            if (targeting.focus == Targeting::Bar) slot = bar().next(slot, fresh & Right), tip = 0;
+            if (targeting.focus == Targeting::Bar) moveAction(fresh & Right);
             else aim(fresh & Right ? 1 : -1);
             return;
         }
@@ -810,6 +843,16 @@ struct Play {
         }
         if (battle.recipient != Battle::Automatic) return useSkill();
         if (targeting.focus == Targeting::Bar) {
+            if (basic) {
+                if (!beast(target) || dead(target)) {
+                    targeting.preview(target);
+                    aimAt(-1), aim(0);
+                    if (target < 0) restore(), say("You have no target.", Told);
+                    return;
+                }
+                if (!battle.manualAttack(Battle::of(target))) cues.play(Cues::Refused);
+                return;
+            }
             const auto rules = battle.skill(action(slot)).rules;
             if (rules & Armoury::Heal) {
                 if (!battle.castingCure()) battle.recipient = target == battle.ally.who && target >= 0 ? Battle::Companion : Battle::Myself;
@@ -830,7 +873,7 @@ struct Play {
             if (!battle.can()) return say(battle.armed ? "You have no weapon." : "You carry no weapon. Put one on under Gear.", Told);
             closeAll();
             battle.engage(Battle::of(target));
-            if (battle.foe()) targeting.focus = Targeting::Bar;
+            if (battle.foe()) targeting.focus = Targeting::Bar, basic = settings.stamina;
             return;
         }
         if (away(target) > Reach) return say(std::string(called(target)) + " is too far away.", Told);
@@ -936,6 +979,7 @@ struct Play {
         const f32 size = fmaxf(18, fminf(92, 360 * camera.tall * p.body->tall * p.size * .39f / q[3]));
         // At 5:30 in the recording three crescents turn until the attack begins. The points then face inwards.
         const f32 in = soft(aimed_ / .16f) * calm;
+        if (settings.alphaHud && who == target && beast(who)) return alphaReticle(sx, sy, fminf(size, 58), in);
         for (int i = 0; i < 3; i++) {
             const f32 angle = 3.1415927f + i * 2.0943951f;
             if (striking == 0 || who != target) {
@@ -962,7 +1006,9 @@ struct Play {
         ui.text(U::Small, x + 16, y + 21, name, 0xe2cf8effu, Slant, 1);
         ui.right(U::Middle, x + w - 8, y + 24, print("%u", value).c_str(), White, Slant, 1);
     }
-    void about() { // Himself, in the middle below
+    #include "alpha.h"
+    void about() {
+        if (settings.alphaHud) return alphaVitals();
         gauge(468, 655, "HP", U::Hp, U::HpFlow, self.hp, f32(self.hp) / self.mostHp), gauge(618, 655, "MP", U::Mp, U::MpFlow, self.mp, f32(self.mp) / Battle::MaxMp), gauge(768, 655, "TP", U::Tp, U::TpFlow, self.tp, f32(self.tp) / self.mostTp);
         ui.put(badge(battle.work), 456, 685);
         ui.text(U::Small, 492, 696, print("%s Level: %u", self.work, self.level).c_str(), White);
@@ -974,6 +1020,7 @@ struct Play {
         ui.fill(x + 3, y + 3, w - 6, 1, 0x9a9aa048u), ui.fill(x + 3, y + h - 4, w - 6, 1, 0x9a9aa048u), ui.fill(x + 3, y + 4, 1, h - 8, 0x9a9aa048u), ui.fill(x + w - 4, y + 4, 1, h - 8, 0x9a9aa048u);
     }
     void written() { // The log, on the left below
+        if (settings.alphaHud) return alphaLog();
         panel(30, 450, 402, 226);
         ui.across(36, 456, 74, 19, 0x6c6c72a0u, 0x50505640u), ui.text(U::Small, 47, 470, "General", White, Slant);
         ui.fill(36, 650, 390, 18, 0x54545a90u, 0x2c2c3090u), ui.text(U::Small, 42, 663, "Say", White, Slant);
@@ -991,6 +1038,7 @@ struct Play {
         if (l.state != Leve::Running) return;
         const f32 in = soft((l.since - .4f) / .5f), x = 30, y = 36;
         ui.way.much = in, ui.way.right = -60 * (1 - in);
+        if (settings.alphaHud) return alphaLeve(l);
         ui.across(x + 20, y + 4, 330, 66, 0x08080c90u, 0x08080c00u);
         ui.put(U::Plaque, x, y);
         ui.put(U::Star, x + 54, y + 1), ui.text(U::Small, x + 72, y + 13, l.is().title, Gold, Slant, 1);
@@ -1052,9 +1100,9 @@ struct Play {
             return;
         }
         const struct { const char *name; s32 hp, most, mp; bool down; } all[] = {{self.name, self.hp, self.mostHp, self.mp, battle.fallen}, {Battle::Ally::name(), battle.ally.hp, battle.ally.most, battle.ally.mp, battle.ally.fallen}};
-        ui.across(996, 556, 258, 90, 0x08080c20u, 0x08080ca0u);
+        ui.across(996, settings.alphaHud ? 530 : 556, 258, 90, 0x08080c20u, 0x08080ca0u);
         for (int i = 0; i < 2; i++) {
-            const f32 b = 576 + 42 * i;
+            const f32 b = (settings.alphaHud ? 550 : 576) + 42 * i;
             if (battle.recipient != Battle::Automatic || battle.castingCure()) {
                 if (i == int(battle.cureAlly())) ui.right(U::Small, 1240, b, "Cure", i && !battle.canCureAlly() ? Red : Gold, Slant);
             } else if (targeting.member == (i ? battle.ally.who : Targeting::Self))
@@ -1095,7 +1143,7 @@ struct Play {
         ui.put(U::Mark, x - dot / 2, y - dot / 2, dot, dot);
     }
     void around() { // The round map, on the right above
-        const f32 x = 1150, y = 172, r = 98, scale = .5f, *me = walking ? hero.at : camera.eye, facing = walking ? hero.yaw : camera.yaw;
+        const f32 x = settings.alphaHud ? 1124 : 1150, y = settings.alphaHud ? 132 : 172, r = 98, scale = .5f, *me = walking ? hero.at : camera.eye, facing = walking ? hero.yaw : camera.yaw;
         ui.disc(x, y, r + 5, 22, 0x00000070u);
         if (ui.chart.at) ui.round(x, y, r, 26, 0xfffffff0u, true, me[0], me[2], scale);
         const Leve::Plate &leve = battle.leve.is();
@@ -1121,7 +1169,7 @@ struct Play {
         ui.turned(U::Me, x, y, turned(facing));
         if (runs && far * scale >= leve.around + 8) { const f32 k = fminf(1, (r - 10) / far); ui.put(U::Leve, x + lx * k - 9, y + ly * k - 9, 18, 18); }
         ui.centred(U::Middle, x, y - r + 12, "N", 0xc8503cffu, Slant);
-        if (!sky) return;
+        if (!sky || settings.alphaHud) return;
         const bool day = sky.hour >= 6 && sky.hour < 18;
         ui.put(U::Moon, 1146, 34, faded(~0u, day ? .45f : 1)), ui.put(U::Sun, 1174, 34, faded(~0u, day ? 1 : .35f));
         ui.text(U::Small, 1206, 45, ::map.head.open ? weather(sky.weather).c_str() : "", White, Slant);
@@ -1145,6 +1193,7 @@ struct Play {
         if (!there(target)) return;
         const f32 in = soft(aimed_ / .25f);
         ui.way.much = in, ui.way.right = 70 * (1 - in);
+        if (settings.alphaHud) return alphaTarget();
         if (beast(target)) {
             const Battle::Foe &f = battle.foes[Battle::of(target)];
             const bool near = battle.gap(f) <= Battle::Reach;
@@ -1202,7 +1251,11 @@ struct Play {
         if (targeting.focus == Targeting::Enemy && targeting.original >= 0 && (!there(targeting.original) || dead(targeting.original)))
             targeting.original = -1, targeting.locked = false;
         tip += step, response += step;
-        slide += (slot % 10 - slide) * (1 - expf(-26 * step));
+        slide += ((settings.alphaHud ? place() : slot) % 10 - slide) * (1 - expf(-26 * step));
+        // The alpha takes the bar and the gauges away while he strikes.
+        const auto busy = [](int act) { return hero.busy(act); };
+        const bool strikes = settings.alphaHud && settings.stamina && battle.casting() < 0 && (battle.blow >= 0 || busy(Body::Able) || busy(Body::Boon));
+        aside_ = fmaxf(0, fminf(1, aside_ + (strikes ? step / .15f : -step / .2f)));
         said_ = fmaxf(0, fminf(.22f, said_ + (battle.drawn && targeting.focus != Targeting::Field ? step : -1.4f * step)));
         health.update(float(self.hp) / self.mostHp, step);
         if (there(target) && beast(target)) {
@@ -1328,6 +1381,8 @@ struct Play {
         }
     }
     void skills() { // The bar over the gauges, as it is there when the weapon is drawn
+        if (settings.alphaHud) return alphaActions();
+        if (settings.stamina && battle.drawn && !battle.fallen) staminaGauges();
         if (said_ <= 0) return;
         const f32 in = soft(said_ / .22f), x = 509, y = 609, gap = 44;
         ui.way.much = in, ui.way.down = 16 * (1 - in);
@@ -1374,6 +1429,12 @@ struct Play {
         const f32 sx = x + gap * slide, beat = .7f + .3f * sinf(clock * 6);
         ui.put(U::Weapon, 442, y - 17);
         ui.right(U::Small, 436, y + 6, print("%u", slot / 10 + 1).c_str(), Gold);
+        if (basic) {
+            ui.put(U::Select, 434, y - 28, 56, 60);
+            ui.centred(U::Small, 461, y - 35, targeting.focus == Targeting::Enemy ? "Choose enemy" : "Attack", Gold, Slant);
+            ui.way = {};
+            return;
+        }
         ui.put(U::Select, sx - 28, y - 30, 56, 60, faded(~0u, beat));
         if (targeting.focus == Targeting::Enemy) ui.centred(U::Small, sx, y - 35, "Choose enemy", Gold, Slant);
         else if (battle.recipient != Battle::Automatic || battle.castingCure())

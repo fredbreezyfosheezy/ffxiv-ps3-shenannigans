@@ -13,6 +13,25 @@ What a monster can do, how much a blow hurts and who wins was never in the game'
 | Where they live, by Cedarwood | The server's tables. There they are of level 26 to 33. Here they are of 9 to 14, so that a lancer of level 11 can fight them |
 | Damage, misses, critical hits, daze, experience for a dodo, and Old Stumpfoot | Ours |
 
+## Optional stamina
+
+Start → Configuration → Stamina. This works with either HUD. Off gives the usual auto-attack. On gives manual normal attacks. With an enemy selected, press ✕ to draw and open the bar. Wait for the draw, step into reach and press ✕ for each blow. Attack sits just before the first equipped action. Use → to reach the skills, ← from the first to return. The extra command takes no saved slot. Allies and enemies keep their own timing.
+
+[Patch 1.18](https://forum.square-enix.com/ffxiv/threads/17007) replaced stamina and manual normal attacks with auto-attack. A [2010 guide preserved on Lowyat](https://forum.lowyat.net/topic/1554742/%2B2000) describes independent weapon and shield gauges. [4Gamer’s beta report](https://document.4gamer.net/games/092/G009287/20100630075/) describes about two seconds between sword attacks and illustrates five slashes or eight stabs. [Gamer Escape at E3](https://gamerescape.com/2010/06/16/e3-wrap-up-day-1/) estimated a 30 second refill from empty and described a cost marker. These are early observations from different builds. They do not identify the exact version of the screenshots.
+
+The screenshots are from the alpha, which worked differently from the reports above. [4Gamer](https://www.4gamer.net/games/092/G009287/20100713064/) says the alpha had an action gauge and a separate effect gauge, which the beta made into one. [GAME Watch](https://game.watch.impress.co.jp/docs/news/360223.html) played it. ps3/stamina.h now follows the alpha. Times come from [a recording of it](https://www.youtube.com/watch?v=-6oiev4WTuc), read picture by picture on January 1, 2027.
+
+| What | Here | From |
+| --- | --- | --- |
+| The action gauge must be full for an action and is then empty | the same | Recording and reports |
+| Time to fill | 4.25 s | Recording, two stretches. 7.2 s while weakened after a raise, which the viewer does not have |
+| Effect gauge | three steps of 2.4 s each, gone with the action | Recording. Some stretches with a full gauge show no step, and some show them during a held spell. We let it climb whenever the gauge is full and the weapon drawn |
+| What a step is worth | 15% more damage or healing, 4% more misses | Ours. The reports only say stronger and less accurate |
+| The shield's own gauge | same times, for Phalanx and Aegis Boon | It has its own strip and steps in the pictures. Times and the choice of actions are ours |
+| Spells | keep the gauge until they are cast, and then it is empty | The cast bar stands in the gauge's place there. In the alpha a finished spell waited for a second press. Here it goes off by itself |
+
+A stopped spell costs nothing. Recast, TP, MP, range, animation and equipment checks still apply. Turning the weapon away loses the steps. The option is independent of Alpha HUD. The Mac check in ps3/desk/stamina.cpp covers the rules at 30, 60 and 120 Hz.
+
 ## Equipment
 
 The weapon makes the class, see [equipment](equipment.md) for the gladiator and how to add another one. This page is about the lancer and what all of them share.

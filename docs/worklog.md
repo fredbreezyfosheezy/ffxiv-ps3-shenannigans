@@ -10,6 +10,32 @@ Write a line here before you change something, and take it out when you are done
 | --- | --- | --- | --- |
 | Nobody | | | |
 
+### January 1, 2027, the alpha's screen and stamina again (Claude)
+
+Start → Configuration, Alpha HUD and Stamina both on. The HUD uses the alpha's plates, signs and gauge frame from the install, see interface.md for what had to be drawn. Stamina follows the alpha now and no longer the beta: a full gauge for every action, three steps of the effect gauge. See battle.md for what was measured and what is ours. Needs the new ui.ui, which takes 512 KB more video memory. On branch alpha-hud-fidelity, not committed, together with Codex's uncommitted work.
+
+Stamina, actions, targeting, feedback, gear, leve, travel and hits passed on the Mac. Drew alpha.h at the desk with sample values and compared it with the three pictures (work/scratch/claude-alpha/render.py and side.py). Built both viewers, with the two known unused warnings. Staged EBOOT.BIN and ui.ui, the other 18 files unchanged. battle.h itself was only compiled, its use of the gauges was not tested. Docker offline. No RPCS3, transfer or console run. Check first: video memory in Limsa, the circle on large and small beasts, the fading with quick strikes, and whether a fight is still fair with one action every 4.25 s.
+
+### January 1, 2027, optional stamina and Fly (Codex)
+
+Start → Configuration → Stamina. Independent of Alpha HUD. Confirm an enemy, then ✕ for each normal strike. See battle.md for sources and estimates. Both builds include the earlier Alpha HUD pack changes. No pack change for stamina itself.
+
+Stamina passed at 30, 60 and 120 Hz. Also checked Actions, targeting, feedback, gear, leves, travel, isolated button presses, saved switches and a sample HUD layer. Checked Fly shell syntax and compared its new work/Viewer.elf. Signed the console build and compared all 20 staged files. Existing unused skipped, waitRsx and toLocal warnings. No full desk render, RPCS3, transfer or console run. Check manual strikes after drawing, blue with a shield, and turning Stamina off to resume auto-attack.
+
+### January 1, 2027, optional Alpha HUD (Codex)
+
+Start → Configuration → Alpha HUD, off by default. See interface.md for the layout and live timers. No stamina rules added. Nine installed sprites bring ui.ui to 122. Use it together with the new viewer. The scratch mine build and separate interface build produced identical UI packs. Earlier sprite names and the effect schedule are unchanged.
+
+Mac checks passed for Actions, targeting, feedback, leves, gear, travel and hits. Checked the switch, reset and settings round trip in isolation. Inspected the isolated HUD layer with sample combat values. Built and signed the console viewer with the existing unused waitRsx and toLocal warnings. Compared all 20 staged files for Lower La Noscea and Central Thanalan. Docker offline. No full desk render, RPCS3, transfer or console run. Check the bottom edge on the TV, the party beside the target and a skill on cooldown.
+
+### January 1, 2027, action gauge preview (Codex)
+
+See retail.md for the surviving widget name and measurements. Open work/scratch/alpha-icons/gauges.html locally. Offline Chrome checked the captured reset view, Space comparison and all twelve strips at empty, 35 percent and full. This uses screenshot pixels. No verified stamina texture or rules. No viewer change, pack, build or console test.
+
+### January 1, 2027, early HUD icons (Codex)
+
+Matched both leve cards and six small icons against the install. See retail.md for IDs and uncertain matches. Compared decoded sheets and checked all 14 embedded images in work/scratch/alpha-icons/index.html. No viewer or pack changes. No build or console test. Stamina remains open.
+
 ### January 1, 2027, party cursor and locked camera (Codex)
 
 Traced the party display states and TPS lock in the local executable. Party browsing and Cure move the marker independently of the main lock. The camera tracks two points and allows orbit input. See retail.md for the remaining assumptions. Mac targeting and camera checks passed at 30 and 60 Hz, plus travel, Actions, Gear, leve and isolated pad checks. Signed the console build with the existing unused waitRsx and toLocal warnings. Compared all 20 staged files. No packs changed. Docker offline. No desk render, RPCS3, transfer or console run. Check party cancel while locked, full orbit, close zoom and walls.
