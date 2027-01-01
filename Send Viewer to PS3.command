@@ -11,7 +11,7 @@ again(){ stop "$1 (work/results/build-console.log)"; }
 sum(){ md5 -q "$1"; }
 
 echo "1/3 Building for the console"
-build "-DREAL_PS3 -DSELF_TEST -DTHEN_FLY" "$CONSOLE/Viewer.elf" "$LOG" || { tail -15 "$LOG"; again "the build failed"; }
+build "-DREAL_PS3" "$CONSOLE/Viewer.elf" "$LOG" || { tail -15 "$LOG"; again "the build failed"; }
 mkdir -p "$U"
 make_self_npdrm "$CONSOLE/Viewer.elf" "$U/EBOOT.BIN" "$CONTENT" >>"$LOG" 2>&1 && [ -s "$U/EBOOT.BIN" ] || again "signing failed"
 copy(){ cp -c "$1" "$2" 2>/dev/null || cp "$1" "$2"; } # On APFS a copy like this takes no room.
@@ -53,6 +53,6 @@ else
   for f in $files EBOOT.BIN; do echo "$f $(sum "$U/$f")"; done > "$SENT"
   echo; echo "Done. On the PS3, install MapViewer.pkg with Package Manager, then start \"1.23b Map Viewer\"."
 fi
-echo "It first shows some views and times them, about five minutes. START skips that. Then you can walk around. After that, open"
+echo "Play starts without the timed views. To get the log afterwards, open"
 echo "Get PS3 Results.command here."
 echo; echo "You can close this window."

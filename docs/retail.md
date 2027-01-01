@@ -352,3 +352,7 @@ Checked 207 GTEX sheets under client/sqwt and 9,960 readable textures in data/1C
 ## Medicine icons
 
 January 1, 2027, starting from 7447c89. Checked five item icons against the local 1.23b install. In Potion, Hi-Potion, Ether, Hi-Ether and Elixir order, the item IDs in the local Bahamut table are 3020001, 3020002, 3020101, 3020102 and 3020201. Their icon numbers are 60019, 60020, 60023, 60024 and 60027. The textures at 0x1c5f0013, 0x1c5f0014, 0x1c5f0017, 0x1c5f0018 and 0x1c5f001b are packed at 44 × 44. The sheet still fits in 896 rows, with 895 used. The buttons, kit, recovery amounts, timing, earlier skill levels and attack costs are local choices.
+
+## Timed guard impact
+
+January 1, 2027. Starting from 3271498, verified again with the 98-clip pack after 7f5aba2. The Bronze Hoplon table client/chara/wep/w031/equ/e008/top_snd/0000 points to 0x8a290002 at byte 4. Stream 0 decoded to 18,944 mono samples at 22,022 Hz. The packed samples matched exactly. This identifies the shield bank. The retail selection for a successful guard remains unconfirmed.

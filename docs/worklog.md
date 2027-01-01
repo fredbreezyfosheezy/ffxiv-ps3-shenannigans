@@ -8,7 +8,26 @@ Write a line here before you change something, and take it out when you are done
 
 | Who | Since | What | Files |
 | --- | --- | --- | --- |
-| Codex | January 1 | Timed guard feedback | ps3/battle.h, ps3/feedback.h, ps3/play.h, ps3/cues.h, tools/sound.py, docs/equipment.md, docs/retail.md, ps3/desk checks, docs/battle.md, docs/sound.md, docs/sources.md, README.md |
+| Nobody | | | |
+
+### January 1, 2027, timed guard feedback (Codex)
+
+L3 on the warning now gives a gold flash at contact, a short pulse on both motors and an installed Bronze Hoplon impact. Try a second blow without guarding to compare. The retail sound choice is unconfirmed. Local mixer preview in work/scratch/parry/guard.wav.
+
+Checked isolated effects and mine builds, desk flash preview, eleven Mac checks, hits, three syntax checks and both builds. The newer Actions back build already includes these changes. Verified its sources, signature header and all 20 staged files. Rechecked the buttons with sanitizers at 30, 60 and 120 Hz and mixed all 98 current clips. Guard samples match the install. No RPCS3, transfer or console run. Check rumble and sound balance on hardware.
+
+
+### January 1, 2027, Actions & Traits back button (Codex)
+
+Circle on the bar returns to the last list row and category after placement. It still cancels a move first. The hint now says Back to list. Tested the extracted editor with the real ActionBar under sanitizers for all three classes and Items, including placement, cancel and exit.
+
+Both builds, four syntax checks, twelve Mac checks, hits and both desk patches passed. Verified all 20 staged files including the signed viewer with the Cedarwood and Johnny changes. No packs or saves changed. No visual, emulator or console run or transfer.
+
+### January 1, 2027, straight to Cedarwood (Codex)
+
+Console play skips the timed views. Both play builds prefer Lower La Noscea. On Support Desk → You are, arrows cycle and ✕ restores Johnny. His skin and eye material has a paler tint in wear(). Check the face and eyes in daylight. No packs changed.
+
+Four PPU syntax checks, both builds, twelve Mac checks, hits and both desk patches passed. Tested extracted startup, selector and tint logic under sanitizers with four map lists and all 21 choices. Signed and verified 20 staged files. Map list and saves untouched. Docker unavailable. No visual check, RPCS3, transfer or console run.
 
 ### January 1, 2027, Cedarwood wildlife (Codex)
 

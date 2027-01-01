@@ -15,7 +15,8 @@ struct Settings {
     u32 shade = 2; // Shadows: none, light or deep
     bool creases = false, blur = false, motion = true, swing = true, names = true, log = true, chart = true, people = true, rate = false, half = false, sound = true, vibration = true, alphaHud = false, stamina = false;
     u32 voice = 0, closeSound = 1;
-    u32 me = 3; // Which one of the cast he is
+    static constexpr u32 Johnny = 3; // His place in CAST in tools/chara.py
+    u32 me = Johnny;
     u32 level = 11, exp = 4859; // What he has reached by fighting
     u32 caneLevel = 10, caneExp = 0;
     u32 work = 0, swordLevel = 10, swordExp = 0; // What he is, and how far he is as a gladiator.
@@ -426,7 +427,7 @@ struct Play {
             else if (t == "Gear") gearAngle = 0, open(Gear);
             else if (t == "Journal") open(Journal);
             else if (t == "Party") open(Party);
-            else if (t == "Actions & Traits") category = battle.work, section = column = carrying = 0, notice = nullptr, open(Actions);
+            else if (t == "Actions & Traits") category = battle.work, section = listRow = column = carrying = 0, notice = nullptr, open(Actions);
             else if (t == "Map") { const f32 *p = walking ? hero.at : camera.eye; view.x = p[0], view.z = p[2], view.scale = .5f, open(Map); }
             else if (t == "Teleport") { s32 n = 0; for (u32 i = 0; i < names.size(); i++) if (names[i] == key) n = i; open(Teleport, n); }
             else if (t == "Return") open(Return, 1);
@@ -494,7 +495,13 @@ struct Play {
             else { u32 n; bool &is = settings.*Settings::entries(n)[at - 2].what; is = !is; } // They stand in the same order.
             changed = true, apply();
             break;
-        case Support: if (at == 0) wish = {Wish::Land}; else change(page, at, 1); break;
+        case Support:
+            if (at == 0) wish = {Wish::Land};
+            else if (at == 3) {
+                if (hero.body && settings.me != Settings::Johnny && cast.bodies.size() > Settings::Johnny)
+                    settings.me = Settings::Johnny, changed = true, wish = {Wish::Body, settings.me};
+            } else change(page, at, 1);
+            break;
         default: break;
         }
     }
@@ -709,7 +716,7 @@ struct Play {
     }
 
     // The list remembers its class and row while the cursor is on the bar.
-    unsigned category = 0, section = 0, column = 0, carrying = 0, origin = 0, originalColumn = 0;
+    unsigned category = 0, section = 0, listRow = 0, column = 0, carrying = 0, origin = 0, originalColumn = 0;
     const char *notice = nullptr;
     static unsigned library(unsigned work, unsigned row) {
         // The icon order in a save differs from the order in which a gladiator learns.
@@ -724,9 +731,11 @@ struct Play {
     }
     void editActions(unsigned fresh) {
         notice = nullptr;
+        if (section < 5) listRow = section;
         if (fresh & No) {
-            if (!carrying) return close();
-            section = origin, column = originalColumn, carrying = 0;
+            if (carrying) section = origin, column = originalColumn, carrying = 0;
+            else if (section >= 5) section = listRow;
+            else close();
             return;
         }
         if (fresh & (Up | Down)) {
@@ -745,7 +754,7 @@ struct Play {
         if (section < 5) {
             const unsigned id = library(category, section);
             if (!available(id)) { notice = "This action is unavailable."; return; }
-            carrying = id, origin = section, originalColumn = column;
+            carrying = id, origin = listRow = section, originalColumn = column;
             unsigned pos = bar().find(id);
             if (pos == ActionBar::Size) pos = bar().find(0);
             section = 5 + pos / 10, column = pos % 10;
@@ -846,7 +855,7 @@ struct Play {
         ui.put(U::Cross, 142, 605, 22, 22);
         ui.text(U::Small, 172, 622, carrying ? "Place or swap" : section < 5 ? items ? "Choose item" : "Choose action" : !selected ? "Empty" : ActionBar::item(selected) ? "Remove item" : ActionBar::owner(selected) == battle.work ? "Move action" : "Remove additional", White);
         ui.put(U::Circle, 390, 605, 22, 22);
-        ui.text(U::Small, 420, 622, carrying ? "Cancel" : "Back", White);
+        ui.text(U::Small, 420, 622, carrying ? "Cancel" : section >= 5 ? "Back to list" : "Back", White);
         ui.text(U::Small, 678, 622, section < 5 ? "Left / Right   Classes and items" : "Left / Right   Choose slot", Pale);
     }
     // Only an explicit Attack press can start a hold. Drawing, opening the bar and confirming a party member never strike on release.
@@ -2141,7 +2150,7 @@ struct Play {
                 ui.text(U::Small, 522, 516, "L3   Guard just before a blow lands.", White);
             }
             break;
-        case Support: window(90, 92, 400, tall + 26, "Support Desk"), list(o.page, all, o.at, 102, 120, 376, 26, front), ui.text(U::Small, 112, 124 + 26 * all.size(), "Left and right change what is chosen.", Grey, Slant); break;
+        case Support: window(90, 92, 400, tall + 26, "Support Desk"), list(o.page, all, o.at, 102, 120, 376, 26, front), ui.text(U::Small, 112, 124 + 26 * all.size(), o.at == 3 ? "Left/right to cycle. X for Johnny." : "Left and right change what is chosen.", Grey, Slant); break;
         case Return: question(o.page, "Do you wish to return?", {all[0].text, all[1].text}, o.at, 640, 400, 300, front); break;
         case Quit: question(o.page, "Do you wish to leave the game?", {all[0].text, all[1].text}, o.at, 640, 400, 300, front); break;
         default: break;

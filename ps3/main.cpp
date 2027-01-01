@@ -26,7 +26,7 @@
 //   triangle      large map        square   walk or fly        select   everything that lies over the picture, on and off
 //
 // Built with -DSELF_TEST it first draws two spots of every map, says how long each takes and saves what it sees as
-// pictures. Then it ends, or with -DTHEN_FLY as well, as on the console, hands over the controls.
+// pictures. Then it ends, or with -DTHEN_FLY as well, hands over the controls.
 #include <malloc.h>
 #include <math.h>
 #include <stdarg.h>
@@ -1659,6 +1659,11 @@ static void __attribute__((unused)) wear(u32 who) { // Turns him into another on
     if (!hero.body) return;
     hero.body->disarm();
     poses.drop(hero), hero.body = cast.bodies[play.settings.me = who % cast.bodies.size()];
+    // Part zero covers the face and exposed skin in both outfits. Undo the lift when changing bodies.
+    const bool johnny = play.settings.me == Settings::Johnny;
+    hero.tint[0][0] = johnny ? 1.06f : 1.f;
+    hero.tint[0][1] = johnny ? 1.09f : 1.f;
+    hero.tint[0][2] = johnny ? 1.13f : 1.f;
     hero.act.which = -1, hero.manner = Body::Peace, hero.last.clear(), hero.held.clear(), hero.strands.clear(), hero.once = -1;
     for (int c = 0; c < Body::Clips; c++) hero.time[c] = fmodf(hero.time[c], fmaxf(1, hero.how().length(c)));
     battle.drawn = false, battle.inHand = 0, battle.engaged = battle.blow = -1;
@@ -1699,15 +1704,18 @@ static int finish(int code) {
     return code;
 }
 
-// Whoever does not want to watch the test presses START, and it goes on with the first map.
+#ifdef SELF_TEST
+// START skips the timed views in a combined test and play build.
 static bool skipped = false;
-static void __attribute__((unused)) polled() {
+static void polled() {
     sysUtilCheckCallback();
 #if defined THEN_FLY && defined REAL_PS3
     padData now = {};
     if (ioPadGetData(0, &now) == 0 && now.len && now.BTN_START) running = false, skipped = true;
 #endif
 }
+
+#endif
 
 int main() {
 #ifdef REAL_PS3
@@ -2159,7 +2167,10 @@ int main() {
     battle.leve = {}, play.keeps = true;
     if (play.settings.leve) battle.leve.take(play.settings.leve - 1);
     u32 at = 0, tried = 0;
-    for (u32 i = 0; i < names.size(); i++) if (names[i] == "limsa") { at = i; break; }
+    for (u32 i = 0; i < names.size(); i++) {
+        if (names[i] == "lower-la-noscea") { at = i; break; }
+        if (names[i] == "limsa") at = i;
+    }
     for (; tried < names.size(); tried++) {
         curtain(at);
         if (open(at)) break;

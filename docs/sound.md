@@ -10,6 +10,10 @@ The effects builder reads `work/sounds/tab.wav` for Move and `work/sounds/ffxiv-
 
 An accepted action chimes when it starts, including a queued action or a released attack. Refusal keeps its own cue. Menu navigation, bar movement and row changes use Move. Back, camera lock and the menu close setting are unchanged.
 
+## Timed guard
+
+A successful L3 guard uses clip 81 in effects.pcm. It replaces the hurt voice even without a shield. The sound comes from the Bronze Hoplon table. Its assignment here is our choice. See retail.md. Earlier packs without that entry leave the sound silent.
+
 ## Files
 
 The SEDBSSCF files used here are little-endian. At 0x34 is the stream count, at 0x3c a pointer to the table of stream offsets. At the first offset are seven 32-bit words for byte count, channels, sample rate, codec, two loop fields and the size of the extra header. Data follows 32 bytes plus that size.
@@ -60,7 +64,7 @@ Still to identify are the ground under his feet, positional ambience, which voic
 
 K'rhesa uses the other voice bank for attacks and pain. Her own footsteps sound within 8 m. Her strong thrust uses the Vorpal cast and impact. Drawing and putting away are silent. Both fighters use the same swing frames, including frame 10 on the second attack. A beast can cry out when she hits it. Specials use the beast’s call and strike.
 
-The extra SFX4 clips at 61 and 62 use UI bank 03/5B/00 slots 08 and 05 for refusal and leve payout. These assignments are provisional. Older 61-clip packs use Back and Accept instead. The pending mask has one unused bit left.
+The extra SFX4 clips at 61 and 62 use UI bank 03/5B/00 slots 08 and 05 for refusal and leve payout. These assignments are provisional. Older 61-clip packs use Back and Accept instead. Two 64-bit masks hold pending sounds.
 
 Johnny now starts with voice 1 and K’rhesa with 2. An older saved voice choice reverses once. Saving writes voicePair 1 so it stays put on later loads. Check attacks and pain for both.
 

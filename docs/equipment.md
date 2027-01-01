@@ -150,7 +150,7 @@ A shield catches one blow in five from the front, seven in ten with Aegis Boon, 
 ## What is missing
 
 - **The skills of the gladiator have no light of their own**, only that of the hit (`dkpa_zan`, the cut all fights share). `tools/particles.py` reads the schedules of Phalanx and Rampart. In those of Fast Blade and Savage Blade it stops at models it has no pictures for, and in Aegis Boon at a link between generators.
-- No sound for a block, and none for drawing or putting away.
+- Only a timed guard plays the Hoplon sound. Passive blocks, drawing and putting away still have no dedicated cue.
 - One weapon for each class, and no inventory to choose from.
 - K'rhesa is always a lancer.
 

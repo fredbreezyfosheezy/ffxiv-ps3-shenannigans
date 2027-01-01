@@ -120,6 +120,8 @@ Fred saw plastic-looking faces. In tools/chara.py the fs material used the full 
 | Cap, coat, gloves, boots | e013, the coat in colouring 6, all without their extra pieces |
 | Trousers, belt | e005, `pch` e006 |
 
+In play, `wear()` lifts Johnny’s skin tint by 6% red, 9% green and 13% blue for a paler, less yellow complexion. This is an estimate from Fred’s feedback. It affects part zero, including the eyes, in both outfits. Other bodies get the normal tint again.
+
 The colours are by eye. **Not as in the recording:** his collar is dark here and light olive there, the skirt has diamonds in two tones and there it has one, and which of the faces f001 to f008 is his is a guess.
 
 **Hair and cap, December 31.** The hair through his face came from the cap, as Fred thought: hair that a cap covers was cut at the cap's rim, and pieces of it stuck out in front. `tuck()` in `tools/chara.py` now leaves out only what is really inside the cap. Without the cap he has all his hair.
