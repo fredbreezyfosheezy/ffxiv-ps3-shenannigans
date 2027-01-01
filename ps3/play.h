@@ -97,7 +97,7 @@ struct Settings {
 struct Play {
     typedef Ui U;
     // Buttons, one bit each
-    enum Key { Up = 1, Down = 2, Left = 4, Right = 8, Yes = 16, No = 32, Menu = 64, Hide = 128, Chart = 256, Fly = 512, Arm = 1024, Lock = 2048, Arrows = 4 };
+    enum Key { Up = 1, Down = 2, Left = 4, Right = 8, Yes = 16, No = 32, Menu = 64, Hide = 128, Chart = 256, Fly = 512, Arm = 1024, Lock = 2048, Brace = 4096, Arrows = 4 };
     enum Page { Main, Attributes, Actions, Teleport, Places, Return, Config, Support, Quit, Map, Asking, Gear, Journal, Party, Leves, Offer, Hard, Reward, Items, Inventory, Pages };
     enum : Colour { White = 0xf6f5f0ffu, Gold = 0xf0e8b8ffu, Pale = 0xc9c6b6ffu, Grey = 0x85858cffu, Told = 0x8f8cffffu, Hello = 0xa06ee6ffu, Said = 0xe6e4dcffu, Green = 0x74f084ffu, Red = 0xf08c84ffu, Beast = 0xf2d878ffu, Foul = 0xf8a070ffu, Did = 0xeee6a0ffu, Suffered = 0xf07c88ffu };
     static constexpr f32 Slant = .2f, Reach = 5, Sight = 24;
@@ -143,7 +143,9 @@ struct Play {
     u32 place() const { return settings.stamina ? basic ? 0 : slot + 1 : slot; }
     u32 slot = 0;                 // Which skill is chosen
     // What he asked for a little too early. It goes off as soon as his hands and the gauge allow it.
-    struct Asked { f32 left = 0; bool basic = false; u32 slot = 0; Battle::Recipient who = Battle::Automatic; } wanted;
+    struct Asked { f32 left = 0; bool basic = false; u32 slot = 0; Battle::Recipient who = Battle::Automatic; int charge = 0, target = -1; } wanted;
+    bool refusedShield = false;
+    int refusedCost = 1;
     f32 refused_ = 9;             // Seconds since the gauge was not enough
     f32 slide = 0, raised = 0, beside = 0, said_ = 0, tip = 9; // Where its frame is on its way there, how far the bar is open, how much is seen of the gauges beside the target, how long there has been a tip, and since it changed
     std::string settingsPath, key; // key: the map's file name without its end
@@ -371,6 +373,7 @@ struct Play {
     void apply() {
         if (settings.stamina != battle.stamina.enabled) {
             restore();
+            battle.stamina.stop(), wanted = {};
             battle.stamina.enabled = settings.stamina;
             basic = settings.stamina; // He keeps his choice after that, also when he puts the weapon away.
         }
@@ -541,7 +544,7 @@ struct Play {
             if (i != Targeting::None) cues.play(Cues::Target);
         }
     }
-    void letGo() { targeting = {}, wanted = {}, battle.recipient = Battle::Automatic, aimAt(-1), battle.engaged = -1; }
+    void letGo() { targeting = {}, wanted = {}, battle.stamina.cancel(), battle.recipient = Battle::Automatic, aimAt(-1), battle.engaged = -1; }
     void restore() { targeting.member = Targeting::None, battle.recipient = Battle::Automatic; }
     bool opposed() const { return there(target) && beast(target) && !dead(target); } // Whether he has an enemy in mind
     void aim(int by) {
@@ -603,7 +606,7 @@ struct Play {
     void act(const Asked &a) {
         const s32 foe = Battle::of(target);
         if (a.basic) {
-            if (!battle.manualAttack(foe)) cues.play(Cues::Refused);
+            if (!battle.manualAttack(foe, a.charge)) cues.play(Cues::Refused);
             return;
         }
         const u32 which = action(a.slot), rules = battle.skill(which).rules;
@@ -615,12 +618,12 @@ struct Play {
         else if (rules & Armoury::Heal && friendly(target)) back(); // The cast knows whom it is for.
     }
     // With stamina a press counts that comes a moment too early. Much too early the gauge flashes red.
-    void ask(Battle::Recipient who = Battle::Automatic) {
-        const Asked a = {0, basic, slot, who};
+    void ask(Battle::Recipient who = Battle::Automatic, int charge = 0) {
+        const Asked a = {0, basic, slot, who, charge, target};
         const s32 foe = Battle::of(target);
         const u32 which = basic ? u32(Battle::Skills) : action(slot);
         wanted = {};
-        const f32 until = settings.stamina ? battle.until(which) : 0, again = basic ? 0 : battle.again[which], wait = fmaxf(until, again);
+        const f32 until = settings.stamina ? battle.until(which, charge) : 0, again = basic ? 0 : battle.again[which], wait = fmaxf(until, again);
         bool early = wait > 0 && again <= Battle::Soon;
         if (early && basic) early = battle.gap(battle.foes[foe]) <= Battle::Reach;
         else if (early) { // Whatever else is missing he hears at once.
@@ -630,7 +633,12 @@ struct Play {
             battle.recipient = before, early = !wrong || !*wrong;
         }
         if (!early || !settings.stamina) return act(a);
-        if (wait > Battle::Soon) { refused_ = 0, cues.play(Cues::Refused); return; }
+        if (wait > Battle::Soon) {
+            refusedShield = !basic && Stamina::shielded(battle.skill(which));
+            refusedCost = basic ? Stamina::price(charge) : Stamina::cost(battle.skill(which));
+            refused_ = 0, cues.play(Cues::Refused);
+            return;
+        }
         wanted = a, wanted.left = wait + .2f;
         battle.recipient = Battle::Automatic; // He has chosen.
     }
@@ -639,10 +647,10 @@ struct Play {
         wanted.left -= step;
         const u32 which = wanted.basic ? u32(Battle::Skills) : action(wanted.slot);
         if (!battle.drawn || battle.fallen || talking() || !opened.empty() || wanted.left <= 0) { wanted = {}; return; }
-        if (battle.until(which) > 0 || (!wanted.basic && battle.again[which] > 0)) return;
+        if (battle.until(which, wanted.charge) > 0 || (!wanted.basic && battle.again[which] > 0)) return;
         const Asked a = wanted;
         wanted = {};
-        if (opposed() || (!a.basic && battle.skill(which).rules & Armoury::Alone)) act(a); // If it has fallen meanwhile there is nobody to hit.
+        if ((a.target == target && opposed()) || (!a.basic && battle.skill(which).rules & Armoury::Alone)) act(a); // If it has fallen meanwhile there is nobody to hit.
     }
 
     // The list remembers its class and row while the cursor is on the bar.
@@ -779,6 +787,28 @@ struct Play {
         ui.text(U::Small, 420, 622, carrying ? "Cancel" : "Back", White);
         ui.text(U::Small, 678, 622, section < 5 ? "Left / Right   Change class list" : "Left / Right   Choose slot", Pale);
     }
+    // Only an explicit Attack press can start a hold. Drawing, opening the bar and confirming a party member never strike on release.
+    void prepare(u32 down, u32 &fresh, f32 seconds) {
+        Stamina &s = battle.stamina;
+        if (s.preparing < 0) return;
+        if (!onBar() || !basic || target != s.preparing || !opposed() || battle.fallen || talking() || !opened.empty() ||
+            (fresh & (No | Up | Down | Left | Right | Menu | Chart | Fly | Arm | Brace))) {
+            s.cancel();
+            fresh &= ~No; // Cancel the preparation and leave the bar open.
+            return;
+        }
+        battle.touched = 0;
+        if (battle.until(Battle::Skills) <= 0) {
+            const int before = s.charge();
+            s.held += seconds;
+            if (s.charge() > before) battle.vibration.pulse(.05f, s.charge() == 2 ? 145 : 80, .1f);
+        }
+        if (!(down & Yes)) {
+            const int held = s.charge();
+            s.cancel();
+            ask(Battle::Automatic, held);
+        }
+    }
     void press(u32 down, f32 seconds) {
         u32 fresh = down & ~last;
         for (int i = 0; i < Arrows; i++) {
@@ -786,6 +816,7 @@ struct Play {
             if (held[i] > .4f) held[i] -= .07f, fresh |= 1 << i;
         }
         last = down;
+        prepare(down, fresh, seconds);
         if (!fresh) return;
         if (battle.fallen) { // He can only get up again, where one comes in.
             if (fresh & Yes && battle.down > 3) cues.play(Cues::Accept), battle.rise(), closeAll(), wish = {Wish::Back};
@@ -855,6 +886,11 @@ struct Play {
             else if (battle.drawn && targeting.bar) targeting.bar = false;
             else if (selected(target) || battle.foe()) letGo();
             else if (battle.drawn && !battle.fighting()) battle.draw(false);
+            return;
+        }
+        if ((fresh & Brace) && settings.stamina && battle.drawn && battle.recipient == Battle::Automatic) {
+            if (battle.brace()) wanted = {};
+            else cues.play(Cues::Refused);
             return;
         }
         if (fresh & Lock) {
@@ -930,6 +966,7 @@ struct Play {
                 aim(0);
                 if (!opposed()) say("You have no target.", Told), cues.play(Cues::Refused);
             } else if (!settings.stamina && battle.engaged != Battle::of(target)) battle.engage(Battle::of(target));
+            else if (basic && settings.stamina) wanted = {}, battle.stamina.preparing = target;
             else ask();
         }
     }
@@ -1011,14 +1048,17 @@ struct Play {
             const char *name = him ? self.name : called(i);
             const Battle::Foe *foe = wild ? &battle.foes[Battle::of(i)] : nullptr;
             const bool mate = !him && part(i) == Crowd::Friend, signed_ = him || wild ? battle.leve.state == Leve::Running && (him || Battle::marked(*foe)) : part(i) == Crowd::Clerk;
-            const Colour own = him ? White : mate ? 0xa4dcffffu : wild ? foe->state == Battle::Angry ? Foul : Beast : Green;
+            const Colour own = him ? White : mate ? 0xa4dcffffu : wild ? foe->state == Battle::Angry ? (settings.alphaHud ? Red : Foul) : Beast : Green;
             ui.deepness = i == target ? 0 : z, ui.grown = fmaxf(.62f, fminf(1, 1.12f - far * .022f));
             const U::Size size = ui.grown > .92f ? U::Middle : U::Small;
             ui.grown = size == U::Middle ? 1 : fminf(1, ui.grown * 1.19f);
             if (i == target) ui.grown *= 1 + .22f * (1 - soft(aimed_ / .25f)); // It jumps when he is aimed at.
             x = floorf(x + .5f), y = floorf(y);
-            ui.centred(size, x, y - (him ? 7 : 0), name, faded(i == target && !him && !wild ? 0xb4ffc4ffu : own, much), Slant, 1);
-            if (signed_) { const f32 s = 17 * ui.grown; ui.put(U::Leve, x - ui.wide(size, name, 1) * .5f - s - 5, y - (him ? 7 : 0) - s + 3, s, s, faded(~0u, much)); }
+            const f32 gap = settings.alphaHud ? 0 : 1;
+            ui.centred(size, x, y - (him ? 7 : 0), name, faded(i == target && !him && !wild ? 0xb4ffc4ffu : own, much), Slant, gap);
+            if (signed_) { const f32 s = 17 * ui.grown; ui.put(U::Leve, x - ui.wide(size, name, gap) * .5f - s - 5, y - (him ? 7 : 0) - s + 3, s, s, faded(~0u, much)); }
+            // In the alpha the names stand alone. HP is already beside the target and the party.
+            if (settings.alphaHud) { ui.deepness = 0, ui.grown = 1; continue; }
             if (mate) thin(x - 38, y + 7, 76, f32(battle.ally.hp) / battle.ally.most, 0xf0a4acffu, much);
             if (him) thin(x - 38, y, 76, f32(self.hp) / self.mostHp, 0xf0a4acffu, much);
             if (wild && (i == target || foe->hp < foe->most || foe->state == Battle::Angry)) thin(x - 34, y + 7, 68, f32(foe->hp) / foe->most, 0xe85a64ffu, much);
@@ -1154,7 +1194,8 @@ struct Play {
         ui.centred(U::Large, 640, 166, s.c_str(), faded(l.state == Leve::Won ? 0xffe9a8ffu : 0xd8b0b0ffu, much), Slant, 1);
         ui.across(640 - w / 2 * out, 180, w / 2 * out, 1, faded(Gold, 0), faded(Gold, much)), ui.across(640, 180, w / 2 * out, 1, faded(Gold, much), faded(Gold, 0));
     }
-    void mates() { // Those who walk together, on the right below
+    void mates() {
+        if (settings.alphaHud) return; // Both are already beside their gauges.
         const Person *p = battle.friend_();
         if (!walking || people.away) return;
         if (!p || !battle.ally.with) {
@@ -1164,9 +1205,9 @@ struct Play {
             return;
         }
         const struct { const char *name; s32 hp, most, mp; bool down; } all[] = {{self.name, self.hp, self.mostHp, self.mp, battle.fallen}, {Battle::Ally::name(), battle.ally.hp, battle.ally.most, battle.ally.mp, battle.ally.fallen}};
-        ui.across(996, settings.alphaHud ? 530 : 556, 258, 90, 0x08080c20u, 0x08080ca0u);
+        ui.across(996, 556, 258, 90, 0x08080c20u, 0x08080ca0u);
         for (int i = 0; i < 2; i++) {
-            const f32 b = (settings.alphaHud ? 550 : 576) + 42 * i;
+            const f32 b = 576 + 42 * i;
             if (battle.recipient != Battle::Automatic || battle.castingCure()) {
                 if (i == int(battle.cureAlly())) ui.right(U::Small, 1240, b, "Cure", i && !battle.canCureAlly() ? Red : Gold, Slant);
             } else if (targeting.member == (i ? battle.ally.who : Targeting::Self))
@@ -1226,7 +1267,8 @@ struct Play {
             } else if (!dead(i) && d < r - 14) {
                 const f32 s = s32(i) == target ? 9 : 7;
                 const Colour c = s32(i) == target ? 0xffffa0ffu : beast(i) ? 0xff8060ffu : part(i) == Crowd::Friend ? 0x9cd8ffffu : 0x68f08cffu;
-                ui.put(U::Dot, x + dx - s/2, y + dy - s/2, s, s, faded(c, (r - 14 - d) / 12));
+                if (settings.alphaHud && beast(i)) ui.put(U::Mark, x + dx - s/2, y + dy - s/2, s, s, faded(~0u, (r - 14 - d) / 12));
+                else ui.put(U::Dot, x + dx - s/2, y + dy - s/2, s, s, faded(c, (r - 14 - d) / 12));
                 if (part(i) == Crowd::Clerk) ui.put(U::Leve, x + dx - 7, y + dy - 7, 14, 14);
             }
         }
@@ -1431,7 +1473,7 @@ struct Play {
             y -= damage ? 16 * fade : 46 * soft(n.age / 1.1f);
             static const Colour colours[] = {0xffffffffu, 0xffe08cffu, 0xff8078ffu, 0xc8d0d8ffu, 0xd8f0ffffu};
             ui.grown = (n.large ? 1.f : .84f) * in;
-            const Colour c = colours[n.look];
+            const Colour c = settings.alphaHud && n.look == Battle::Strong ? 0xffffffffu : colours[n.look];
             x -= ui.wide(U::Large, n.text, 1) * .5f;
             auto draw = [&](const char *text, f32 base) {
                 for (int k = 0; k < 4; k++) ui.text(U::Large, x + (k & 1 ? 1.6f : -1.6f), base + (k & 2 ? 1.6f : -1.6f), text, faded(0x181008ffu, much * .55f), Slant, 1);
@@ -1466,7 +1508,7 @@ struct Play {
             if (has) {
                 const Battle::Skill &s = battle.skill(action(pos));
                 const char *wrong = battle.wrong(action(pos), Battle::of(target));
-                const Colour tint = !wrong || !*wrong ? ~0u : 0x727980ffu;
+                const Colour tint = (!wrong || !*wrong) && battle.stamina.ready(Stamina::shielded(s), Stamina::cost(s)) ? ~0u : 0x727980ffu;
                 ui.put(icon(bar().cells[pos]), cx - 22, y - 22, tint);
                 if (battle.again[action(pos)] > 0) {
                     const float progress = 1 - battle.again[action(pos)] / s.again;
@@ -1490,7 +1532,7 @@ struct Play {
                 if (pos == int(used) && response < .24f)
                     ui.disc(cx, y, 17 + 9 * soft(response / .24f), 8, faded(accepted ? 0xffffdaffu : 0xf04430ffu, .8f * (1 - response / .24f)));
                 if (s.mp) ui.right(U::Small, cx + 9, y + 24, print("%u", s.mp).c_str(), self.mp >= s32(s.mp) ? 0x9ae4f4ffu : 0x7c8c94ffu, Slant);
-                else if (s.tp) ui.right(U::Small, cx + 9, y + 24, print("%u", s.tp).c_str(), self.tp >= s.tp ? 0x9ae4f4ffu : 0x7c8c94ffu, Slant);
+                else if (s.tp) ui.right(U::Small, cx + 9, y + 24, print("%u", battle.tpCost(action(pos))).c_str(), self.tp >= battle.tpCost(action(pos)) ? 0x9ae4f4ffu : 0x7c8c94ffu, Slant);
             }
             ui.text(U::Small, cx + 13, y + 24, print("%d", (i + 1) % 10).c_str(), has ? Pale : Grey, Slant);
             ui.grown = 1;
@@ -1514,7 +1556,8 @@ struct Play {
             const std::vector<std::string> all = ui.lines(U::Small, s.what, 400);
             const f32 h = 44 + 18 * all.size(), t = 571 - h;
             ui.way.much = in * much, panel(480, t, 446, h);
-            ui.text(U::Small, 494, t + 19, s.name, White), ui.text(U::Small, 494, t + 36, (s.mp ? print("%u MP, ready again after %.0f seconds", s.mp, s.again) : s.tp ? print("%u TP, ready again after %.0f seconds", s.tp, s.again) : print("No TP, ready again after %.0f seconds", s.again)).c_str(), Gold, Slant);
+            ui.text(U::Small, 494, t + 19, s.name, White), ui.text(U::Small, 494, t + 36, (s.mp ? print("%u MP, ready again after %.0f seconds", s.mp, s.again) : s.tp ? print("%u TP, ready again after %.0f seconds", battle.tpCost(action(slot)), s.again) : print("No TP, ready again after %.0f seconds", s.again)).c_str(), Gold, Slant);
+            if (settings.stamina) ui.right(U::Small, 912, t + 19, staminaCost(s), Gold, Slant);
             for (size_t i = 0; i < all.size(); i++) ui.text(U::Small, 494, t + 54 + 18 * i, all[i].c_str(), Pale);
         }
         ui.way = {};
@@ -1924,7 +1967,15 @@ struct Play {
         case Reward: reward(all, o.at, front); break;
         case Teleport: window(470, 150, 340, tall, "Teleport"), list(o.page, all, o.at, 482, 178, 316, 26, front); break;
         case Places: window(540, 236, 330, tall, title()), list(o.page, all, o.at, 552, 264, 306, 26, front); break;
-        case Config: window(90, 92, 400, tall, "Configuration"), list(o.page, all, o.at, 102, 120, 376, 26, front); break;
+        case Config:
+            window(90, 92, 400, tall, "Configuration"), list(o.page, all, o.at, 102, 120, 376, 26, front);
+            if (front && o.at == 15) {
+                panel(507, 444, 413, 89);
+                ui.text(U::Small, 521, 465, "Attack", Gold, Slant);
+                ui.put(U::Cross, 522, 473), ui.text(U::Small, 550, 490, "Tap to strike. Hold for a stronger blow.", White);
+                ui.text(U::Small, 522, 516, "L3   Guard just before a blow lands.", White);
+            }
+            break;
         case Support: window(90, 92, 400, tall + 26, "Support Desk"), list(o.page, all, o.at, 102, 120, 376, 26, front), ui.text(U::Small, 112, 124 + 26 * all.size(), "Left and right change what is chosen.", Grey, Slant); break;
         case Return: question(o.page, "Do you wish to return?", {all[0].text, all[1].text}, o.at, 640, 400, 300, front); break;
         case Quit: question(o.page, "Do you wish to leave the game?", {all[0].text, all[1].text}, o.at, 640, 400, 300, front); break;

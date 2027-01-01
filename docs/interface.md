@@ -6,22 +6,32 @@ What lies over the picture: `tools/ui.py` makes its pictures, `ps3/ui.h` puts th
 
 Start → Configuration → Alpha HUD. Press ✕ and close the menu. The choice is saved as `alphaHud` in settings.txt. Old settings and a reset leave it off. Use the matching EBOOT.BIN and ui.ui even with the option off.
 
-The layout in ps3/alpha.h was measured on the [early screenshots](retail.md#early-action-gauges) on a 1280 by 720 screen. The class and experience line and the map clock are hidden. The latency display at the lower left of the pictures is left out, because there is no server. The side icons are visual cues. The controls are the same with either HUD. See [Selecting a target](battle.md#selecting-a-target).
+The layout in ps3/alpha.h was measured on the [early screenshots](retail.md#early-action-gauges) on a 1280 by 720 screen. The map clock is hidden. The latency display at the lower left of the pictures is left out, because there is no server. The side icons are visual cues. The controls are the same with either HUD. See [Selecting a target](battle.md#selecting-a-target).
+
+TP and EXP use the same 447-point brass gauge at x 416. Their centres are at 675.5 and 693.5 on the 720-line screen. The class and level sit on the lower edge of EXP on the left, the count on the right. The badge belongs to the weapon in hand. Both gauges stay when the bar closes, with either stamina setting. Level 50 shows a full gauge and EXP MAX. K'rhesa has no separate EXP total. This is a local addition to the early layout. See `alphaPoints` in ps3/alpha.h.
+
+The five marks on TP divide it every 500 points. Each reuses three columns from the brass end of the rail. The exact early divider remains unidentified. EXP has no divisions. The action row and its tip moved up 14 points to leave space above TP. The log moved up 18 so the last line clears the weapon sign.
 
 Round the target turn the crescents of 1.23b, and the three darts stand there in a fight. Both are the game's own. The pictures have an orange circle in three pieces instead, and "Talk" in blue over the bar. Copies of both were here for a day. Fred did not want them, and neither was found in the install.
 
-The orange and blue gauges beside the target sit in the slim frame of the cast bar, with a dark ground for what is missing (`alphaCased`). With Stamina on each of them fills once for a slice (`alphaStamina`). It flashes white when it becomes one, and the frame turns red for a press that came much too early with no slice left. In the pictures both are bare strips. Fred liked the cast bar's look better. The small strips under the slots are still bare.
+The orange and blue gauges beside the target sit in the slim frame of the cast bar, with a dark ground for what is missing (`alphaCased`). With Stamina on each of them fills once for a slice (`alphaStamina`). It flashes white when it becomes one, and the frame turns red for a press that came much too early without enough slices in that hand. In the pictures both are bare strips. Fred liked the cast bar's look better. The small strips under the slots are still bare.
 
-With [Stamina](battle.md#optional-stamina) on, the plain attack is the first slot and every action moves on by one. While the weapon is drawn and somebody is the target or marked, beside them stand the chosen action in its ring, for Cure with the one it is for, orange for the action gauge, blue for the shield, and round the ring up to three slices, one for every action he has in hand (`alphaSlices`). A new one jumps into its place, a spent one drifts off and fades, also one that was taken in the picture in which it came. The bar itself, with its row and the signs on both sides, is there only while it is open (`alphaBar`). It fades and sinks 16 points in about a fifth of a second. TP stays (`alphaPoints`). One of his party stands where the enemy stands, with HP, and with Confirm in place of Target while only marked. A spell shows its cast in place of orange. In the recording the bar and this group fade away while he strikes. Here they stay, as one has to see the gauge to time the next press. The small strip under each slot is always that action's recast. With Stamina off, orange shows the recast of the chosen action and blue the auto-attack timer.
+With [Stamina](battle.md#optional-stamina) on, Attack comes before the first saved action. The bar fades and sinks 16 points over about a fifth of a second when closed. TP stays. While the weapon is out with a target or party member marked, the action ring and the gauges stay visible. Each hand can hold three slices. A counter on each hand lets both spent slices drift off even when Heavy Thrust takes the second the instant it appears.
+
+A held attack or a cast shows its progress above the action so the orange refill remains visible. Guard lights briefly, then goes grey until ready. The tips show how many slices an action costs. Under Attack the small strip shows recovery from empty. Under a skill it shows recast. With Stamina off, orange shows the cast or recast and blue the automatic swing.
+
+The party member marked for Cure appears at the target with Confirm. The name fits the width of the rail. K'rhesa has the same HP and MP rails above the player's. The separate party box and thin bars under names are absent in this HUD. The warning over a beast preparing a special stays.
 
 | Piece | Where it is from |
 | --- | --- |
 | Plates, tilted under the slots and upright in the ring | The install, 1C590080 to 83 and 1C5900C2 to C5 |
 | Free-standing signs of the actions | The install, 1C5D0422 to 044C. Sword, shield and Rampart are those of the pictures. Which sign stands for which other skill is ours |
 | Gauge with brass ends, arrows, line with a curl, cast frame | The install, client/sqwt/common/default.win32.gtex |
-| Orange and blue strips, slices round the ring, ring, gold rim of the chosen plate | Not found. Drawn by tools/ui.py and ps3/alpha.h after the pictures |
+| Action ring, tabs and lower edge of the leve window | Crops of default.win32.gtex. The chosen plate rises without an extra painted rim |
+| Orange and blue strips, slices | The installed four-row fills 1C590346 and 1C5903D8, tinted and bent around the two rings. Their use here is ours |
+| Player arrow | mapMarker.win32.gtex, 20 by 20 at (200,20) |
 
-No screenshot pixels go into the pack. The sheet is 1024 by 896 points now, 512 KB more of video memory than before, with 895 rows used. The 38 new sprites follow Azure, so earlier sprite numbers and the effects are unchanged.
+No screenshot pixels go into the pack. The sheet is 1024 by 896 points now, 512 KB more of video memory than before, with 895 rows used. The 37 new sprites follow Azure, so earlier sprite numbers and the effects are unchanged.
 
 ## Scenery texture quality
 
@@ -47,14 +57,14 @@ Compare `as it is`, `scenery High` and `scenery Very High` under the same spot i
 | Lay-outs of the windows (`.form`, `.tpl`, `.skin`, `.style` in `client/sqwt`) | **Not read.** They are encrypted, and stay so. Many have an `.sd` version, made for a television of the old kind: a trace of the PS3 version |
 | Maps | The game's parchment tiles in `data/75` for all five places. New places without a match still use the walkable ground |
 | Lancer and five skills | Six DXT5 pictures from `data/1C`. `ICONS` in `tools/interface.py` has them in the order of the bar, `Play::action` turns a place on the bar into a skill of `battle.h` |
-| Discs of the sun and the moon, signs of the buttons, the arrow on the map | Drawn in `ui.py` |
+| Discs of the sun and the moon, signs of the buttons | Drawn in `ui.py` |
 | Names and words | Made up, in `ps3/folk.h` |
 
 ## Finding a place on the parchment
 
 Each file is a 256 by 256 DXT1 tile. Read across, then down. Tile 256 is `01/00.DAT`. The joins show the width of each sheet. Matching roads and walls to the walkable ground gives the scale and the place of world (0, 0) in the sheet. See `CHARTS` in `tools/ui.py`. The fields have one point per metre and the towns and mine have two. Both maps on the screen use the same 1024 square crop and the old bounds. A town shows one floor, even on the upper deck.
 
-To make one again, run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/lower-la-noscea.map work/lower-la-noscea.ground`. For the bar and markers run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/ui.ui`. The viewer and its 160 sprites go together. Thirty-one are effects of skills and hits. Their samples follow the sheet in ui.ui and stay in main memory. See battle.md.
+To make one again, run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/lower-la-noscea.map work/lower-la-noscea.ground`. For the bar and markers run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/ui.ui`. The viewer and its 159 sprites go together. Thirty-one are effects of skills and hits. Their samples follow the sheet in ui.ui and stay in main memory. See battle.md.
 
 ## The font
 
@@ -62,7 +72,7 @@ Chunks of a name, a size (little-endian) and their bytes. `GTEX` holds a picture
 
 ## How it is drawn
 
-- Everything is a square with a place in one picture of 1024 x 768, so all of it goes to the graphics chip in a handful of pieces. Some 700 squares while walking, 1,000 with a menu open, 4,096 at most.
+- Everything is a square with a place in one picture of 1024 x 896, so all of it goes to the graphics chip in a handful of pieces. Some 700 squares while walking, 1,000 with a menu open, 4,096 at most.
 - The squares are put together anew for every picture in main memory and then sent over, into one of four buffers in turn, so that none is changed while it is read.
 - Places are points of 1280 x 720. Letters are drawn on whole points, which keeps them sharp. Only names further away are drawn smaller.
 - It is drawn after the blur, straight on the screen. The depth of the world is still there then, so a name disappears behind a house.
@@ -105,7 +115,7 @@ After the fight in Fred's recording (5:40 to 6:30), with letters a little larger
 
 The interactive viewer tries Limsa first. Start opens the menu. Teleport highlights the current map, so Lower La Noscea is one row down from Limsa in the five-map list. Go up one to come back.
 
-If the log says ui.ui is not for this viewer, rebuild that pack with this checkout's tools/ui.py and the local install. The XUI1 header alone is insufficient. This viewer expects 160 sprites, the effect samples, three font sizes and 224 character slots starting at 32. An incompatible pack also prevents the chart buffer from being allocated.
+If the log says ui.ui is not for this viewer, rebuild that pack with this checkout's tools/ui.py and the local install. The XUI1 header alone is insufficient. This viewer expects 159 sprites, the effect samples, three font sizes and 224 character slots starting at 32. An incompatible pack also prevents the chart buffer from being allocated.
 
 ## Battle feedback and interface audio
 

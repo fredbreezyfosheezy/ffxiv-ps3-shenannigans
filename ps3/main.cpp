@@ -2136,7 +2136,7 @@ int main() {
         float lockAcross = 0, lockVertical = 0;
         if (now.len) {
             const struct { u32 is, key; } keys[] = {{now.BTN_UP, Play::Up}, {now.BTN_DOWN, Play::Down}, {now.BTN_LEFT, Play::Left}, {now.BTN_RIGHT, Play::Right}, {now.BTN_CROSS, Play::Yes}, {now.BTN_CIRCLE, Play::No},
-                                                    {now.BTN_START, Play::Menu}, {now.BTN_SELECT, Play::Hide}, {now.BTN_TRIANGLE, Play::Chart}, {now.BTN_SQUARE, Play::Fly}, {walking ? now.BTN_R1 : 0u, Play::Arm}, {walking ? now.BTN_R3 : 0u, Play::Lock}};
+                                                    {now.BTN_START, Play::Menu}, {now.BTN_SELECT, Play::Hide}, {now.BTN_TRIANGLE, Play::Chart}, {now.BTN_SQUARE, Play::Fly}, {walking ? now.BTN_R1 : 0u, Play::Arm}, {walking ? now.BTN_R3 : 0u, Play::Lock}, {walking ? now.BTN_L3 : 0u, Play::Brace}};
             u32 down = 0;
             for (const auto &k : keys) if (k.is) down |= k.key;
             play.press(down, seconds);
@@ -2170,7 +2170,7 @@ int main() {
             if (walking) {
                 if (!play.still()) autorun.hear(x, z);
                 const float push = play.still() || battle.rooted() ? 0 : sqrtf(x * x + z * z), s = sinf(camera.yaw), c = cosf(camera.yaw);
-                meant.hear(s * z - c * x, c * z + s * x, push, seconds);
+                meant.hear(s * z - c * x, c * z + s * x, battle.stamina.held > .15f ? fminf(push, .4f) : push, seconds);
                 if (push > 0 && battle.stamina.enabled && (hero.busy(Body::Slash) || hero.busy(Body::Thrust))) hero.stop(); // It has landed, and he need not stand there until the motion ends.
                 const Person *opponent = play.targeting.locked && play.there(play.target) ? &crowd.people[play.target] : nullptr;
                 hero.step(ground, meant.x, meant.z, meant.how, seconds, people.away ? nullptr : &crowd.people, opponent);

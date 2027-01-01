@@ -2,49 +2,65 @@
 #include "armoury.h"
 #include <cmath>
 
-// A gauge and three slices for each hand. The gauge fills by itself, and every time it is full it becomes a slice. An action takes one
-// slice off. So he can strike three times in a row, or keep something back: an action is stronger by every slice that stays behind it,
-// and misses more often. The last slice takes what is in the gauge with it, so whoever spends all of them has to wait for a whole one.
-// The alpha had both of them, but there an action took the whole gauge, 4.25 seconds of it, and the slices only made it stronger. That
-// was slow to play. Then the gauge held three actions and the slices were still something else, and nobody could read that. What the
-// slices do here, and what they are worth, is ours. See docs/battle.md.
+// The strip is progress towards one more action. Spending the last slice always starts a whole new strip.
 struct Stamina {
     enum { Slices = 3 };
-    static constexpr float Fill = 1.5f; // Seconds for one slice
-    static constexpr float Light = 2.f / 3; // A plain blow comes more than twice as often as by itself, so it does less and brings fewer TP.
+    static constexpr float Fill = 1.5f, Light = 2.f / 3;
     struct Hand {
         int slices = Slices;
-        float gauge = 1; // On its way to the next slice, from 0 to 1. With all three there it stays full.
+        float gauge = 1;
+        unsigned spent = 0; // A refill and a blow can fall in the same picture.
         void advance(float seconds) {
             if (slices < Slices) gauge += seconds / Fill;
             while (slices < Slices && gauge > .9999f) ++slices, gauge = slices < Slices ? fmaxf(0, gauge - 1) : 1;
         }
-        bool holds(int actions = 1) const { return slices >= actions; }
-        float until() const { return slices ? 0 : (1 - gauge) * Fill; } // Seconds until there is one
-        float after() const { return slices > 1 ? 0 : Fill; }          // The same once another action has taken one
+        bool holds(int cost = 1) const { return slices >= cost; }
+        float until(int cost = 1) const { return holds(cost) ? 0 : (cost - slices - gauge) * Fill; }
         void give() { if (slices < Slices && ++slices == Slices) gauge = 1; }
-        void take() {
-            if (!slices) return;
-            const bool rested = slices == Slices;
-            // What is on its way to the next one stays, but not with the last one. It did at first, and then the next one was there before the blow had landed.
-            if (!--slices || rested) gauge = 0;
+        int take(int cost) {
+            if (!cost || !holds(cost)) return 0;
+            const int before = slices;
+            slices -= cost, spent += cost;
+            if (!slices || before == Slices) gauge = 0;
+            return before - 1; // Strength depends on how rested he was when he chose to strike.
         }
     } main, shield;
     bool enabled = false;
 
-    // What he does with the shield takes from the shield's own.
     static bool shielded(const Armoury::Skill &s) { return s.rules & (Armoury::Boon | Armoury::AfterBlock); }
-    static float power(int behind) { return 1 + .15f * behind; }
-    static float misses(int behind) { return .04f * behind; } // On top of the usual
-    void advance(float seconds) { if (enabled) main.advance(seconds), shield.advance(seconds); }
-    bool ready(bool off) const { return !enabled || (off ? shield : main).holds(); }
-    int spend(bool off) { // Gives back how many slices stay behind the action.
-        if (!enabled) return 0;
-        Hand &hand = off ? shield : main;
-        hand.take();
-        return hand.slices;
+    static int cost(const Armoury::Skill &s) {
+        if (shielded(s)) return 1;
+        if (s.mp || (s.rules & (Armoury::Alone | Armoury::AfterMiss))) return 0;
+        return s.rules & Armoury::Daze ? 2 : 1;
     }
-    // What a good fight gives back: a slice for a critical hit, and all of them for a beast that he has felled
+    static float power(int force) { return 1 + .10f * force; }
+    static float strength(int charge) { return charge == 2 ? 2.2f : charge == 1 ? 1.5f : 1; }
+    static int price(int charge) { return charge == 2 ? 2 : 1; }
+
+    // Hold only the plain blow. A hand with one slice can still release a strong strike.
+    int preparing = -1;
+    float held = 0, guard = 0, again = 0;
+    static constexpr float Strong = .6f, Heavy = 1.2f;
+    int charge() const { return held + .0001f >= Heavy && main.holds(2) ? 2 : held + .0001f >= Strong ? 1 : 0; }
+    void cancel() { preparing = -1, held = 0; }
+    void stop() { cancel(), guard = 0; }
+    void advance(float seconds) {
+        if (!enabled) return;
+        main.advance(seconds), shield.advance(seconds);
+        guard = fmaxf(0, guard - seconds), again = fmaxf(0, again - seconds);
+    }
+    bool brace() {
+        if (!enabled || again > 0) return false;
+        cancel(), guard = .32f, again = 1.5f;
+        return true;
+    }
+    bool catchBlow(bool front) {
+        if (!enabled || !front || guard <= 0) return false;
+        guard = 0, main.give();
+        return true;
+    }
+    bool ready(bool off, int cost = 1) const { return !enabled || (off ? shield : main).holds(cost); }
+    int spend(bool off, int cost = 1) { return enabled ? (off ? shield : main).take(cost) : 0; }
     void spur() { if (enabled) main.give(); }
     void refill() { if (enabled) main = shield = {}; }
 };

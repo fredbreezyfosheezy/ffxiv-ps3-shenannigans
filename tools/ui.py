@@ -34,7 +34,7 @@ SPRITES = (
     ('checked', 455, 855, 477, 876), ('unchecked', 478, 855, 498, 875),
     ('horn', 409, 736, 450, 753), ('dart', 822, 861, 838, 895), ('select', 231, 602, 297, 673),
     ('weapon', 441, 758, 483, 792), ('hostile', 770, 110, 950, 141), ('ready', 586, 422, 614, 434), ('distant', 315, 695, 343, 707))
-OWN = 'white', 'dot', 'me', 'cross', 'circle', 'triangle', 'square', 'sun', 'moon', 'close', 'flare'  # Drawn here
+OWN = 'white', 'dot', 'me', 'cross', 'circle', 'triangle', 'square', 'sun', 'moon', 'close', 'flare'  # Drawn here except for the player arrow
 STRIPS = {'hp', 'mp', 'tp', 'hpflow', 'mpflow', 'tpflow', 'weave', 'edge'}  # They go on at their edges
 SIZES = 1., .5, .42  # Of the game's 36: names of places, speech and numbers, everything else. The game's own are some 15 % smaller, for a desk.
 FIRST, COUNT = 32, 224
@@ -59,16 +59,13 @@ def sign(game, number):
     return Image.frombytes('RGBA', (t.width, t.height), t.mips[0], 'bcn', dict(dxt1=1, dxt3=2, dxt5=3)[t.format])
 
 
-def signs(game):
+def signs(game, markers):
     """The plate of the battlecraft leve in the recording lies in its bronze frame. Then the light on the map, and the small ones."""
     plate = sign(game, 0x1c5b0015)
     plate.alpha_composite(sign(game, 0x1c5b0005))
     plate = plate.crop((47, 0, 211, 256))
     for name, wide, high in (('plate', 109, 170), ('plaque', 45, 70)):
         yield name, np.asarray(plate.resize((wide, high), Image.LANCZOS))
-    with open(os.path.join(game, 'client/sqwt/common/mapMarker.win32.gtex'), 'rb') as f:
-        t = xiv1.texture(f.read())
-    markers = Image.frombytes('RGBA', (t.width, t.height), t.mips[0], 'raw', 'BGRA')
     yield 'area', np.asarray(markers.crop((0, 0, 200, 200)).resize((64, 64), Image.LANCZOS))
     for name, number, size in SIGNS:
         yield name, np.asarray(sign(game, number).resize((size, size), Image.LANCZOS))
@@ -127,27 +124,13 @@ def alpha(game):
     for name, box in (('slim', SLIM), ('chevron', CHEVRON), ('needle', NEEDLE)):
         yield name, np.asarray(trimmed(sheet.crop(box)))
     yield 'orb', np.asarray(trimmed(sign(game, 0x1c5903f2)).resize((20, 20), Image.LANCZOS))
-    # No trace was found of these. They are drawn after the pictures of 2010, with colours measured there.
-    yield 'warmbar', capsule(WARM)
-    yield 'coolbar', capsule(COOL)
-    yield 'warmarc', arc(WARM, 35.5)
-    yield 'coolarc', arc(COOL, 26.)
-    yield 'band', band()
-    yield 'ovalrim', rim(trimmed(sign(game, TILTED[0][1])))
-    yield 'hexrim', rim(trimmed(sign(game, TILTED[3][1])))
-
-
-# Red, green, blue from the rim of a strip to its middle.
-WARM = (160, 112, 90), (186, 134, 104), (236, 186, 146), (255, 228, 190)
-COOL = (66, 94, 132), (88, 124, 170), (138, 176, 218), (200, 226, 248)
-
-
-def glow(far, colours):
-    """far: 0 in the middle of a strip, 1 at its rim. What lies outside fades to nothing."""
-    at = np.array([0, .3, .65, 1])
-    rgb = np.stack([np.interp(far, at, [c[i] for c in colours[::-1]]) for i in range(3)], -1)
-    solid = np.interp(far, [0, .85, 1.1, 1.6], [255, 245, 110, 0])
-    return np.concatenate([rgb, solid[..., None]], -1)
+    # The two dark tabs and the lower edge of a window on the common sheet.
+    yield 'tab', np.asarray(sheet.crop((165, 715, 209, 741)))
+    yield 'tabdim', np.asarray(sheet.crop((726, 707, 766, 730)))
+    yield 'warmarc', arc(sign(game, 0x1c590346), 35.5)
+    yield 'coolarc', arc(sign(game, 0x1c5903d8), 26.)
+    yield 'band', np.asarray(sheet.crop((779, 324, 899, 444)).resize((64, 64), Image.LANCZOS))
+    yield 'sill', np.asarray(sheet.crop((187, 303, 342, 328)))
 
 
 def smaller(picture, by):
@@ -160,48 +143,17 @@ def smaller(picture, by):
     return np.concatenate([rgb, seen / by / by], -1).clip(0, 255).round().astype('u1')
 
 
-def capsule(colours, wide=32, high=12, half=3.6):
-    y, x = (np.mgrid[:high * 4, :wide * 4] + .5) / 4
-    reach = wide / 2 - high / 2
-    along = np.maximum(0, np.abs(x - wide / 2) - reach)
-    return smaller(glow(np.hypot(along, y - high / 2) / half, colours), 4)
-
-
-def arc(colours, radius, wide=32, high=14, half=2.9, turn=math.radians(19)):
-    """One step of the effect gauge, as it lies at twelve o'clock."""
+def arc(fill, radius, wide=32, high=14):
+    """Bend the installed four-row gauge fill around the action. Leave a small gap between slices."""
     y, x = (np.mgrid[:high * 4, :wide * 4] + .5) / 4
     dx, dy = x - wide / 2, y - 5 - radius
-    way = np.arctan2(dx, -dy)
-    # Blunt ends: a strip that stops, not one that is rounded off.
-    past = np.maximum(0, (np.abs(way) - turn) * radius + half)
-    return smaller(glow(np.maximum(np.abs(np.hypot(dx, dy) - radius), past) / half, colours), 4)
-
-
-def band(side=64, radius=29.):
-    """The dark metal round the chosen action. Thick on the left, and it thins out to both ends."""
-    y, x = (np.mgrid[:side * 4, :side * 4] + .5) / 4 - side / 2
-    far, way = np.hypot(x, y), np.degrees(np.arctan2(x, -y)) % 360  # As a clock goes, from twelve
-    along = ((way - 207) % 360) / 180  # From seven o'clock over nine to one
-    thick = np.where(along <= 1, 2.6 + 4.4 * np.sin(np.pi * np.clip(along, 0, 1)) ** .7, 0)
-    into = (radius - far) / np.maximum(thick, .01)  # 0 at the outer rim, 1 at the inner one
-    on = (into >= 0) & (into <= 1) & (thick > 0)
-    metal = np.stack([np.interp(into, [0, .18, .45, 1], c) for c in ((92, 176, 104, 30), (84, 164, 98, 29), (66, 138, 84, 25))], -1)
-    out = np.concatenate([metal, np.where(on, 240., 0)[..., None]], -1)
-    hair = ~on & (np.abs(far - radius + 1.5) < .7)  # The rest of the circle is a hairline.
-    out[hair] = 120, 116, 96, 90
-    return smaller(out, 4)
-
-
-def rim(plate):
-    """The gold round the plate of the chosen action. It follows the plate's own edge."""
-    solid = plate.getchannel('A').point(lambda a: 255 * (a > 225))
-    a = np.asarray(solid.filter(ImageFilter.GaussianBlur(1))).astype(float) / 255
-    inner = [np.asarray(solid.filter(ImageFilter.MinFilter(n)).filter(ImageFilter.GaussianBlur(1))).astype(float) / 255 for n in (7, 17)]
-    line, slope = a - inner[0], inner[0] - inner[1]
-    seen = np.clip(line + .8 * slope, 0, 1)
-    rgb = (np.array([226, 212, 160.]) * line[..., None] + np.array([134, 116, 60.]) * .8 * slope[..., None]) / np.maximum(line + .8 * slope, 1e-3)[..., None]
-    picture = Image.fromarray(np.concatenate([rgb, seen[..., None] * 255], -1).clip(0, 255).round().astype('u1'))
-    return np.asarray(picture.resize((50, round(50 * plate.height / plate.width)), Image.LANCZOS))
+    way = np.arctan2(dx, -dy) / math.radians(20)
+    depth = (radius + 2.6 - np.hypot(dx, dy)) / 5.2
+    u = np.clip((way + 1) * fill.width / 2, 0, fill.width - 1).astype(int)
+    v = np.clip(depth * fill.height, 0, fill.height - 1).astype(int)
+    pixels = np.asarray(fill)[v, u].astype(float)
+    pixels[(np.abs(way) > 1) | (depth < 0) | (depth >= 1)] = 0
+    return smaller(pixels, 4)
 
 
 class Font:
@@ -263,14 +215,11 @@ def own(name):
     """What the game's sheet does not have, four times as large and then made small."""
     if name == 'flare':
         return flare()
-    n = {'white': 4, 'dot': 10, 'me': 20, 'sun': 26, 'moon': 26, 'close': 16}.get(name, 22)
+    n = {'white': 4, 'dot': 10, 'sun': 26, 'moon': 26, 'close': 16}.get(name, 22)
     im = Image.new('RGBA', (n * 4, n * 4), (255, 255, 255, 255 if name == 'white' else 0))
     d, m, r = ImageDraw.Draw(im), n * 2, n * 2 - 4
     if name == 'dot':
         d.ellipse((2, 2, n * 4 - 3, n * 4 - 3), (0, 0, 0, 200)), d.ellipse((8, 8, n * 4 - 9, n * 4 - 9), (255, 255, 255, 255))
-    elif name == 'me':  # Points up, a kite of brass
-        d.polygon([(m, 2), (n * 4 - 12, n * 4 - 16), (m, n * 4 - 4), (12, n * 4 - 16)], (38, 32, 14, 255))
-        d.polygon([(m, 12), (n * 4 - 20, n * 4 - 20), (m, n * 4 - 12), (20, n * 4 - 20)], (214, 204, 112, 255)), d.polygon([(m, 12), (m, n * 4 - 12), (20, n * 4 - 20)], (164, 152, 72, 255))
     elif name == 'sun':
         d.ellipse((4, 4, n * 4 - 5, n * 4 - 5), (74, 120, 190, 255), (28, 48, 96, 255), 5), d.ellipse((16, 16, n * 4 - 17, n * 4 - 17), (170, 206, 236, 255)), d.ellipse((26, 26, n * 4 - 27, n * 4 - 27), (255, 252, 232, 255))
     elif name == 'moon':
@@ -332,8 +281,11 @@ def interface(game, out):
     shelf, items = Shelf(WIDTH, HEIGHT), []
     for i, (name, a, b, c, d) in enumerate(SPRITES):
         items.append((c - a, d - b, ('s', i), sheet[b:d, a:c], name in STRIPS))
+    with open(os.path.join(game, 'client/sqwt/common/mapMarker.win32.gtex'), 'rb') as f:
+        t = xiv1.texture(f.read())
+    markers = Image.frombytes('RGBA', (t.width, t.height), t.mips[0], 'raw', 'BGRA')
     for i, name in enumerate(OWN):
-        p = own(name)
+        p = np.asarray(markers.crop((200, 20, 220, 40))) if name == 'me' else own(name)
         items.append((p.shape[1], p.shape[0], ('s', len(SPRITES) + i), p, name == 'white'))
     badge = xiv1.texture(assets.resource(game, 0x1c5d04fe))
     lance = np.asarray(Image.frombytes("RGBA", (badge.width, badge.height), badge.mips[0], "bcn", 3).resize((28, 28), Image.Resampling.LANCZOS))
@@ -344,7 +296,7 @@ def interface(game, out):
     for name, pixels in effects.pictures(game):
         items.append((len(pixels), len(pixels), ('s', len(SPRITES) + len(OWN) + 1 + len(assets.ICONS) + len(extra)), pixels, False))
         extra.append(name)
-    for name, pixels in signs(game):
+    for name, pixels in signs(game, markers):
         items.append((pixels.shape[1], pixels.shape[0], ('s', len(SPRITES) + len(OWN) + 1 + len(assets.ICONS) + len(extra)), pixels, False))
         extra.append(name)
     letters = {}

@@ -14,7 +14,29 @@ int main() {
         wait(20);
         assert(s.ready(false) && s.spend(false) == 0 && s.main.slices == 3);
         s.enabled = true;
-        // Every action takes one slice off, and is as strong as what stays behind.
+        // Only physical actions need a slice. The shield has its own even for Aegis Boon.
+        for (int i = 0; i < A::Skills; ++i) assert(Stamina::cost(A::skill(A::Conjurer, i)) == 0);
+        assert(!Stamina::cost(A::skill(A::Lancer, 2)) && !Stamina::cost(A::skill(A::Lancer, 4)));
+        assert(Stamina::cost(A::skill(A::Lancer, 3)) == 2 && Stamina::cost(A::skill(A::Lancer, 0)) == 1);
+        assert(Stamina::cost(A::skill(A::Gladiator, 4)) == 1 && Stamina::cost(A::skill(A::Gladiator, 3)) == 0);
+        assert(s.spend(false, 2) == 2 && s.main.slices == 1 && !s.ready(false, 2));
+        wait(.5f);
+        assert(fabsf(s.main.until(2) - 1) < .001f);
+        assert(!s.spend(false, 2) && s.main.slices == 1 && s.main.gauge > .3f);
+        s.held = 1.2f;
+        assert(s.charge() == 1);
+        wait(1);
+        assert(s.charge() == 2 && Stamina::price(s.charge()) == 2);
+        assert(s.spend(false, 2) == 1 && !s.main.slices && s.main.gauge == 0);
+        assert(s.ready(false, 0) && !s.spend(false, 0) && s.main.slices == 0);
+        assert(s.brace() && s.charge() == 0 && !s.catchBlow(false));
+        wait(.2f);
+        assert(s.catchBlow(true) && !s.catchBlow(true) && s.main.slices == 1 && !s.brace());
+        wait(1.4f);
+        assert(s.brace());
+        wait(.4f);
+        assert(!s.catchBlow(true));
+        s.refill();
         for (int left = 2; left >= 0; --left) assert(s.ready(false) && s.spend(false) == left && s.main.slices == left);
         assert(!s.ready(false) && s.main.gauge == 0 && s.shield.slices == 3 && s.shield.gauge == 1); // The other hand keeps its own.
         assert(s.spend(false) == 0 && s.main.slices == 0);
@@ -23,11 +45,11 @@ int main() {
         wait(1.4f);
         assert(!s.ready(false) && s.main.gauge > .9f);
         wait(.2f);
-        assert(s.main.slices == 1 && s.main.gauge < .1f && s.main.until() == 0 && s.main.after() == 1.5f);
+        assert(s.main.slices == 1 && s.main.gauge < .1f && s.main.until() == 0);
         // An action does not touch what is on its way to the next one, but the last slice takes it along: from there it is a whole gauge again.
         wait(1.4f + .7f);
         const float part = s.main.gauge;
-        assert(part > .3f && s.main.slices == 2 && s.main.after() == 0 && s.spend(false) == 1 && s.main.gauge == part);
+        assert(part > .3f && s.main.slices == 2 && s.spend(false) == 1 && s.main.gauge == part);
         assert(s.spend(false) == 0 && s.main.gauge == 0 && fabsf(s.main.until() - 1.5f) < .01f);
         wait(1.4f);
         assert(!s.ready(false));
@@ -57,5 +79,5 @@ int main() {
         s.advance(3.75f);
         assert(s.main.slices == 2 && fabsf(s.main.gauge - .5f) < .01f);
     }
-    assert(Stamina::power(0) == 1 && Stamina::power(2) > Stamina::power(1) && Stamina::misses(0) == 0 && Stamina::misses(2) > .05f);
+    assert(Stamina::power(0) == 1 && Stamina::power(2) > Stamina::power(1) && Stamina::power(2) == 1.2f && Stamina::strength(2) == 2.2f);
 }

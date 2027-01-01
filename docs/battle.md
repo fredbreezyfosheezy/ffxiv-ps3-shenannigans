@@ -15,7 +15,19 @@ What a monster can do, how much a blow hurts and who wins was never in the game'
 
 ## Optional stamina
 
-Start → Configuration → Stamina. This works with either HUD. Off gives the usual auto-attack. On gives manual normal attacks. With an enemy selected, press ✕ to draw. Wait for the draw, step into reach and press ✕ for each blow. Attack sits just before the first equipped action. Use → to reach the skills, ← from the first to return. The extra command takes no saved slot. Allies and enemies keep their own timing.
+Start → Configuration → Stamina. This works with either HUD. Off gives the usual auto-attack. On gives manual normal attacks. With an enemy selected, press ✕ to draw. Wait for the draw, step into reach and tap ✕ for each blow. It goes on release. Attack sits just before the first equipped action. Use → to reach the skills, ← from the first to return. The extra command takes no saved slot. Allies and enemies keep their own timing.
+
+### What to try
+
+- Hold ✕ on Attack. At 0.6 s the pad gives a short pulse. Release for a strong strike (1.5 times the usual blow, one slice). With two slices in hand a second pulse at 1.2 s gives a heavy strike (2.2 times, two slices). A heavy hit can interrupt a bite. Both use the existing weapon motions and their contact times. With one slice the strong strike stays ready until the second slice comes.
+- The hold counts from when the hands and first slice are ready. He walks while preparing. ○, a hit taken, changing action or losing the target cancels it. Nothing is spent until release. Pressing to draw, to open the bar or to settle a party choice never prepares a blow.
+- Press L3 with the weapon out and hands free, even at zero slices. The first blow from in front within 0.32 s gives a slice back and only 40% of the damage comes through. With a shield ready, 15% comes through and Phalanx opens. He needs 0.45 s before another action and 1.5 s before another guard.
+- Normal strikes and most weaponskills cost one orange slice. Heavy Thrust takes two. Feint after a miss, Rampart, Blood for Blood, Cleric Stance and all spells need none. Phalanx and Aegis Boon each take one blue slice. The TP, HP, MP, timing and equipment requirements still apply.
+- Try True Thrust then Vorpal Thrust, or Fast Blade then Savage Blade. While the combo is open, the second costs half the listed TP. The bar and tip show the current cost. Stamina off keeps the original TP costs.
+
+These are local choices. The two switches are independent. The old auto-attack game has no held attacks or timed guard.
+
+### Early reference and timing
 
 [Patch 1.18](https://forum.square-enix.com/ffxiv/threads/17007) replaced stamina and manual normal attacks with auto-attack. A [2010 guide preserved on Lowyat](https://forum.lowyat.net/topic/1554742/%2B2000) describes independent weapon and shield gauges. [4Gamer’s beta report](https://document.4gamer.net/games/092/G009287/20100630075/) describes about two seconds between sword attacks and illustrates five slashes or eight stabs. [Gamer Escape at E3](https://gamerescape.com/2010/06/16/e3-wrap-up-day-1/) estimated a 30 second refill from empty and described a cost marker. These are early observations from different builds. They do not identify the exact version of the screenshots.
 
@@ -25,12 +37,12 @@ The screenshots are from the alpha, which worked differently from the reports ab
 | --- | --- | --- |
 | The action gauge | fills by itself and becomes a slice when it is full, then begins again. With three slices it stays full | It had to be full and was empty after one action. Recording and reports |
 | Time to fill | 1.5 s | 4.25 s in the recording, two stretches. 7.2 s while weakened after a raise, which the viewer does not have |
-| The slices round the ring | actions in hand, three at most. Each action takes one off. What is on its way in the gauge stays, but the last slice empties it | An effect gauge of three steps, 2.4 s each, gone with the action. Some stretches with a full gauge show no step, and some show them during a held spell. Fred's picture of Circle Slash has one dim step left beside a full gauge |
-| What holding back is worth | 15% more damage or healing and 4% more misses for every slice that stays behind. Three in a row from full get 30, 15 and 0% | Ours. The reports only say stronger and less accurate |
-| What a good fight gives back | a slice for a critical hit, all three for a beast that he fells himself | Ours |
+| The slices round the ring | three at most per hand. Costs above. What is on its way in the gauge stays, but the last slice empties it | An effect gauge of three steps, 2.4 s each, gone with the action. Some stretches with a full gauge show no step, and some show them during a held spell. Fred's picture of Circle Slash has one dim step left beside a full gauge |
+| What holding back is worth | Spending from three or two slices gives 20% or 10% more damage. A normal attack from three also earns 15% more TP. No extra misses | Ours. The reports only say stronger and less accurate |
+| What a good fight gives back | a slice for a critical hit or timed guard, all three for a beast that he fells himself | Ours |
 | A plain blow | two thirds of the damage and TP of one with Stamina off, as it comes more than twice as often | Ours |
 | The shield's own | same rules, for Phalanx and Aegis Boon | It has its own strip and steps in the pictures. Times and the choice of actions are ours |
-| Spells | take their slice when they are cast. Until then the gauge stands still | The cast bar stands in the gauge's place there. In the alpha a finished spell waited for a second press. Here it goes off by itself |
+| Spells | cost no slices. Both hands refill while casting | The cast bar stands in the gauge's place there. In the alpha a finished spell waited for a second press. Here it goes off by itself |
 
 **When the next action may begin.** The gauge was only half of why it felt slow. A skill's motion has 110 frames and a plain blow's 34 to 39. A plain blow waited for the end of either, and for the end of a hit that he took. Now, with Stamina on only, the next may begin 9 frames after a blow has landed, 10 and its delay after a skill, 8 after a spell, 0.7 s after a stance and 0.6 s after drawing (`Battle::recovery`). He may also walk then. The motions keep their speed, the next one takes over.
 
@@ -44,12 +56,14 @@ Measured on the Mac with the whole of battle.h round a stand-in world (work/scra
 | Full gauge for an action, 3.2 s | 3.8 s | 6.4 s | 23.0 s | 19% |
 | Three actions in the gauge, steps apart | 1.1 s | 1.5 s | 9.8 s | 15% |
 | Slices, the gauge kept after the last one | 1.0 s | 1.4 s | 9.2 s | 15% |
-| Slices as they are, pressing at once | 1.2 s | 1.5 s | 10.3 s | 16% |
-| Slices as they are, always waiting for all three | 1.4 s | 4.3 s | 10.5 s | 15% |
+| One slice for every action, pressing at once | 1.2 s | 1.5 s | 10.3 s | 16% |
+| One slice for every action, always waiting for all three | 1.4 s | 4.3 s | 10.5 s | 15% |
+| Hybrid, pressing at once | 0.98 s | 1.42 s | 8.4 s | 14% |
+| Hybrid, waiting for three after empty | 1.24 s | 3.77 s | 10.0 s | 15% |
 
-A gladiator needs 12 s instead of 29 and a conjurer 17 instead of 20, compared with Stamina off. Waiting for all three slices costs next to nothing now. With the steps apart it took 23 s. Nobody's thumb is as quick as the program's.
+The last two rows use work/scratch/hybrid/fights.cpp on the Mac. Same test, automatic taps only, no holds or timed guards. The gladiator pressing at once took 12.1 s against 29.3 s off, the conjurer 16.6 s against 19.5 s. These are simulated fights. Test by hand before changing the refill rate.
 
-**The last slice takes the gauge with it.** At first what was on its way stayed then too. When a lancer of level 50 ran out for the first time with his skills, the gauge was 87% full on average, and he struck again after 0.85 s, which is as long as the blow itself takes. Fred noticed that nothing stopped him. Now it is 1.5 s every time, and a fight takes a second longer (work/scratch/claude-slices/last.cpp). Only a critical hit, 7 in 100, gives a slice back at once. There was a second reason: a press that was kept took the new slice in the same picture in which it came, so that it was never drawn. Of 44 blows in a minute 36 went off with no slice to see. Now it is seen to drift off (`Beat::follow`).
+**The last slice takes the gauge with it.** At first what was on its way stayed then too. When a lancer of level 50 ran out for the first time with his skills, the gauge was 87% full on average, and he struck again after 0.85 s, which is as long as the blow itself takes. Fred noticed that nothing stopped him. Now it is 1.5 s every time, and a fight takes a second longer (work/scratch/claude-slices/last.cpp). A critical hit or a timed guard can give a slice back early. There was a second reason: a press that was kept took the new slice in the same picture in which it came, so that it was never drawn. Of 44 blows in a minute 36 went off with no slice to see. Now it is seen to drift off (`Beat::follow`).
 
 A stopped spell costs nothing. Recast, TP, MP, range and equipment checks still apply. Putting the weapon away changes nothing. The option is independent of Alpha HUD. The Mac check in ps3/desk/stamina.cpp covers the rules at 30, 60 and 120 Hz.
 

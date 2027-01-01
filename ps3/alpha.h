@@ -1,28 +1,23 @@
 // Included inside Play. The screen of the alpha of 2010, measured on three pictures and a recording. Where a place differs between
 // them by a few points, the picture of 1279 by 716 counts. Most of it is the game's own, see alpha() in tools/ui.py.
-enum : Colour { Brass = 0xe6dcc0ffu, Spent = 0x6a5e64e8u };
+enum : Colour { Brass = 0xe6dcc0ffu, Spent = 0x6a5e64e8u, Warm = 0xffc8efffu };
 
-// A glowing strip. What is missing stays dim. y: its middle
+// The recast under each plate uses the same four-row fill as its hand.
 void alphaStrip(U::Sprite s, f32 x, f32 y, f32 width, f32 high, f32 share) {
-    const f32 rim = high / 3, tall = high * 12 / 7.2f; // The picture is 12 high, and 7.2 of it are the strip.
-    const auto lay = [&](f32 w, Colour c) {
-        const f32 end = fminf(8, w * .5f + rim);
-        ui.framed(s, x - rim, y - tall / 2, w + 2 * rim, tall, end, 0, end, 0, c);
-    };
-    if (share < .999f) lay(width, Spent);
-    if (share > .002f) lay(width * fminf(1, share), ~0u);
+    ui.put(s, x, y - high / 2, width, high, Spent);
+    if (share > .002f) ui.put(s, x, y - high / 2, width * fminf(1, share), high, s == U::Amber ? Colour(Warm) : ~0u);
 }
 // The gauge with brass ends. lost: what was there a moment ago
 void alphaGauge(f32 x, f32 y, f32 width, U::Sprite fill, f32 share, f32 lost = 0) {
     ui.framed(U::Rail, x - 1.5f, y - 8.5f, width + 3, 17, 12, 0, 12, 0);
     const f32 w = width - 16;
     // The same strips as in 1.23b, which were duller then
-    if (share > 0) ui.put(fill, x + 8, y - 4.5f, w * share, 9, fill == U::Hp ? 0xf0d0c8ffu : fill == U::Mp ? 0xe4ecc4ffu : ~0u);
+    if (share > 0) ui.put(fill, x + 8, y - 4.5f, w * share, 9, fill == U::Hp ? 0xe8bab0ffu : fill == U::Mp ? 0xe4ecc4ffu : ~0u);
     if (lost > share) ui.put(U::Amber, x + 8 + w * share, y - 4.5f, w * (lost - share), 9);
 }
 // The small names beside and under the gauges. Gives back where it ends.
 f32 alphaLabel(f32 x, f32 base, const char *text, Colour c = Brass) {
-    ui.grown = .84f;
+    ui.grown = .8f;
     const f32 end = ui.text(U::Small, x, base, text, c, Slant);
     ui.grown = 1;
     return end;
@@ -40,61 +35,88 @@ void alphaLine(f32 x, f32 y, f32 width, Colour c = ~0u) {
     ui.part(x + curl, y, width - curl, p.h, p.x + curl, p.y, 8, p.h, c, c);
 }
 
+const char *staminaCost(const Battle::Skill &s) const {
+    return Stamina::shielded(s) ? "1 shield" : Stamina::cost(s) == 2 ? "2 slices" : Stamina::cost(s) ? "1 slice" : "No stamina";
+}
+
 // A gauge beside the target, in the slim frame of the cast bar. The pictures have the orange and the blue one bare. Fred wanted them in it.
-struct Tint { Colour upper, lower, deep, deeper; }; // What is there, and behind it what is missing
+struct Tint { U::Sprite fill; Colour deep, deeper; }; // What is there, and behind it what is missing
 void alphaCased(f32 x, f32 y, f32 w, f32 h, f32 share, const Tint &t, Colour frame = ~0u) {
     ui.framed(U::Slim, x, y, w, h, 9, 0, 9, 0, frame);
     ui.fill(x + 7, y + .3f * h, w - 14, .4f * h, t.deep, t.deeper);
-    if (share > 0) ui.fill(x + 7, y + .3f * h, (w - 14) * fminf(1, share), .4f * h, t.upper, t.lower);
+    if (share > 0) ui.put(t.fill, x + 7, y + .3f * h, (w - 14) * fminf(1, share), .4f * h, t.fill == U::Amber ? Colour(Warm) : ~0u);
 }
 // What a hand has just done, so that one sees every slice come and go
 struct Beat {
-    int before = Stamina::Slices, from = 0; // from: the first of those that came last
-    f32 came = 9, gone = 9, gauge = 1;
+    int before = Stamina::Slices, from = 0, spent = 1;
+    unsigned taken = 0;
+    f32 came = 9, gone = 9;
     void follow(const Stamina::Hand &hand, f32 seconds) {
         came += seconds, gone += seconds;
-        if (hand.slices > before) came = 0, gone = 9, from = before;
-        else if (hand.slices < before) gone = 0, came = 9;
-        // A press that was kept takes the new slice in the same picture. It has to be seen all the same, or he seems to strike with nothing.
-        else if (hand.gauge < gauge) came = gone = 0, from = hand.slices;
-        before = hand.slices, gauge = hand.gauge;
+        if (hand.spent > taken) {
+            spent = hand.spent - taken, gone = 0;
+            // The last slice might have arrived and gone before the next picture.
+            came = hand.slices + spent > before ? 0 : 9;
+            from = hand.slices;
+        } else if (hand.slices > before) came = 0, gone = 9, from = before;
+        before = hand.slices, taken = hand.spent;
     }
 } mainBeat, shieldBeat;
 // The slices climb round the ring from seven o'clock to twelve, and the last one goes first. A new one jumps into its place, a spent
 // one drifts off and fades.
 void alphaSlices(f32 x, f32 y, f32 radius, int slices, U::Sprite s, const Beat &beat) {
     const auto lay = [&](int i, f32 off, f32 much) {
-        const f32 angle = (254 + 46 * i) * 3.1415927f / 180;
-        ui.turned(s, x + sinf(angle) * (radius - 2 + off), y - cosf(angle) * (radius - 2 + off), angle, 1 + off / radius, faded(~0u, much));
+        const f32 angle = (254 + 43 * i) * 3.1415927f / 180;
+        ui.turned(s, x + sinf(angle) * (radius - 2 + off), y - cosf(angle) * (radius - 2 + off), angle, 1 + off / radius, faded(s == U::WarmArc ? Colour(Warm) : ~0u, much));
     };
     for (int i = 0; i < slices; ++i) {
         const f32 t = i >= beat.from ? fminf(1, beat.came / .2f) : 1;
         lay(i, 9 * (1 - t) * (1 - t), t);
     }
-    if (beat.gone < .35f && slices < Stamina::Slices) lay(slices, 7 * beat.gone / .35f, 1 - beat.gone / .35f);
+    if (beat.gone < .35f) for (int i = slices; i < slices + beat.spent && i < Stamina::Slices; ++i)
+        lay(i, 7 * beat.gone / .35f, 1 - beat.gone / .35f);
 }
 // The gauge of one hand. It runs full, flashes, becomes a slice and begins again. Red: asked for much too early
 void alphaStamina(f32 x, f32 y, f32 w, f32 h, const Stamina::Hand &hand, const Tint &t, const Beat &beat) {
-    alphaCased(x, y, w, h, hand.gauge, t, refused_ < .3f && !hand.slices ? 0xff6a50ffu : ~0u);
+    alphaCased(x, y, w, h, hand.gauge, t, refused_ < .3f && refusedShield == (&hand == &battle.stamina.shield) && !hand.holds(refusedCost) ? 0xff6a50ffu : ~0u);
     if (beat.came < .25f) ui.fill(x + 7, y + .3f * h, w - 14, .4f * h, faded(~0u, .9f * (1 - beat.came / .25f)));
 }
 // Beside the target with the alpha's screen, and by themselves with the other one
 void staminaGauges() {
-    static const Tint warm = {0xffecd8ffu, 0xf09458ffu, 0x3c180cf0u, 0x5c2c1af0u}, cool = {0xe6f2ffffu, 0x5c98f0ffu, 0x0c1a3cf0u, 0x1a2e5cf0u}, pale = {0xf4f6ffffu, 0xa4b8e4ffu, 0x10163af0u, 0x1c2860f0u};
+    static const Tint warm = {U::Amber, 0x3c180cf0u, 0x5c2c1af0u}, cool = {U::Azure, 0x0c1a3cf0u, 0x1a2e5cf0u}, pale = {U::MpFlow, 0x10163af0u, 0x1c2860f0u};
     const Stamina &stamina = battle.stamina;
     const f32 cast = battle.casting();
-    // The cast takes the place of the gauge.
-    if (cast >= 0 || !settings.stamina) alphaCased(844, 462, 135, 15, cast >= 0 ? cast : alphaReady(slot), cast >= 0 ? pale : warm);
-    else alphaStamina(844, 462, 135, 15, stamina.main, warm, mainBeat);
+    if (!settings.stamina) alphaCased(844, 462, 135, 15, cast >= 0 ? cast : alphaReady(slot), cast >= 0 ? pale : warm);
+    else {
+        alphaStamina(844, 462, 135, 15, stamina.main, warm, mainBeat);
+        if (cast >= 0) alphaCased(888, 411, 116, 12, cast, pale);
+    }
     if (battle.shieldOn && !settings.stamina) alphaCased(803, 474.5f, 109, 12.5f, battle.engaged >= 0 ? 1 - battle.swing / Battle::SwingInterval : 1, cool);
     else if (battle.shieldOn) alphaStamina(803, 474.5f, 109, 12.5f, stamina.shield, cool, shieldBeat);
     if (!settings.stamina) return;
+    if (cast < 0 && stamina.guard > 0) ui.text(U::Small, 891, 422, "Guard", Gold, Slant);
+    else if (cast < 0 && stamina.again > 0 && stamina.held <= .15f) alphaLabel(891, 422, "Guard", Grey);
+    if (stamina.held > .15f) {
+        const int level = stamina.charge();
+        ui.text(U::Small, 891, 405, level == 2 ? "Heavy strike" : level ? "Strong strike" : "Readying", Gold, Slant);
+        const f32 progress = fminf(stamina.held / Stamina::Heavy, stamina.main.holds(2) ? 1 : .5f);
+        alphaCased(888, 411, 116, 12, progress, warm);
+        ui.put(U::Needle, 943, 413, 9, 8);
+    }
     alphaSlices(861, 444, 35.5f, stamina.main.slices, U::WarmArc, mainBeat);
     if (battle.shieldOn) alphaSlices(813.5f, 455, 26, stamina.shield.slices, U::CoolArc, shieldBeat);
 }
 
 void alphaVitals() {
     const f32 grow = soft(full);
+    if (walking && !people.away && battle.ally.with && battle.friend_()) {
+        const Battle::Ally &a = battle.ally;
+        ui.text(U::Small, 982, 601, Battle::Ally::name(), a.fallen ? Red : White, Slant);
+        alphaGauge(975, 612, 118, U::Hp, grow * a.hp / a.most);
+        alphaGauge(1095, 612, 118, U::Mp, grow * a.mp / Battle::Ally::MaxMp);
+        alphaLabel(981, 622, "HP"), alphaLabel(1102, 622, "MP");
+        alphaNumber(1083, 627, a.hp), alphaNumber(1204, 627, a.mp);
+    }
     ui.text(U::Small, 982, 653, self.name, White, Slant);
     alphaGauge(975, 664, 118, U::Hp, grow * self.hp / self.mostHp, grow * health.high);
     alphaGauge(1095, 664, 118, U::Mp, grow * self.mp / Battle::MaxMp);
@@ -119,19 +141,39 @@ Laid laid(u32 pos, bool plain) {
     return {sign, sign == U::AegisSign ? 0 : skill.mp ? 1 : skill.rules & Armoury::Alone ? 3 : 2, Stamina::shielded(skill)};
 }
 
+// Keep both rails together when the action row closes. The class and count sit on the lower lip like the vitals.
 void alphaPoints() {
-    alphaGauge(416, 677.5f, 447, U::Tp, soft(full) * self.tp / self.mostTp);
-    for (int i = 1; i < 6; ++i) ui.fill(423 + 72 * i, 672.5f, 2, 10, 0xe6e0ccc0u);
-    alphaLabel(394, 682, "TP");
-    char text[16];
+    const f32 x = 416, width = 447, tp = 675.5f, exp = 693.5f, grow = soft(full);
+    alphaGauge(x, tp, width, U::Tp, grow * self.tp / self.mostTp);
+    // The early TP marks catch the light at the top. Turn the brass seam inside the left cap that way.
+    const U::Place &rail = ui.places[U::Rail];
+    for (int i = 1; i < 6; ++i) {
+        const f32 at = x + 8 + floorf((width - 16) * i / 6);
+        ui.part(at - 1, tp - 5.5f, 3, 11, rail.x + 5, rail.y + 14, 3, -11, ~0u, ~0u);
+    }
+    alphaLabel(394, tp + 4.5f, "TP");
+    char text[40];
     snprintf(text, sizeof text, "%u", self.tp);
-    ui.grown = 1.1f, ui.text(U::Middle, 867, 685, text, White, Slant, -1.4f), ui.grown = 1;
+    ui.grown = 1.1f, ui.text(U::Middle, x + width + 4, tp + 7.5f, text, White, Slant, -1.4f), ui.grown = 1;
+
+    const bool capped = self.level >= Battle::MaxLevel;
+    alphaGauge(x, exp, width, U::Azure, grow * (capped ? 1 : f32(self.exp) / self.next));
+    ui.put(badge(battle.work), 392, exp - 9.5f, 20, 20);
+    snprintf(text, sizeof text, "%s Lv. %u", self.work, self.level);
+    ui.text(U::Small, x + 9, exp + 9.5f, text, White, Slant);
+    if (!capped) snprintf(text, sizeof text, "%u / %u", self.exp, self.next);
+    const char *amount = capped ? "MAX" : text;
+    const f32 start = x + width - 9 - ui.wide(U::Middle, amount, -1);
+    alphaLabel(start - 36, exp + 9.5f, "EXP");
+    ui.text(U::Middle, start, exp + 11.5f, amount, White, Slant, -1);
 }
+
+static constexpr f32 BarLift = 14;
 
 // Only while it is open. Once it stayed and just the chosen slot sank back, and nobody could tell that it had been closed.
 void alphaBar() {
     if (raised < .01f) return;
-    ui.way.much = raised, ui.way.down = 16 * (1 - raised);
+    ui.way.much = raised, ui.way.down = 16 * (1 - raised) - BarLift;
     ui.put(battle.drawn ? U::Drawn : U::Sheathed, 341, 636);
     ui.put(U::Links, 369, 636);
     ui.put(U::Bag, 865, 636), ui.put(U::Speech, 893, 636), ui.put(U::Menu, 923, 636);
@@ -150,12 +192,12 @@ void alphaBar() {
         if (has) {
             const Laid l = laid(pos, plain);
             const f32 up = at == chosen ? raised * fmaxf(0, 1 - fabsf(slide - i)) : 0, size = 1 + .22f * up, y = 643 - 4 * up;
-            const Colour c = !plain && battle.lacks(action(pos)) ? 0x8c8c8ca0u : ~0u;
+            const bool tired = settings.stamina && !battle.stamina.ready(l.cool, plain ? 1 : Stamina::cost(battle.skill(action(pos))));
+            const Colour c = tired || (!plain && battle.lacks(action(pos))) ? 0x969696b0u : ~0u;
             const f32 w = 43 * size, h = 37 * size, s = 34 * size;
             ui.put(U::Sprite(U::OvalPlate + l.plate), x - w / 2, y - h / 2, w, h, c);
-            if (up > 0) ui.put(l.plate ? U::HexRim : U::OvalRim, x - w / 2, y - h / 2, w, h, faded(~0u, up));
             ui.put(l.sign, x - 5 - s / 2, y - 11 - 3 * up - s / 2, s, s, c);
-            alphaStrip(l.cool ? U::CoolBar : U::WarmBar, x - 17, 664, 33, 5.5f, plain ? 1 : alphaReady(pos));
+            alphaStrip(l.cool ? U::Azure : U::Amber, x - 17, 664, 33, 5.5f, plain ? (battle.stamina.main.holds() ? 1 : battle.stamina.main.gauge) : alphaReady(pos));
         }
         const char digit[] = {char('0' + (i + 1) % 10), 0};
         alphaLabel(x + 12, 658, digit, has ? White : Grey);
@@ -167,16 +209,25 @@ void alphaBar() {
 void alphaNext() {
     if (!basic && !bar().cells[slot]) return;
     const f32 x = 861, y = 444;
-    if (battle.shieldOn) ui.disc(813.5f, 455, 19, 4, 0x0c0c0870u), ui.put(U::Band, 791.5f, 433, 44, 44);
+    if (battle.shieldOn) {
+        ui.disc(813.5f, 455, 19, 4, 0x0c0c0870u);
+        ui.put(U::Band, 791.5f, 433, 44, 44);
+        ui.put(U::AegisSign, 801, 442, 25, 25, battle.stamina.guard > 0 ? ~0u : 0xe0e6eba0u);
+    }
     if (wanted.left > 0) ui.disc(x, y, 31, 9, 0xffe8b0c0u); // It is as good as done.
-    ui.disc(x, y, 28, 4, 0x0c0c08b0u), ui.put(U::Band, x - 32, y - 32);
+    if (battle.stamina.charge()) ui.disc(x, y, 31, 9, battle.stamina.charge() == 2 ? 0xffba58e0u : 0xffe8b080u);
+    ui.disc(x, y, 28, 4, 0x0c0c08b0u), ui.put(U::Band, x - 30, y - 30, 60, 60);
     const Laid l = laid(slot, basic);
     const U::Sprite face = U::Sprite(U::OvalFace + l.plate);
     const f32 w = l.plate ? 42 : 46;
     ui.put(face, x - w / 2, y - 23.5f, w, 47);
     ui.put(l.sign, x - 17, y - 17, 34, 34);
     const bool heals = !basic && (battle.skill(action(slot)).rules & Armoury::Heal), hers = heals && curesHer();
-    const f32 end = ui.text(U::Small, 889, 448, basic ? "Attack" : battle.skill(action(slot)).name, White);
+    ui.grown = .92f;
+    const f32 end = ui.text(U::Small, 891, 448, basic ? "Attack" : battle.skill(action(slot)).name, White);
+    ui.grown = 1;
+    if (settings.stamina && !heals && !basic && Stamina::cost(battle.skill(action(slot))) == 2)
+        alphaLabel(end + 6, 448, "x2", battle.stamina.main.holds(2) ? Gold : Red);
     if (heals) ui.text(U::Small, end + 8, 448, hers ? Battle::Ally::first() : "Self", hers && !battle.canCureAlly() ? Colour(Red) : friendly(marker()) ? Colour(Gold) : Colour(Brass), Slant); // Whom it is for
     staminaGauges();
 }
@@ -190,15 +241,16 @@ void alphaActions() {
         if (much > 0) {
             const Battle::Skill &s = battle.skill(action(slot));
             const std::vector<std::string> all = ui.lines(U::Small, s.what, 314);
-            const f32 h = 42 + 18 * all.size(), top = 602 - h;
+            const f32 left = 448, h = 42 + 18 * all.size(), top = 602 - BarLift - h;
             char cost[64];
             if (s.mp) snprintf(cost, sizeof cost, "MP Cost %u   Cast Time %.0f s   Recast %.0f s", s.mp, s.lands / 30, s.again);
-            else if (s.tp) snprintf(cost, sizeof cost, "TP Cost %u   Recast %.0f s", s.tp, s.again);
+            else if (s.tp) snprintf(cost, sizeof cost, "TP Cost %u   Recast %.0f s", battle.tpCost(action(slot)), s.again);
             else snprintf(cost, sizeof cost, "Recast %.0f s", s.again);
             ui.way.much = much;
-            panel(470, top, 338, h);
-            ui.text(U::Small, 482, top + 18, s.name, White), ui.text(U::Small, 482, top + 35, cost, Brass, Slant);
-            for (size_t i = 0; i < all.size(); ++i) ui.text(U::Small, 482, top + 53 + 18 * i, all[i].c_str(), Pale);
+            panel(left, top, 338, h);
+            ui.text(U::Small, left + 12, top + 18, s.name, White), ui.text(U::Small, left + 12, top + 35, cost, Brass, Slant);
+            if (settings.stamina) ui.right(U::Small, left + 326, top + 18, staminaCost(s), Gold, Slant);
+            for (size_t i = 0; i < all.size(); ++i) ui.text(U::Small, left + 12, top + 53 + 18 * i, all[i].c_str(), Pale);
         }
     }
     ui.way = {};
@@ -210,9 +262,13 @@ void alphaTarget() {
     const s32 who = marked ? targeting.member : target;
     const bool foe = beast(who), mine = who == Targeting::Self, hers = !mine && part(who) == Crowd::Friend;
     const char *what = marked ? "Confirm" : targeting.locked ? "Locked" : "Target";
-    const f32 end = 966, from = end - .84f * ui.wide(U::Small, what);
-    if (foe) ui.put(U::Orb, 811, 488, 18, 18), ui.disc(820, 497, 6, 5, 0xff7c70e0u);
-    ui.text(U::Small, foe ? 831 : 812, 502, mine ? self.name : called(who), White, Slant);
+    const f32 end = 966, from = end - .8f * ui.wide(U::Small, what);
+    if (foe) ui.put(U::Orb, 811, 488, 18, 18), ui.put(U::Ring, 813, 490, 14, 14);
+    const char *name = mine ? self.name : called(who);
+    const f32 start = foe ? 831 : 812;
+    ui.grown = fminf(1, (974 - start) / fmaxf(1, ui.wide(U::Small, name)));
+    ui.text(U::Small, start, 500, name, White, Slant);
+    ui.grown = 1;
     alphaLine(798, 505, from - 2 - 798, Brass);
     ui.fill(end + 1, 509.5f, 7, 1.5f, 0xb0a888ffu);
     if (foe) {
@@ -224,17 +280,22 @@ void alphaTarget() {
 }
 
 void alphaTab(f32 x, f32 w, const char *name, bool chosen) {
-    ui.across(x, 433, w, 15, chosen ? 0x6a6a64d0u : 0x50504c90u, chosen ? 0x34343090u : 0x28282450u);
-    ui.across(x, 433, w, 1, 0xc8c4b4a0u, 0xc8c4b420u);
-    ui.text(U::Small, x + 5, 445, name, chosen ? White : Grey, Slant);
+    ui.framed(chosen ? U::Tab : U::TabDim, x, 430, w, 19, 10, 0, 10, 0);
+    ui.grown = .83f;
+    ui.centred(U::Small, x + w / 2, 444, name, chosen ? White : Grey, Slant);
+    ui.grown = 1;
 }
 void alphaLog() {
-    alphaTab(8, 62, "General", true), alphaTab(78, 56, "Battle", false);
+    ui.way.down = -BarLift - 4; // Leave the tenth line above the weapon and links.
+    alphaTab(5, 67, "General", true), alphaTab(74, 60, "Battle", false);
+    ui.grown = .94f;
     const size_t first = log.size() > 10 ? log.size() - 10 : 0;
     for (size_t i = first; i < log.size(); ++i) {
         const Line &line = log[i];
-        ui.text(U::Small, 10 + line.in, 463 + 19 * (i - first), line.text.c_str(), faded(line.colour, soft((clock - line.born) / .3f)));
+        const Colour c = line.colour == Did || line.colour == Suffered ? 0xf0df93ffu : line.colour;
+        ui.text(U::Small, 10 + line.in, 463 + 19 * (i - first), line.text.c_str(), faded(c, soft((clock - line.born) / .3f)));
     }
+    ui.grown = 1, ui.way = {};
 }
 
 void alphaLeve(const Leve &l) {
@@ -244,11 +305,13 @@ void alphaLeve(const Leve &l) {
     ui.fill(x + 4, y, w - 8, 2, top), ui.fill(x + 1.5f, y + 2, w - 3, 3, top);
     ui.fill(x, y + 5, w, h - 10, top, low);
     ui.fill(x + 1.5f, y + h - 5, w - 3, 3, low), ui.fill(x + 4, y + h - 2, w - 8, 2, low);
-    ui.fill(x + 5, y + h - 3, w - 10, 1, 0x98a4a480u);
+    ui.framed(U::Sill, x - 2, y + h - 18, w + 4, 21, 13, 0, 13, 0, 0xdce0e4c0u);
     ui.across(x + 2, y + 1, w - 4, 20, 0x0c0e1090u, 0x0c0e1010u);
     ui.put(U::Plate, 62, 39, 80, 126);
     ui.put(U::Needle, x + 9, y + 5);
+    ui.grown = .9f;
     ui.text(U::Small, x + 25, y + 16, l.is().title, White, Slant);
+    ui.grown = 1;
     alphaLine(x, y + 18, w - 4, 0xc8d0d0e0u);
     ui.grown = fminf(1, 222 / fmaxf(1, ui.wide(U::Small, l.is().task)));
     ui.text(U::Small, x + 12, y + 44, l.is().task, White);
@@ -257,11 +320,15 @@ void alphaLeve(const Leve &l) {
     char value[32];
     snprintf(value, sizeof value, "%u:%02u", left / 60, left % 60);
     ui.put(U::Clock, 388, 66, 17, 17);
+    ui.grown = .9f;
     ui.text(U::Small, 407, y + 44, value, left < 60 ? Red : White, Slant);
+    ui.grown = 1;
     ui.across(x + 8, y + 49, w - 16, 1, 0xc0c8c8b0u, 0xc0c8c870u);
     ui.put(U::Objective, x + 12, y + 56, 16, 16);
+    ui.grown = .88f;
     ui.text(U::Small, x + 30, y + 69, Battle::kind(l.is().kind).name, White);
     snprintf(value, sizeof value, "%u/%u", l.done, l.is().goal);
     ui.right(U::Small, 437, y + 69, value, White, Slant);
+    ui.grown = 1;
     ui.way = {};
 }

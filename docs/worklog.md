@@ -10,6 +10,26 @@ Write a line here before you change something, and take it out when you are done
 | --- | --- | --- | --- |
 | Nobody | | | |
 
+### January 1, 2027, EXP as wide as TP (Codex)
+
+Alpha HUD has matching brass gauges for TP and EXP. Class, level and EXP sit on the lower edge. The action row and tip moved up 14 points, the log 18. The old TP dividers were plain rectangles. The five new ones reuse the brass seam of the gauge. No confirmed separate divider found. See retail.md. No pack change.
+
+Compared the ends of both rails in seven isolated Mac draws and looked at the full log, tip, long counts, level cap and open and closed bar. See work/scratch/full-exp. All eleven Mac checks, hits, buttons and three PPU syntax checks passed. Both viewers built with the existing unused warnings. Signed the console build and compared the 20 staged files. No whole scene, RPCS3, transfer or console run. Check the bottom of the EXP numbers on the TV.
+
+### January 1, 2027, class and EXP below TP (Codex)
+
+Alpha HUD shows the active class badge, level and EXP under TP with the bar open and closed. The gauge is full at level 50. K'rhesa has no separate EXP. The regular HUD, packs, settings and progression rules are unchanged.
+
+Checked the row in isolated HUD draws on the Mac with three classes, empty, five-digit and capped values. Checked EXP rollover at 11 and 49 and the cap in battle.h. All eleven Mac checks, hits, buttons and three PPU syntax checks passed. Scratch checks in work/scratch/alpha-progress. Built both viewers with the existing unused warnings, signed the console build and compared all 20 staged files. No full desk scene, RPCS3, transfer or console run. Check that the TV shows the class badge and EXP at the bottom and that changing weapons switches progress.
+
+### January 1, 2027, held blows, guard and the Alpha HUD (Codex)
+
+With Stamina on, tap ✕ on Attack or hold until the first or second pulse and release. ○ cancels. L3 catches a blow from the front even with no slices left. Heavy Thrust takes two. Spells, Feint and most buffs leave the hands' gauges alone. See battle.md for costs and timings. The level 12 lancer in the Mac simulation took 8.4 s against 10.3 s before when pressing at once. Try the pace by hand before changing the 1.5 s refill.
+
+Use the matching ui.ui with 159 sprites. The tabs, action ring, window edge, map arrow and gauge fills come from the install. The curved slices are made from the fills. See interface.md and retail.md. Check long names, Cure while the gauge fills, two slices leaving together and a guard into Phalanx on the TV.
+
+All eleven Mac checks and hits passed. The buttons and battle rules ran together in the scratch world, with held attacks at 30, 60 and 120 Hz. Inspected isolated HUD draws with sample values. The scratch mine rebuild gave the same ui.ui as the separate tool. Three PPU syntax checks clean. Both real builds finished with the existing unused warnings. Signed the console viewer, compared all 20 staged files for Lower La Noscea and Central Thanalan and checked the Fly viewer. Scratch checks in work/scratch/hybrid. Docker offline, no full desk render, RPCS3, transfer or console run.
+
 ### January 1, 2027, the last slice empties the gauge (Claude)
 
 Fred could go on striking after the last slice was gone, and wants to be stopped there. Two reasons. What was on its way in the gauge stayed, and so the next slice was there before the blow had landed. And a press that was kept took a new slice in the picture in which it came, so that he struck with none to see. Now the last slice empties the gauge, 1.5 s until the next, and a slice taken at once is drawn leaving. A fight of a lancer takes 10.3 s instead of 9.2. See battle.md. No pack changed.
