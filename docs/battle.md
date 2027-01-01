@@ -25,7 +25,7 @@ The screenshots are from the alpha, which worked differently from the reports ab
 | --- | --- | --- |
 | The action gauge | fills by itself and becomes a slice when it is full, then begins again. With three slices it stays full | It had to be full and was empty after one action. Recording and reports |
 | Time to fill | 1.5 s | 4.25 s in the recording, two stretches. 7.2 s while weakened after a raise, which the viewer does not have |
-| The slices round the ring | actions in hand, three at most. Each action takes one off. What is on its way in the gauge stays | An effect gauge of three steps, 2.4 s each, gone with the action. Some stretches with a full gauge show no step, and some show them during a held spell. Fred's picture of Circle Slash has one dim step left beside a full gauge |
+| The slices round the ring | actions in hand, three at most. Each action takes one off. What is on its way in the gauge stays, but the last slice empties it | An effect gauge of three steps, 2.4 s each, gone with the action. Some stretches with a full gauge show no step, and some show them during a held spell. Fred's picture of Circle Slash has one dim step left beside a full gauge |
 | What holding back is worth | 15% more damage or healing and 4% more misses for every slice that stays behind. Three in a row from full get 30, 15 and 0% | Ours. The reports only say stronger and less accurate |
 | What a good fight gives back | a slice for a critical hit, all three for a beast that he fells himself | Ours |
 | A plain blow | two thirds of the damage and TP of one with Stamina off, as it comes more than twice as often | Ours |
@@ -43,10 +43,13 @@ Measured on the Mac with the whole of battle.h round a stand-in world (work/scra
 | Stamina off, his own blows and every skill | | | 16.0 s | 16% |
 | Full gauge for an action, 3.2 s | 3.8 s | 6.4 s | 23.0 s | 19% |
 | Three actions in the gauge, steps apart | 1.1 s | 1.5 s | 9.8 s | 15% |
-| Slices, pressing at once | 1.0 s | 1.4 s | 9.2 s | 15% |
-| Slices, always waiting for all three | 1.3 s | 3.5 s | 9.7 s | 15% |
+| Slices, the gauge kept after the last one | 1.0 s | 1.4 s | 9.2 s | 15% |
+| Slices as they are, pressing at once | 1.2 s | 1.5 s | 10.3 s | 16% |
+| Slices as they are, always waiting for all three | 1.4 s | 4.3 s | 10.5 s | 15% |
 
-A gladiator needs 12 s instead of 29 and a conjurer 18 instead of 20, compared with Stamina off. Waiting for all three slices costs next to nothing now. With the steps apart it took 23 s. Nobody's thumb is as quick as the program's.
+A gladiator needs 12 s instead of 29 and a conjurer 17 instead of 20, compared with Stamina off. Waiting for all three slices costs next to nothing now. With the steps apart it took 23 s. Nobody's thumb is as quick as the program's.
+
+**The last slice takes the gauge with it.** At first what was on its way stayed then too. When a lancer of level 50 ran out for the first time with his skills, the gauge was 87% full on average, and he struck again after 0.85 s, which is as long as the blow itself takes. Fred noticed that nothing stopped him. Now it is 1.5 s every time, and a fight takes a second longer (work/scratch/claude-slices/last.cpp). Only a critical hit, 7 in 100, gives a slice back at once. There was a second reason: a press that was kept took the new slice in the same picture in which it came, so that it was never drawn. Of 44 blows in a minute 36 went off with no slice to see. Now it is seen to drift off (`Beat::follow`).
 
 A stopped spell costs nothing. Recast, TP, MP, range and equipment checks still apply. Putting the weapon away changes nothing. The option is independent of Alpha HUD. The Mac check in ps3/desk/stamina.cpp covers the rules at 30, 60 and 120 Hz.
 
@@ -119,9 +122,9 @@ Check: `c++ -std=gnu++17 -O2 ps3/desk/leve.cpp -o work/scratch/leve-check && wor
 
 ## Selecting a target
 
-With the weapon put away, ✕ chooses whoever is near and in front, and a second ✕ talks, draws against a beast, or on himself just draws. ← and → go through the people in the order of the screen. ↑ and ↓ browse the party, ✕ confirms. R3 cannot lock onto himself. They do that whatever stands on the bar.
+With the weapon put away, ✕ chooses whoever is near and in front, and a second ✕ talks to people and draws against a beast. On K'rhesa or himself it draws and opens the bar, so that Cure is near. To talk to her there is the first row of the menu. ← and → go through the people in the order of the screen. ↑ and ↓ browse the party, and ✕ on the marked one draws and opens the bar at once. R3 cannot lock onto himself. They do that whatever stands on the bar.
 
-With the weapon drawn the bar is open or closed. Closed it is gone, with either HUD, and so it is while the weapon is away. The gauges beside the target and TP stay. For an hour the closed bar stayed on the screen with no slot raised, as in the alpha's pictures of a fight. Fred pressed ○, saw nothing happen and took it for an old build. In the alpha's recording one can hear the bar being closed.
+With the weapon drawn the bar is open or closed. Closed it is gone, with either HUD, and so it is while the weapon is away. TP stays, and so do the action and its gauges as long as the weapon is drawn and somebody is the target or marked. With nobody they fade too (`Play::beside`), but not before an action that is on its way. For an hour the closed bar stayed on the screen with no slot raised, as in the alpha's pictures of a fight. Fred pressed ○, saw nothing happen and took it for an old build. In the alpha's recording one can hear the bar being closed.
 
 | | Closed | Open |
 | --- | --- | --- |

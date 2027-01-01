@@ -19,15 +19,18 @@ int main() {
         assert(!s.ready(false) && s.main.gauge == 0 && s.shield.slices == 3 && s.shield.gauge == 1); // The other hand keeps its own.
         assert(s.spend(false) == 0 && s.main.slices == 0);
         // The gauge fills in 1.5 seconds, becomes a slice and begins again.
-        assert(fabsf(s.main.until() - 1.5f) < .01f && fabsf(s.main.until(2) - 3) < .01f);
+        assert(fabsf(s.main.until() - 1.5f) < .01f);
         wait(1.4f);
         assert(!s.ready(false) && s.main.gauge > .9f);
         wait(.2f);
-        assert(s.main.slices == 1 && s.main.gauge < .1f && s.main.until() == 0 && fabsf(s.main.until(2) - 1.4f) < .02f);
-        // An action does not touch what is on its way to the next one.
-        wait(.6f);
+        assert(s.main.slices == 1 && s.main.gauge < .1f && s.main.until() == 0 && s.main.after() == 1.5f);
+        // An action does not touch what is on its way to the next one, but the last slice takes it along: from there it is a whole gauge again.
+        wait(1.4f + .7f);
         const float part = s.main.gauge;
-        assert(part > .4f && s.spend(false) == 0 && s.main.gauge == part);
+        assert(part > .3f && s.main.slices == 2 && s.main.after() == 0 && s.spend(false) == 1 && s.main.gauge == part);
+        assert(s.spend(false) == 0 && s.main.gauge == 0 && fabsf(s.main.until() - 1.5f) < .01f);
+        wait(1.4f);
+        assert(!s.ready(false));
         // Three at most. Then the gauge rests, full.
         wait(4.5f);
         assert(s.main.slices == 3 && s.main.gauge == 1);

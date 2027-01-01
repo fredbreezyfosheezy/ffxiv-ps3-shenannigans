@@ -50,12 +50,14 @@ void alphaCased(f32 x, f32 y, f32 w, f32 h, f32 share, const Tint &t, Colour fra
 // What a hand has just done, so that one sees every slice come and go
 struct Beat {
     int before = Stamina::Slices, from = 0; // from: the first of those that came last
-    f32 came = 9, gone = 9;
+    f32 came = 9, gone = 9, gauge = 1;
     void follow(const Stamina::Hand &hand, f32 seconds) {
         came += seconds, gone += seconds;
         if (hand.slices > before) came = 0, gone = 9, from = before;
         else if (hand.slices < before) gone = 0, came = 9;
-        before = hand.slices;
+        // A press that was kept takes the new slice in the same picture. It has to be seen all the same, or he seems to strike with nothing.
+        else if (hand.gauge < gauge) came = gone = 0, from = hand.slices;
+        before = hand.slices, gauge = hand.gauge;
     }
 } mainBeat, shieldBeat;
 // The slices climb round the ring from seven o'clock to twelve, and the last one goes first. A new one jumps into its place, a spent
@@ -182,7 +184,7 @@ void alphaNext() {
 void alphaActions() {
     if (battle.fallen) return;
     alphaBar(), alphaPoints();
-    if (battle.drawn) alphaNext();
+    if (beside >= .01f) ui.way.much = beside, alphaNext(), ui.way = {};
     if (onBar() && !basic && bar().cells[slot]) { // What it does, for a while after another one was chosen
         const f32 much = fminf(1, fminf(tip / .1f, (3.2f - tip) / .4f));
         if (much > 0) {

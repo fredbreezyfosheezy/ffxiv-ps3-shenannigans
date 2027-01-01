@@ -10,6 +10,20 @@ Write a line here before you change something, and take it out when you are done
 | --- | --- | --- | --- |
 | Nobody | | | |
 
+### January 1, 2027, the last slice empties the gauge (Claude)
+
+Fred could go on striking after the last slice was gone, and wants to be stopped there. Two reasons. What was on its way in the gauge stayed, and so the next slice was there before the blow had landed. And a press that was kept took a new slice in the picture in which it came, so that he struck with none to see. Now the last slice empties the gauge, 1.5 s until the next, and a slice taken at once is drawn leaving. A fight of a lancer takes 10.3 s instead of 9.2. See battle.md. No pack changed.
+
+The eleven checks in ps3/desk, with new lines in stamina.cpp, and hits passed, and three PPU syntax checks without warnings. With the real lines of play.h ✕ was pressed at every picture for a minute: 44 blows, never one without a slice, never less than 1.5 s after the last one but for critical hits, and every slice seen to go. The same test fails with the old rule and with the old drawing (work/scratch/claude-slices/pad.py). Measured the fights again. Built both viewers, staged EBOOT.BIN and work/Viewer.elf, the other files unchanged. Docker offline. This build has not run in RPCS3 or on the console.
+
+### January 1, 2027, K'rhesa opens the bar, and no gauges without a target (Claude)
+
+After Fred's second play in RPCS3, which he liked. With the weapon away ✕ on K'rhesa or himself draws and opens the bar, and ✕ on the marked one does so at once. Until now she was talked to like anybody in the street. Talking to her is the first row of the menu. The action, its ring and the stamina gauges are there only while somebody is the target or marked, with either HUD. No pack changed.
+
+He also saw that the last slice comes back quickly. That is the rule and not a fault in the program: what is on its way in the gauge stays. Measured, and the other way too, see battle.md. Not changed, he decides.
+
+The eleven checks in ps3/desk and hits passed, and three PPU syntax checks without warnings (all of them at once: work/scratch/claude-slices/all.sh). With the real lines of play.h every way to her and to himself led to the bar and on to a Cure that healed, with Stamina on and off, people in the street are still talked to, and the gauges went when the last beast fell (pad.py there). Drew the HUD without a target and half faded, and looked. Built both viewers, staged EBOOT.BIN and work/Viewer.elf, the other files unchanged. Docker offline. This build has not run in RPCS3 or on the console.
+
 ### January 1, 2027, a closed bar is gone (Claude)
 
 Fred flew the build below in RPCS3 for 24 seconds and could not close the bar. It was the right build. With Alpha HUD the bar stood there always, also with the weapon away, and closing it only let the chosen slot sink back. Now the bar is there only while it is open, with either HUD, and fades in a fifth of a second. TP and the gauges beside the target stay. The buttons are as before. No pack changed.

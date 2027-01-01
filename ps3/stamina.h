@@ -4,7 +4,7 @@
 
 // A gauge and three slices for each hand. The gauge fills by itself, and every time it is full it becomes a slice. An action takes one
 // slice off. So he can strike three times in a row, or keep something back: an action is stronger by every slice that stays behind it,
-// and misses more often.
+// and misses more often. The last slice takes what is in the gauge with it, so whoever spends all of them has to wait for a whole one.
 // The alpha had both of them, but there an action took the whole gauge, 4.25 seconds of it, and the slices only made it stronger. That
 // was slow to play. Then the gauge held three actions and the slices were still something else, and nobody could read that. What the
 // slices do here, and what they are worth, is ours. See docs/battle.md.
@@ -20,9 +20,15 @@ struct Stamina {
             while (slices < Slices && gauge > .9999f) ++slices, gauge = slices < Slices ? fmaxf(0, gauge - 1) : 1;
         }
         bool holds(int actions = 1) const { return slices >= actions; }
-        float until(int actions = 1) const { return holds(actions) ? 0 : (actions - slices - gauge) * Fill; } // Seconds until there are so many
+        float until() const { return slices ? 0 : (1 - gauge) * Fill; } // Seconds until there is one
+        float after() const { return slices > 1 ? 0 : Fill; }          // The same once another action has taken one
         void give() { if (slices < Slices && ++slices == Slices) gauge = 1; }
-        void take() { if (slices == Slices) gauge = 0; if (slices) --slices; } // What is on its way to the next one stays.
+        void take() {
+            if (!slices) return;
+            const bool rested = slices == Slices;
+            // What is on its way to the next one stays, but not with the last one. It did at first, and then the next one was there before the blow had landed.
+            if (!--slices || rested) gauge = 0;
+        }
     } main, shield;
     bool enabled = false;
 

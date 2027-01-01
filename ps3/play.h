@@ -145,7 +145,7 @@ struct Play {
     // What he asked for a little too early. It goes off as soon as his hands and the gauge allow it.
     struct Asked { f32 left = 0; bool basic = false; u32 slot = 0; Battle::Recipient who = Battle::Automatic; } wanted;
     f32 refused_ = 9;             // Seconds since the gauge was not enough
-    f32 slide = 0, raised = 0, said_ = 0, tip = 9; // Where its frame is on its way there, how far the bar is open, how long there has been a tip, and since it changed
+    f32 slide = 0, raised = 0, beside = 0, said_ = 0, tip = 9; // Where its frame is on its way there, how far the bar is open, how much is seen of the gauges beside the target, how long there has been a tip, and since it changed
     std::string settingsPath, key; // key: the map's file name without its end
     std::vector<Line> log;
     std::vector<Opened> opened, closed; // closed: those that are still fading
@@ -862,7 +862,7 @@ struct Play {
             return;
         }
         if (fresh & Arm) {
-            if (!battle.can()) return say(battle.armed ? "You have no weapon." : "You carry no weapon. Put one on under Gear.", Told);
+            if (!battle.can()) return say(unarmed(), Told);
             restore();
             battle.draw(!battle.drawn);
             // With it in hand only an enemy, his companion and he himself are of use.
@@ -882,9 +882,15 @@ struct Play {
             return aim(fresh & Right ? 1 : -1);
         }
         if (!(fresh & Yes)) return;
-        if (targeting.member != Targeting::None) settle(mate);
-        else if (target == Targeting::Self) battle.draw(true), targeting.bar = battle.drawn;
-        else if (there(target)) meet();
+        if (targeting.member != Targeting::None) {
+            settle(mate);
+            if (!friendly(target)) return;
+        }
+        // His party gets the bar and not a talk, or it takes too long to cure them. The first row of the menu still talks to her.
+        if (friendly(target)) {
+            if (!battle.can()) return say(unarmed(), Told);
+            battle.draw(true), targeting.bar = battle.drawn;
+        } else if (there(target)) meet();
         else aim(0);
     }
     // With his weapon drawn the bar is open or closed, and closed it is gone. Then left and right go through the enemies, and cross opens it on the
@@ -927,9 +933,10 @@ struct Play {
             else ask();
         }
     }
+    const char *unarmed() const { return battle.armed ? "You have no weapon." : "You carry no weapon. Put one on under Gear."; }
     void meet() {
         if (beast(target)) {
-            if (!battle.can()) return say(battle.armed ? "You have no weapon." : "You carry no weapon. Put one on under Gear.", Told);
+            if (!battle.can()) return say(unarmed(), Told);
             closeAll();
             battle.engage(Battle::of(target)), targeting.bar = battle.drawn;
             return;
@@ -1284,7 +1291,7 @@ struct Play {
         ui.across(1062, 456, 218, 1, 0xe8e8e8ffu, 0xe8e8e820u);
         ui.text(U::Middle, 1080, 450, called(target), Green, Slant, 1);
         if (friendly(target)) thin(1080, 458, 174, f32(battle.ally.hp) / battle.ally.most, 0xf0a4acffu, 1);
-        if (walking && friendly(target) && battle.drawn) ui.text(U::Small, 1080, 480, "Party", Pale, Slant);
+        if (walking && friendly(target)) ui.text(U::Small, 1080, 480, "Party", Pale, Slant);
         else if (walking) ui.text(U::Small, 1096, 474, away(target) <= Reach ? "Talk" : print("%.0f m", away(target)).c_str(), Pale, Slant), ui.put(U::Cross, 1070, 460, 18, 18, away(target) <= Reach ? faded(~0u, .75f + .25f * sinf(clock * 6)) : 0xffffff60u);
         ui.way = {};
     }
@@ -1314,6 +1321,8 @@ struct Play {
         if (!battle.drawn) targeting.bar = false;
         slide += ((settings.alphaHud ? place() : slot) % 10 - slide) * (1 - expf(-26 * step));
         raised += (f32(targeting.bar) - raised) * (1 - expf(-20 * step));
+        // The gauges are for an action on somebody. With nobody chosen they go, but not while one is still on its way.
+        beside += (f32(battle.drawn && (selected(marker()) || wanted.left > 0 || battle.casting() >= 0)) - beside) * (1 - expf(-20 * step));
         due();
         refused_ += step, mainBeat.follow(battle.stamina.main, step), shieldBeat.follow(battle.stamina.shield, step);
         said_ = fmaxf(0, fminf(.22f, said_ + (targeting.bar ? step : -1.4f * step)));
@@ -1442,7 +1451,7 @@ struct Play {
     }
     void skills() { // The bar over the gauges, there while it is open
         if (settings.alphaHud) return alphaActions();
-        if (settings.stamina && battle.drawn && !battle.fallen) staminaGauges();
+        if (settings.stamina && beside >= .01f && !battle.fallen) ui.way.much = beside, staminaGauges(), ui.way = {};
         if (said_ <= 0) return;
         const f32 in = soft(said_ / .22f), x = 509, y = 609, gap = 44;
         ui.way.much = in, ui.way.down = 16 * (1 - in);

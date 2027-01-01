@@ -115,7 +115,7 @@ struct Battle {
         if (blow >= 0) {
             const f32 left = blow > Skills && skill(blow).mp ? fmaxf(0, castLeft) : fmaxf(0, lands() - hero.into()) / 30;
             hands = left + recovery(blow);
-            if (casts) gauge = left + (off ? stamina.shield.until() : stamina.main.until(2)); // The gauge stands still meanwhile, and then the spell takes its slice.
+            if (casts) gauge = left + (off ? stamina.shield.until() : stamina.main.after()); // The gauge stands still meanwhile, and then the spell takes its slice.
         }
         return fmaxf(hands, gauge);
     }
