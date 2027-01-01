@@ -547,6 +547,45 @@ struct Play {
     void letGo() { targeting = {}, wanted = {}, battle.stamina.cancel(), battle.recipient = Battle::Automatic, aimAt(-1), battle.engaged = -1; }
     void restore() { targeting.member = Targeting::None, battle.recipient = Battle::Automatic; }
     bool opposed() const { return there(target) && beast(target) && !dead(target); } // Whether he has an enemy in mind
+    // Johnny can face an enemy while the free camera is looking the other way. Check from his chest.
+    int nearestAhead() const {
+        const float facingX = sinf(hero.yaw), facingZ = cosf(hero.yaw);
+        float from[3];
+        chest(hero, from);
+        int choice = Targeting::None;
+        float best = TargetOrder::range * TargetOrder::range + 1;
+        for (const Battle::Foe &foe : battle.foes) {
+            if (foe.state == Battle::Dead || !there(foe.who)) continue;
+            const Person &p = battle.body(foe);
+            if (p.ghost || p.shown <= .5f) continue;
+            const float x = p.at[0] - hero.at[0], y = p.at[1] - hero.at[1], z = p.at[2] - hero.at[2];
+            if (!TargetOrder::ahead(x, y, z, x * facingX + z * facingZ, best)) continue;
+            if (ground.walls) {
+                float to[3];
+                chest(p, to);
+                const float high = to[1] - from[1], distance = sqrtf(x*x + high*high + z*z);
+                const float way[] = {x / distance, high / distance, z / distance};
+                if (ground.walls.see(from, way, distance) < distance) continue;
+            }
+            choice = foe.who, best = x*x + y*y + z*z;
+        }
+        return choice;
+    }
+    bool cameraButton(CameraTrigger &trigger, bool pressed, bool active, float seconds) {
+        const bool combat = active && battle.recipient == Battle::Automatic && (battle.drawn || battle.fighting());
+        const bool enemy = combat && opposed();
+        const bool search = combat && target == Targeting::None && targeting.member == Targeting::None;
+        bool forward = trigger.update(pressed, active, enemy, hero.yaw, seconds, search);
+        if (trigger.mode == CameraTrigger::Hold && !enemy) {
+            // Only the first frame of a hold can acquire. A miss stays free until the next press.
+            const int who = nearestAhead();
+            if (who != Targeting::None) aimAt(who);
+            else trigger.mode = CameraTrigger::Forward, forward = true;
+        }
+        targeting.gripping = trigger.mode == CameraTrigger::Hold;
+        if (targeting.gripping) battle.touched = 0;
+        return forward;
+    }
     void aim(int by) {
         float now = 640, x, y, z;
         if (by && onScreen(there(target) ? crowd.people[target] : hero, x, y, z)) now = x;
@@ -1073,9 +1112,19 @@ struct Play {
         if (!selected(who)) return;
         const Person &p = who == Targeting::Self ? hero : crowd.people[who];
         shine.who = &p;
-        const f32 beat = .5f + .5f * sinf(clock * 7), first = expf(-fabsf(aimed_ - .2f) * 6);
+        // Start a fresh pulse on selection. Engaging or locking the same beast keeps its rhythm.
+        const bool wild = beast(who);
+        const f32 beat = .5f + .5f * sinf((wild ? aimed_ : clock) * 7), first = expf(-fabsf(aimed_ - .2f) * 6);
         const f32 calm = talking() ? 1 - soft(talk.age / .22f) : 1;
-        shine.all = (.05f + .12f * beat + .4f * first) * calm, shine.edge = (.32f + .36f * beat + first) * calm, shine.halo = (.18f + .32f * beat + first) * calm;
+        if (wild) {
+            shine.all = (.04f + .17f * beat + .14f * first) * calm;
+            shine.edge = (.21f + .44f * beat + .32f * first) * calm;
+            shine.halo = (.14f + .48f * beat + .32f * first) * calm;
+        } else {
+            shine.all = (.05f + .12f * beat + .4f * first) * calm;
+            shine.edge = (.32f + .36f * beat + first) * calm;
+            shine.halo = (.18f + .32f * beat + first) * calm;
+        }
         f32 at[3], q[4];
         chest(p, at);
         for (int a = 0; a < 4; a++) q[a] = dot(camera.row[a], at) + camera.row[a][3];
@@ -1319,7 +1368,7 @@ struct Play {
                 ui.put(near ? U::Ready : U::Distant, 953, 450, 25, 11);
                 ui.put(U::Weapon, 1228, 418, 27, 23);
             }
-            ui.right(U::Small, 1254, 454, targeting.locked ? "Locked" : "Target", Pale, Slant);
+            ui.right(U::Small, 1254, 454, targeting.tracking() ? "Locked" : "Target", Pale, Slant);
             if (f.flash < .25f) ui.fill(981, 451, 212 * full_, 6, faded(~0u, 1 - f.flash / .25f));
             if (walking) {
                 const char *what = f.dazed > 0 ? "Dazed" : striking > 0 ? near ? "Fighting" : "Go nearer" : "Attack";

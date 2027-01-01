@@ -124,6 +124,8 @@ The 1.23b MainMenuWidget table at 0xf9ef0c leads to list binding at 0x50f4e0. Th
 
 Frames at 331.9–332.5 s show the target glow continuing after acquisition. The local reticle spins 3.7 radians with a decelerating sweep, then fades into three inward darts. Motion and radii are viewer choices. The desk preview checks geometry alone.
 
+January 1, 2027, working tree based on cba7127. The earlier recording notes put the pulse near 0.9 s. The viewer uses 7 radians per second. The bright yellow comes from Fred’s recollection. Its RGB multipliers (1, 0.91, 0.18) and intensity are local estimates. No exact retail colour or intensity curve verified. In fight.chr the closest two levels of each dodo have 2,040 feather indices and the buzzard has 2,292, with flags 3 and alpha cutoff 19. The old light skipped these blended meshes. Checked a dodo in its rest pose at 0.20, 0.67 and 1.12 s with simplified lighting in work/scratch/gold. The preview checks the light on the texture. The PS3 still needs a check in motion.
+
 ## Audit of interface, battle and sound, December 30, 2026
 
 Made on the combined tree. The recording was compared frame by frame around 346.9 to 349.2 s, and at single frames elsewhere. The combined viewer itself was built but not drawn, so its side of the comparison is the code and older RPCS3 pictures.
@@ -300,6 +302,8 @@ The CameraActorContextTPS_Lock table at 0xff110c points to update 0x7f7260. This
 - 0x7f4b20, 0x7f6330 and 0x7f63f0 give the preferred eye, radius and permitted displacement. The horizontal allowance blends from the smaller of 4 and zoom minus 0.3 towards 1.5 over 15 units. Eye and focus each move halfway to their goal per tick, scaled linearly with elapsed ticks up to a full step at 0x7f7353.
 - The viewer uses the player's existing pivot and the target's chest in place of the client attachment transforms at 0x663f80 and 0x663ce0. It keeps the PS3 wall and terrain checks. Test full horizontal travel, close zoom, slopes and tall opponents. The eye can retain a sideways offset after release. At close zoom and large separation a character can leave the frame. No Windows or PS3 comparison in motion yet.
 
+January 1, 2027, at cba7127. The 30 entry steps remain in the solver. The viewer now uses their result as a destination and swings into it with the free camera spring. The R2 hold, 150 ms threshold and easing are local choices. A Mac check swept starting angles every 10 degrees with three zooms, three target heights and two clearances. For a stationary target the largest first yaw change was 8.90 degrees at 30 Hz, 2.91 at 60 and 1.01 at 120. These figures use a fixed clearance in work/scratch/spring/turn.cpp, without scene geometry.
+
 ## Early HUD icons
 
 January 1, 2027, at 6990000. Compared Fred's two undated screenshots with local Windows 1.23b textures. The images do not establish a patch date. IDs below are hexadecimal.
@@ -325,6 +329,8 @@ The two later uploads match the original Herbal Remedy picture pixel for pixel. 
 January 1, 2027, again. More of the alpha's screen is in the install than was thought. 1C590080 to 83 are the tilted plates under the slots (round, steel, bronze, olive), 1C5900C2 to C5 the same from the front. 1C5D0422 to 044C are free-standing signs, 64 points wide: 0422 is the sword of slot 1, 0429 the shield of slot 4, 0444 resembles Rampart. The gauge with brass ends stands upright at (984,857) to (1004,908) of default.win32.gtex. Not found: the orange and blue strips with a pale middle (that sheet has blue, green and pink ones with a dark middle), the steps of the effect gauge, the ring, the signs of slots 2, 3, 5, 8, 9 and 10, and the speech sign.
 
 Sounds: 1,712 short clips from seven folders were compared with the recording of the alpha by how their loudness rises in 24 bands. data/03/5B/00/03, the cursor, comes first of all at eleven moments, three of them slot changes (0.39 to 0.73). 03/5B/00/01, going back, comes first at 37.47 s and 44.11 s, when the bar is closed. The viewer already plays both there. Nothing stood out when an action was confirmed. Spells were not identified.
+
+January 1, 2027, at cba7127. Around [18 seconds in the alpha recording](https://www.youtube.com/watch?v=-6oiev4WTuc&t=18s), the Scourge and Exaltation sequence shows a pale lavender strip in a dark indigo track. The tint and use of the top of TP are our approximation. Checked the seven UI effects in effects.pcm against the decoded local 03/5B/00 files. All seven matched byte for byte. This confirms the pack contents only. The earlier alpha sound comparison above remains the evidence for the two matches.
 
 January 1, 2027, starting from 8c88a70. Compared the two supplied early screens with the installed default.win32.gtex. The dark tabs at (165,715) and (726,707) measure 44 × 26 and 40 × 23. The 120 × 120 crop at (779,324) is a four-point metal ring. The strip at (187,303) is the foot of a window. The gold arrow at (200,20) in mapMarker.win32.gtex points up. These are visible art matches for use here. There is no proof of which windows used them. The two 32 × 4 fills used for stamina are gold and blue. We tint the gold and bend both into slices. No rules or button timings inferred.
 

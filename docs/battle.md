@@ -36,7 +36,7 @@ The screenshots are from the alpha, which worked differently from the reports ab
 | What | Here | In the alpha, and where that is from |
 | --- | --- | --- |
 | The action gauge | fills by itself and becomes a slice when it is full, then begins again. With three slices it stays full | It had to be full and was empty after one action. Recording and reports |
-| Time to fill | 1.5 s | 4.25 s in the recording, two stretches. 7.2 s while weakened after a raise, which the viewer does not have |
+| Time to fill | 1.65 s for either hand | 4.25 s in the recording, two stretches. 7.2 s while weakened after a raise, which the viewer does not have |
 | The slices round the ring | three at most per hand. Costs above. What is on its way in the gauge stays, but the last slice empties it | An effect gauge of three steps, 2.4 s each, gone with the action. Some stretches with a full gauge show no step, and some show them during a held spell. Fred's picture of Circle Slash has one dim step left beside a full gauge |
 | What holding back is worth | Spending from three or two slices gives 20% or 10% more damage. A normal attack from three also earns 15% more TP. No extra misses | Ours. The reports only say stronger and less accurate |
 | What a good fight gives back | a slice for a critical hit or timed guard, all three for a beast that he fells himself | Ours |
@@ -60,10 +60,14 @@ Measured on the Mac with the whole of battle.h round a stand-in world (work/scra
 | One slice for every action, always waiting for all three | 1.4 s | 4.3 s | 10.5 s | 15% |
 | Hybrid, pressing at once | 0.98 s | 1.42 s | 8.4 s | 14% |
 | Hybrid, waiting for three after empty | 1.24 s | 3.77 s | 10.0 s | 15% |
+| Current, 1.65 s per slice, pressing at once | 1.17 s | 1.65 s | 10.1 s | 15% |
+| Trial at 1.8 s per slice, pressing at once | 1.22 s | 1.78 s | 10.5 s | 15% |
 
-The last two rows use work/scratch/hybrid/fights.cpp on the Mac. Same test, automatic taps only, no holds or timed guards. The gladiator pressing at once took 12.1 s against 29.3 s off, the conjurer 16.6 s against 19.5 s. These are simulated fights. Test by hand before changing the refill rate.
+Rechecked the 1.65 s setting with the viewer's battle rules at 30 Hz on the Mac. The lancer averaged 10.1 s, the gladiator 13.5 s and the conjurer 16.9 s, alone and pressing at once. Each won 400 of 400. An uninterrupted refill from empty takes 4.95 s. At 30 Hz the first slice arrives on frame 50, at 60 Hz on frame 99. A critical hit or a timed guard can bring it back earlier.
 
-**The last slice takes the gauge with it.** At first what was on its way stayed then too. When a lancer of level 50 ran out for the first time with his skills, the gauge was 87% full on average, and he struck again after 0.85 s, which is as long as the blow itself takes. Fred noticed that nothing stopped him. Now it is 1.5 s every time, and a fight takes a second longer (work/scratch/claude-slices/last.cpp). A critical hit or a timed guard can give a slice back early. There was a second reason: a press that was kept took the new slice in the same picture in which it came, so that it was never drawn. Of 44 blows in a minute 36 went off with no slice to see. Now it is seen to drift off (`Beat::follow`).
+The four hybrid and trial rows use work/scratch/hybrid/fights.cpp on the Mac. Automatic taps only, no holds or timed guards. At 1.5 s per slice, the gladiator pressing at once took 12.1 s against 29.3 s off, the conjurer 16.6 s against 19.5 s. These are simulated fights. Test by hand before changing the refill rate.
+
+**The last slice takes the gauge with it.** At first what was on its way stayed then too. When a lancer of level 50 ran out for the first time with his skills, the gauge was 87% full on average, and he struck again after 0.85 s, which is as long as the blow itself takes. Fred noticed that nothing stopped him. Clearing the gauge made it a full 1.5 s then (work/scratch/claude-slices/last.cpp). That wait is now 1.65 s. A critical hit or a timed guard can give a slice back early. There was a second reason: a press that was kept took the new slice in the same picture in which it came, so that it was never drawn. Of 44 blows in a minute 36 went off with no slice to see. Now it is seen to drift off (`Beat::follow`).
 
 A stopped spell costs nothing. Recast, TP, MP, range and equipment checks still apply. Putting the weapon away changes nothing. The option is independent of Alpha HUD. The Mac check in ps3/desk/stamina.cpp covers the rules at 30, 60 and 120 Hz.
 
@@ -147,13 +151,15 @@ With the weapon drawn the bar is open or closed. Closed it is gone, with either 
 | ✕ | open the bar on the one that is chosen. If none is, the one in front or else the nearest is marked | act, or make the marked one of the party the target |
 | ○ | let go of target, lock and fight, then put the weapon away | close the bar |
 
+- Hold R2 with the weapon out or while under attack. With nobody selected, after 0.15 s Johnny picks the nearest live beast up to 50 m away within 60 degrees either side of his facing. A solid wall between their chests rules it out. The search runs once per hold. Even a beast just behind him is left alone. Party choices and Cure take precedence.
+- This selects and locks only. It neither draws the weapon nor opens the bar or starts a blow. Release keeps the selection. A closer beast arriving during the hold does not change it. The usual rule for a fallen target still applies.
 - Choosing a beast and ✕ with the weapon away draws and opens the bar. So does R1 with somebody chosen.
 - Nothing is struck that was not marked before. In a fight the fight goes along when ✕ opens the bar on another beast.
-- **Healing her in a fight:** ↓, ✕, → to Cure, ✕. Once the spell begins he is back at the beast that he fights, and the camera locks again if it was locked. ↓, → to Cure, ✕ does it too, without leaving the beast at all: on Cure ✕ casts on whoever is marked.
+- **Healing her in a fight:** ↓, ✕, → to Cure, ✕. Once the spell begins he is back at the beast that he fights, and the camera locks again if R3 was set. ↓, → to Cure, ✕ does it too, without leaving the beast at all: on Cure ✕ casts on whoever is marked.
 - With nobody of the party marked or chosen, Cure asks. ✕ marks whoever needs it more, with the turning crescents and the name in gold. Until ✕ casts it or ○ takes it back all four arrows go between the two, and none of them moves the bar. If he is alone, ✕ casts at once.
 - An attack while one of the party is the target goes to the beast that he fights, and he is back there. If he fights none, he is told so. Until January 1 it took the beast in front without a word.
 - One of the party stays the target when the camera does not see them. Until January 1 that was 1.5 s, as for a beast.
-- The weapon goes away by itself 9 s after the last fight, but not within 9 s of a press and never while Cure asks.
+- The weapon goes away by itself 9 s after the last fight, but not within 9 s of a press or an R2 lock and never while Cure asks.
 - When the target falls, the nearest beast that is already after him comes next, and the bar stays open. Beasts that mind their own business are left alone. If there is none the bar closes.
 - ○ first takes back what is marked, asked or pressed too early. The place on the bar stays.
 
@@ -161,7 +167,7 @@ With Stamina off ✕ on a beast begins his own blows, as before, and the next on
 
 ## Moving around a target
 
-Engage a dodo, press R3 to lock on, then move the stick left, right or back. The stick still follows the camera. The lancer turns towards the opponent and picks a loop relative to it. Near diagonals the last direction wins until the new direction scores 0.1 higher. The nearest foot pose starts the new loop. Toe movement along its axis sets the stride rate. Side and back steps brake directly because the forward stop travels the wrong way. He never runs up to an enemy by himself. Walk into reach with the stick. Too far away, a skill says so and costs nothing. Older fight.chr packs fall back to forward travel.
+Engage a dodo, hold R2 or toggle R3 to lock on, then move the stick left, right or back. The stick still follows the camera. The lancer turns towards the opponent and picks a loop relative to it. Near diagonals the last direction wins until the new direction scores 0.1 higher. The nearest foot pose starts the new loop. Toe movement along its axis sets the stride rate. Side and back steps brake directly because the forward stop travels the wrong way. He never runs up to an enemy by himself. Walk into reach with the stick. Too far away, a skill says so and costs nothing. Older fight.chr packs fall back to forward travel.
 
 With Stamina off thrust and slash allow movement in the second clip. After 15 frames of recovery, movement fades out the remaining pose or a ready skill can replace it. Standing still lets it finish. Contact, TP and cooldown checks still apply. See [the client observations](retail.md).
 

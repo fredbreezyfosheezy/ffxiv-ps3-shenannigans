@@ -9,6 +9,15 @@ int main() {
     assert(!Stamina::shielded(A::skill(A::Lancer, 0)) && !Stamina::shielded(A::skill(A::Conjurer, 1)));
     for (int hz : {30, 60, 120}) {
         Stamina s;
+        static_assert(Stamina::Fill == 1.65f);
+        for (Stamina::Hand *hand : {&s.main, &s.shield}) {
+            hand->take(3);
+            for (int frame = 1; frame <= 5 * hz; ++frame) {
+                hand->advance(1.f / hz);
+                assert(hand->slices == frame * 100 / (165 * hz));
+            }
+            assert(hand->gauge == 1);
+        }
         const auto wait = [&](float seconds) { for (int i = 0; i < int(seconds * hz + .5f); ++i) s.advance(1.f / hz); };
         // Off: always ready, costs nothing.
         wait(20);
@@ -21,11 +30,11 @@ int main() {
         assert(Stamina::cost(A::skill(A::Gladiator, 4)) == 1 && Stamina::cost(A::skill(A::Gladiator, 3)) == 0);
         assert(s.spend(false, 2) == 2 && s.main.slices == 1 && !s.ready(false, 2));
         wait(.5f);
-        assert(fabsf(s.main.until(2) - 1) < .001f);
+        assert(fabsf(s.main.until(2) - 1.15f) < .001f);
         assert(!s.spend(false, 2) && s.main.slices == 1 && s.main.gauge > .3f);
         s.held = 1.2f;
         assert(s.charge() == 1);
-        wait(1);
+        wait(1.2f);
         assert(s.charge() == 2 && Stamina::price(s.charge()) == 2);
         assert(s.spend(false, 2) == 1 && !s.main.slices && s.main.gauge == 0);
         assert(s.ready(false, 0) && !s.spend(false, 0) && s.main.slices == 0);
@@ -40,29 +49,30 @@ int main() {
         for (int left = 2; left >= 0; --left) assert(s.ready(false) && s.spend(false) == left && s.main.slices == left);
         assert(!s.ready(false) && s.main.gauge == 0 && s.shield.slices == 3 && s.shield.gauge == 1); // The other hand keeps its own.
         assert(s.spend(false) == 0 && s.main.slices == 0);
-        // The gauge fills in 1.5 seconds, becomes a slice and begins again.
-        assert(fabsf(s.main.until() - 1.5f) < .01f);
-        wait(1.4f);
+        // The gauge fills in 1.65 seconds, becomes a slice and begins again.
+        assert(fabsf(s.main.until() - Stamina::Fill) < .01f);
+        wait(1.6f);
         assert(!s.ready(false) && s.main.gauge > .9f);
         wait(.2f);
         assert(s.main.slices == 1 && s.main.gauge < .1f && s.main.until() == 0);
         // An action does not touch what is on its way to the next one, but the last slice takes it along: from there it is a whole gauge again.
-        wait(1.4f + .7f);
+        wait(2.2f);
         const float part = s.main.gauge;
         assert(part > .3f && s.main.slices == 2 && s.spend(false) == 1 && s.main.gauge == part);
-        assert(s.spend(false) == 0 && s.main.gauge == 0 && fabsf(s.main.until() - 1.5f) < .01f);
-        wait(1.4f);
+        assert(s.spend(false) == 0 && s.main.gauge == 0 && fabsf(s.main.until() - Stamina::Fill) < .01f);
+        wait(1.6f);
         assert(!s.ready(false));
         // Three at most. Then the gauge rests, full.
         wait(4.5f);
         assert(s.main.slices == 3 && s.main.gauge == 1);
         wait(30);
         assert(s.main.slices == 3 && s.main.gauge == 1 && s.spend(false) == 2 && s.main.gauge == 0);
-        // From full, as many actions in ten seconds as the gauge gives: three, and one every 1.5 seconds.
+        // From full, as many actions in ten seconds as the gauge gives: three, and one every 1.65 seconds.
         s.refill();
         int done = 0;
         for (int i = 0; i < 10 * hz; ++i) { if (s.ready(false)) s.spend(false), ++done; s.advance(1.f / hz); }
-        assert(done == 9);
+        // At 30 Hz a refill from empty lands on frame 50. Spending it clears the half-frame surplus.
+        assert(done == (hz == 30 ? 8 : 9));
         // A critical hit gives a slice and leaves the gauge alone, a felled beast gives all of them.
         const int had = s.main.slices;
         const float on = s.main.gauge;
@@ -76,7 +86,7 @@ int main() {
         assert(s.main.slices == 3 && s.shield.slices == 3 && s.shield.gauge == 1);
         // One long picture counts as much as many short ones.
         for (int i = 0; i < 3; ++i) s.spend(false);
-        s.advance(3.75f);
+        s.advance(2.5f * Stamina::Fill);
         assert(s.main.slices == 2 && fabsf(s.main.gauge - .5f) < .01f);
     }
     assert(Stamina::power(0) == 1 && Stamina::power(2) > Stamina::power(1) && Stamina::power(2) == 1.2f && Stamina::strength(2) == 2.2f);

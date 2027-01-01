@@ -8,7 +8,7 @@ Open **Fly in PS3 Viewer.command**. The mine has no song assigned. Under Support
 
 The SEDBSSCF files used here are little-endian. At 0x34 is the stream count, at 0x3c a pointer to the table of stream offsets. At the first offset are seven 32-bit words for byte count, channels, sample rate, codec, two loop fields and the size of the extra header. Data follows 32 bytes plus that size.
 
-* 12 has a Microsoft ADPCM format block with its own coefficient pairs. Each block begins with predictor indices, steps and two samples per channel. Decode high nibble first. effects.pcm starts with SFX4. Each of 63 clips, in the order of `Cues::Sound`, has a big-endian rate, channel count and sample count in 32-bit words followed by signed big-endian 16-bit samples.
+* 12 has a Microsoft ADPCM format block with its own coefficient pairs. Each block begins with predictor indices, steps and two samples per channel. Decode high nibble first. effects.pcm starts with SFX4. Each of 81 clips, in the order of `Cues::Sound`, has a big-endian rate, channel count and sample count in 32-bit words followed by signed big-endian 16-bit samples.
 * 6 can hold plain Ogg Vorbis. Only the six listed streams are used. All six end one sample beyond LoopEnd. LoopStart and LoopEnd in the Vorbis comments are sample positions. The outer fields are unsuitable for seeking by sample.
 
 Use `--effects-only` to rebuild just the effects. Clips 49 through 60, counting from zero, are a call, a strike, pain and a fall for each of the sea puk, yarzon and buzzard. The two attacks share their sounds. The old SFX3 pack needs rebuilding.
@@ -24,7 +24,9 @@ Use `--effects-only` to rebuild just the effects. Clips 49 through 60, counting 
 
 The numbers come from Bahamut's zones table. Read them as decimal numbers under 07/FE/00. Track names in the server notes are provisional. Battle starts immediately once a foe is angry. When none are angry the field track starts over with a fade. One second, the mix levels and restarting from the beginning are our choices pending comparison. There is no crossfade. The sound thread streams from disk, mixes up to twelve effects and feeds a 48 kHz stereo port.
 
-The menu bank is 03/5B/00: 03 moves, 04 accepts, 01 backs out, 06 targets, 0B opens the menu. How they were matched stands in [retail](retail.md). Closing the main menu uses 01 until somebody hears the real one. The three tones this project had made up for skills and the chime for closing are gone. What has not been found stays silent.
+The menu bank is 03/5B/00: 03 moves, 04 accepts, 01 backs out, 06 targets, 0B opens the menu. How they were matched stands in [retail](retail.md). The alpha comparison identifies 03 and 01. The other assignments come from the later client or are choices for this viewer. Closing the main menu uses 01 until somebody hears the real one. The three tones this project had made up for skills and the chime for closing are gone. What has not been found stays silent.
+
+The cursor runs at 43,743 Hz and cancel at 44,172 Hz. Each effect keeps its rate with an integer phase at 48 kHz. The mixer interpolates between adjacent frames in each channel, holding the final frame to the end. Previously it repeated whole samples. The change applies to all effects. Gains and music playback stay the same.
 
 `cues.h` names and mixes the effects and knows nothing of the PS3. `sound.h` has the thread, the port, the music, the steps and the skill schedules. Check the pack with `c++ -std=gnu++17 ps3/desk/cues.cpp -o work/scratch/cues && work/scratch/cues work/effects.pcm`.
 

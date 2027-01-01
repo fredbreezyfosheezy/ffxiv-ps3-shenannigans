@@ -16,6 +16,12 @@ struct TargetOrder {
     float best = 0;
     bool wrapped = false;
 
+    // For R2 distance wins inside the forward cone. Even at arm's length, never turn round for a nearer beast.
+    static bool ahead(float x, float y, float z, float forward, float bestSquared) {
+        const float flat = x*x + z*z, squared = flat + y*y;
+        return forward > 0 && 4 * forward * forward >= flat && squared <= range * range && squared < bestSquared;
+    }
+
     void consider(int who, float x) {
         if (who == current) return;
         const float distance = direction * (x - origin);
@@ -38,7 +44,9 @@ struct Targeting {
         member = party(member == None ? current : member, companion, down);
     }
     int decide() { const int choice = member; member = None; return choice; }
-    bool locked = false;
+    // R3 stays set across a temporary R2 hold. Only R3 can be saved while choosing a party member.
+    bool locked = false, gripping = false;
+    bool tracking() const { return locked || gripping; }
     void toggle(int current) {
         if (member == None) locked = current >= 0 && !locked;
     }
@@ -49,10 +57,36 @@ struct Targeting {
     bool held = false;
     void leave(int foe) { // foe: the target, if it is one
         if (foe >= 0) enemy = foe, held = locked;
-        locked = false;
+        locked = gripping = false;
     }
     void back(int foe) { // foe: whom he returns to
         locked = held && foe == enemy;
         enemy = None, held = false;
+    }
+};
+
+// In battle, wait for the release before treating R2 as a tap.
+// A lost target or a trip into the map must not turn a hold into a tap.
+struct CameraTrigger {
+    enum Mode { Up, Forward, Waiting, Seeking, Hold, Cancelled } mode = Up;
+    float elapsed = 0, heading = 0;
+    bool update(bool pressed, bool active, bool enemy, float facing, float seconds, bool canSeek = false) {
+        if (!pressed) {
+            const bool tap = active && ((mode == Waiting && enemy) || (mode == Seeking && canSeek));
+            mode = Up;
+            return tap;
+        }
+        if (!active) mode = Cancelled;
+        if (mode == Up) mode = enemy ? Waiting : canSeek ? Seeking : Forward, elapsed = 0, heading = facing;
+        else if (mode == Waiting || mode == Seeking || mode == Forward) elapsed += seconds;
+        if (mode == Seeking && enemy) mode = Waiting;
+        if (mode == Seeking && !canSeek) mode = Cancelled;
+        if (!enemy && (mode == Waiting || mode == Hold)) mode = Cancelled;
+        // A tap corrects the view once, even if he turns while the spring is moving.
+        if (elapsed >= .15f - .00001f) {
+            if (mode == Waiting || mode == Seeking) mode = Hold;
+            else if (mode == Forward) heading = facing;
+        }
+        return mode == Forward;
     }
 };

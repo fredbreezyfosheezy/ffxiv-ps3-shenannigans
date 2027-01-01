@@ -44,17 +44,25 @@ struct Meant {
 struct Center {
     bool on = false;
     float turning = 0, rising = 0; // How fast it goes now
-    void begin() { if (!on) on = true, turning = rising = 0; }
-    void live(float &yaw, float &height, float behind, bool held, float seconds) {
-        if (!on) return;
-        static constexpr float Pull = 9, Damp = .8f, Usual = .5f; // Usual: the height of an Orbit that nobody has moved
-        float off = remainderf(yaw - behind, 6.2831853f), high = height - Usual;
-        for (float left = seconds; left > 0; left -= 1 / 120.f) { // In small steps, so that it is the same at 30 and at 60
+    float behind = 0;
+    void begin(float heading) {
+        if (!on) on = true, turning = rising = 0;
+        behind = heading;
+    }
+    static void spring(float &off, float &speed, float seconds) {
+        static constexpr float Pull = 9, Damp = .8f;
+        for (float left = seconds; left > 0; left -= 1 / 120.f) {
             const float t = fminf(left, 1 / 120.f);
-            turning -= (Pull * Pull * off + 2 * Damp * Pull * turning) * t, off += turning * t;
-            rising -= (Pull * Pull * high + 2 * Damp * Pull * rising) * t, high += rising * t;
+            speed -= (Pull * Pull * off + 2 * Damp * Pull * speed) * t;
+            off += speed * t;
         }
-        if (!held && fabsf(off) < .002f && fabsf(high) < .005f && fabsf(turning) < .02f && fabsf(rising) < .05f) on = false, off = high = 0;
+    }
+    void live(float &yaw, float &height, float seconds) {
+        if (!on) return;
+        static constexpr float Usual = .5f; // The height of an Orbit that nobody has moved
+        float off = remainderf(yaw - behind, 6.2831853f), high = height - Usual;
+        spring(off, turning, seconds), spring(high, rising, seconds);
+        if (fabsf(off) < .002f && fabsf(high) < .005f && fabsf(turning) < .02f && fabsf(rising) < .05f) on = false, off = high = 0;
         yaw = behind + off, height = Usual + high;
     }
 };

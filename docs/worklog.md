@@ -10,6 +10,28 @@ Write a line here before you change something, and take it out when you are done
 | --- | --- | --- | --- |
 | Nobody | | | |
 
+### January 1, 2027, R2 finds the nearest enemy ahead (Codex)
+
+With a drawn weapon or under attack and nobody selected, R2 searches once at 0.15 s. It takes the nearest live beast within 50 m and 60 degrees either side of Johnny. Walls block the search. Releasing keeps the selection. Taps, R3 and party choices keep their old jobs. Try facing two dodos with the camera turned away, then turn towards a third during the hold. The first choice should stay.
+
+All eleven Mac checks, hits and three PPU syntax checks passed. Tested the button with both stamina settings at 30, 60 and 120 Hz, including a simulated wall, a lost target, party choice, an incoming attack and a miss. Looked at the isolated Locked HUD. Both viewers built with existing unused warnings. Signed and checked all 20 staged files. Packs, maps and saves unchanged. See work/scratch/ahead. No whole scene, RPCS3, transfer or hardware run.
+
+### January 1, 2027, one turn on R2 and yellow enemy light (Codex)
+
+Each hand refills one slice in 1.65 s. R2 takes the direction at the press for a tap. It used to follow Johnny until the spring settled. A hold starts 0.15 s after the first press, locks on a selected live enemy with the weapon drawn and otherwise follows him. R3 still toggles. Try turning as soon as the button goes down, both with and without a target.
+
+Selected beasts pulse yellow, including the nearby dodo and buzzard feathers. Other characters keep their old blue-white light. The exact yellow is an estimate. Compared the first flash, trough and next peak in an isolated draw of a packed dodo in work/scratch/gold. Check the white breast in sunlight on the TV.
+
+All eleven Mac checks, hits, buttons and three PPU syntax checks passed. Tested both hands and taps while turning at 30, 60 and 120 Hz. Simulated 400 fights per class and setting. The glow shader check differed by 0.00049 at most. Both viewers built with existing unused warnings. Signed and verified all 20 staged files. Packs, map choices and saves unchanged. No full scene, RPCS3, transfer or hardware run.
+
+### January 1, 2027, hold R2 in battle (Codex)
+
+Tap R2 to face forward. With a drawn weapon and a living enemy selected, hold for 0.15 s to lock. Release lets go unless R3 is set. Both use the same spring as the free camera. The solver still sets up the destination in 30 steps. The eye takes the short arc to it. Test a quick release, changing beasts and turning near walls.
+
+Spells use the pale edge of TP over indigo, estimated from the alpha at 18 s. The seven UI sounds match the local files. Cursor and cancel are the two matches to the alpha from the earlier comparison. Other alpha assignments remain open. All effects now interpolate to 48 kHz. Compare before.wav and after.wav in work/scratch/spring. Stamina stays at 1.5 s per slice after trials at 1.65 and 1.8. See battle.md.
+
+All eleven Mac checks, hits, buttons, all 81 packed cues and three PPU syntax checks passed. Looked at isolated casts with both stamina settings. Swept camera angles at 30, 60 and 120 Hz with fixed clearances. Both viewers built with existing unused warnings. Signed and verified the 20 staged files with Lower La Noscea and Central Thanalan. No pack changes. Docker was down. No whole scene, RPCS3, transfer or console run.
+
 ### January 1, 2027, EXP as wide as TP (Codex)
 
 Alpha HUD has matching brass gauges for TP and EXP. Class, level and EXP sit on the lower edge. The action row and tip moved up 14 points, the log 18. The old TP dividers were plain rectangles. The five new ones reuse the brass seam of the gauge. No confirmed separate divider found. See retail.md. No pack change.

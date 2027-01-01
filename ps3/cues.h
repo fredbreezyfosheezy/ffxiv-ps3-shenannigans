@@ -81,7 +81,7 @@ struct Cues {
         return good;
     }
     // The rest belongs to the thread that mixes.
-    struct Voice { const Clip *clip = nullptr; uint32_t position = 0; float gain = 0; } voices[Voices];
+    struct Voice { const Clip *clip = nullptr; uint32_t position = 0; float gain = 0; uint32_t phase = 0; } voices[Voices];
     unsigned next = 0;
     void take() { // Starts what was asked for since the last block
         for (int part = 0; part < 2; part++) for (uint64_t bits = pending[part].exchange(0); bits; bits &= bits - 1) {
@@ -92,10 +92,19 @@ struct Cues {
     void add(float &l, float &r) { // One moment at 48 kHz
         for (Voice &v : voices) if (v.clip) {
             const Clip &c = *v.clip;
-            const size_t i = size_t(v.position >> 12) * c.channels;
+            const size_t i = v.position;
             if (i >= c.samples.size()) { v.clip = nullptr; continue; }
-            l += c.samples[i] * v.gain, r += c.samples[i + c.channels - 1] * v.gain;
-            v.position += c.rate * 4096 / Rate;
+            // Even the cursor and cancel clicks have different rates. Repeating whole samples adds a buzz.
+            const size_t j = i + c.channels < c.samples.size() ? i + c.channels : i;
+            const float mix = v.phase * (1.f / Rate);
+            auto sample = [&](unsigned channel) {
+                const float first = c.samples[i + channel];
+                return (first + (c.samples[j + channel] - first) * mix) * v.gain;
+            };
+            const float left = sample(0);
+            l += left, r += c.channels == 1 ? left : sample(1);
+            v.phase += c.rate;
+            while (v.phase >= Rate) v.phase -= Rate, v.position += c.channels;
         }
     }
 };

@@ -5,7 +5,7 @@
 // The strip is progress towards one more action. Spending the last slice always starts a whole new strip.
 struct Stamina {
     enum { Slices = 3 };
-    static constexpr float Fill = 1.5f, Light = 2.f / 3;
+    static constexpr float Fill = 1.65f, Light = 2.f / 3;
     struct Hand {
         int slices = Slices;
         float gauge = 1;

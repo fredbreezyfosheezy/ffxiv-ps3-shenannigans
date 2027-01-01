@@ -16,7 +16,7 @@
 //
 // Over all that lie names, gauges, a log, a round map and menus, which ui.h and play.h make.
 //
-//   walking       left stick walks, or runs when pushed all the way   right stick looks around him   R2, L2 nearer, further
+//   walking       left stick walks, or runs when pushed all the way   right stick looks around him   L2 + stick zooms   R2 centres or holds battle lock
 //                 L1 looks where he looks
 //                 cross     aims at whoever he stands next to, and once more talks to him     circle   lets go of him
 //                 left/right cycle targets or actions, up/down choose party, R3 toggles lock
@@ -1055,14 +1055,20 @@ static void drawShine(Counts &count) {
     rsxSetAlphaTestEnable(context, GCM_TRUE), rsxSetAlphaFunc(context, GCM_GREATER, 100), rsxSetCullFaceEnable(context, GCM_TRUE);
     rsxSetPolygonOffsetFillEnable(context, GCM_TRUE), rsxSetPolygonOffset(context, -1, -2);
     for (const bool halo : {true, false}) {
-        const float glow[4] = {.52f, .86f, 1, halo ? .016f : 0}, kind[4] = {halo ? shine.halo : shine.all, halo ? 0 : shine.edge, 0, 0};
+        const bool beast = p.girth > 0;
+        const float glow[4] = {beast ? 1.f : .52f, beast ? .91f : .86f, beast ? .18f : 1.f, halo ? .016f : 0};
+        const float kind[4] = {halo ? shine.halo : shine.all, halo ? 0 : shine.edge, 0, 0};
         programs.set(Programs::Glow, glow), programs.set(Programs::Kind, kind);
         rsxSetCullFace(context, halo ? GCM_CULL_FRONT : GCM_CULL_BACK);
         for (u32 i = l.mesh; i < l.mesh + l.meshes; i++) {
             const Body::Mesh &m = body.meshes[i];
-            if (m.flags & Blend || !m.shows(p.worn)) continue;
+            // Up close the breast and wings are separate translucent meshes. Light them without a second rim.
+            const bool feathers = beast && m.part == 1 && (m.flags & Blend);
+            if (((m.flags & Blend) && (!feathers || halo)) || !m.shows(p.worn)) continue;
+            if (feathers) rsxSetAlphaFunc(context, GCM_GREATER, m.limit);
             setPicture(f.unit[Programs::Base], &body.textures[m.texture], body.pixelsAt + body.textures[m.texture].at);
             rsxDrawIndexArray(context, GCM_TYPE_TRIANGLES, body.indexAt + 2 * m.first, m.indices, GCM_INDEX_TYPE_16B, GCM_LOCATION_RSX);
+            if (feathers) rsxSetAlphaFunc(context, GCM_GREATER, 100);
             count.draws++, count.triangles += m.indices / 3;
         }
     }
@@ -2116,6 +2122,8 @@ int main() {
     Meant meant;
     Orbit orbit;
     LockedCamera lock;
+    CameraArc arc;
+    CameraTrigger trigger;
     Center center;
     Autorun autorun;
     u32 pictures = 0, beside = 0;
@@ -2143,20 +2151,22 @@ int main() {
             auto stick = [](u32 v) { const float s = (int(v) - 128) / 127.f; return fabsf(s) < .2f ? 0 : fmaxf(-1, s); };
             float x = stick(now.ANA_L_H), z = -stick(now.ANA_L_V);
             const float y = int(now.BTN_R2) - int(now.BTN_L2);
+            const bool active = walking && !battle.fallen && !play.still() && play.opened.empty();
+            const bool forward = play.cameraButton(trigger, now.BTN_R2, active, seconds);
             if (play.gearOpen()) gearAngle = Person::wrap(gearAngle + stick(now.ANA_R_H) * seconds * 2.4f);
             else if (play.charting()) play.look(x, z, y, seconds);
             else {
                 if (walking) {
                     const float across = stick(now.ANA_R_H), up = stick(now.ANA_R_V);
                     if (now.BTN_L2) far = zoomed(far, up, nearestDistance, furthestDistance, seconds); // As in A Realm Reborn: held, the right stick goes nearer and further.
-                    if (play.targeting.locked && play.there(play.target)) {
+                    if (play.targeting.tracking() && play.there(play.target)) {
                         center.on = false;
                         lockAcross = across, lockVertical = now.BTN_L2 ? 0 : up;
                     } else {
                         if (across || (up && !now.BTN_L2)) center.on = false;
-                        else if (now.BTN_R2) center.begin();
+                        else if (forward) center.begin(trigger.heading);
                         orbit.turn(camera.yaw, across, now.BTN_L2 ? 0 : up, seconds);
-                        center.live(camera.yaw, orbit.height, hero.yaw, now.BTN_R2, seconds);
+                        center.live(camera.yaw, orbit.height, seconds);
                         camera.pitch = orbit.pitch(far);
                     }
                 } else {
@@ -2172,7 +2182,7 @@ int main() {
                 const float push = play.still() || battle.rooted() ? 0 : sqrtf(x * x + z * z), s = sinf(camera.yaw), c = cosf(camera.yaw);
                 meant.hear(s * z - c * x, c * z + s * x, battle.stamina.held > .15f ? fminf(push, .4f) : push, seconds);
                 if (push > 0 && battle.stamina.enabled && (hero.busy(Body::Slash) || hero.busy(Body::Thrust))) hero.stop(); // It has landed, and he need not stand there until the motion ends.
-                const Person *opponent = play.targeting.locked && play.there(play.target) ? &crowd.people[play.target] : nullptr;
+                const Person *opponent = play.targeting.tracking() && play.there(play.target) ? &crowd.people[play.target] : nullptr;
                 hero.step(ground, meant.x, meant.z, meant.how, seconds, people.away ? nullptr : &crowd.people, opponent);
             } else if (!play.still()) {
                 const float speed = (now.BTN_R1 ? 45 : 11) * seconds;
@@ -2182,7 +2192,7 @@ int main() {
         } else if (walking) hero.step(ground, 0, 0, 0, seconds, people.away ? nullptr : &crowd.people);
         const Play::Wish wish = play.wish;
         play.wish = {};
-        if (wish.what) motors(false), autorun.on = center.on = false;
+        if (wish.what) motors(false), autorun.on = center.on = false, arc = {}, lock.who = -1;
         switch (wish.what) {
         case Play::Wish::End: running = false; break;
         case Play::Wish::Go: go(wish.n); break;
@@ -2216,24 +2226,28 @@ int main() {
         if (!people.away) battle.live(seconds);
         motors(play.settings.vibration && walking && !people.away);
         if (!people.away && walking) crowd.along(ground, hero, [](float x, float y, float z) { const float ball[4] = {x, y + 1, z, 2}; return !camera.sees(ball, 400); });
-        if (walking && play.targeting.locked && play.there(play.target) && !battle.fallen) {
-            const Person &p = crowd.people[play.target];
+        if (walking) {
             const float high = hero.body->tall * hero.size * .96f;
-            const LockedCamera::Point player{hero.at[0], hero.at[1] + high, hero.at[2]};
-            const LockedCamera::Point other{p.at[0], p.at[1] + p.body->tall * p.size * .56f, p.at[2]};
-            lock.update(play.target, player, other, hero.at[1], far, lockAcross, lockVertical, seconds, camera.eye);
-            // Check the wall from the player, even when the point in focus lies far beyond it.
-            const auto back = lock.eye - player;
-            if (back.flat() > .001f) camera.yaw = atan2f(-back.x, -back.z);
-            camera.pitch = -atan2f(back.y, fmaxf(.001f, back.flat()));
-            camera.follow(hero.at, fmaxf(.45f, back.length()), high, seconds);
-            const auto view = lock.focus - LockedCamera::Point{camera.eye[0], camera.eye[1], camera.eye[2]};
-            if (view.flat() > .001f) camera.yaw = atan2f(view.x, view.z);
-            camera.pitch = atan2f(view.y, fmaxf(.001f, view.flat()));
-            orbit.height = fmaxf(-5, fminf(8, -far * tanf(camera.pitch)));
-        } else {
-            lock.who = -1;
-            if (walking) camera.follow(hero.at, orbit.range(far), hero.body->tall * hero.size * .96f, seconds);
+            using Point = LockedCamera::Point;
+            const Point player{hero.at[0], hero.at[1] + high, hero.at[2]};
+            const auto forward = [&]() { return player - Point{camera.eye[0], camera.eye[1], camera.eye[2]}; };
+            const bool tracking = play.targeting.tracking() && play.there(play.target) && !battle.fallen;
+            const int next = tracking ? play.target : -1;
+            const bool change = next != lock.who;
+            CameraArc::View goal{camera.yaw, camera.pitch, orbit.range(far)};
+            if (tracking) {
+                const Person &p = crowd.people[next];
+                const Point other{p.at[0], p.at[1] + p.body->tall * p.size * .56f, p.at[2]};
+                lock.update(next, player, other, hero.at[1], far, lockAcross, lockVertical, seconds, camera.eye);
+                goal = CameraArc::View::along(player - lock.eye, camera.yaw);
+            } else lock.who = -1;
+            // Check walls along the actual arc. On release, keep the view direction while the eye recentres.
+            const auto current = arc.swing(goal, change, forward(), camera.yaw, camera.pitch, seconds);
+            camera.yaw = current.yaw, camera.pitch = current.pitch;
+            camera.follow(hero.at, current.range, high, seconds);
+            const auto view = tracking ? arc.aim(goal, current, forward(), lock.focus - player) : goal;
+            camera.yaw = view.yaw, camera.pitch = view.pitch;
+            if (tracking) orbit.height = fmaxf(-5, fminf(8, -far * tanf(camera.pitch)));
         }
         const Camera travelCamera = camera;
         gearInWorld = walking && hero.body && play.gearOpen();

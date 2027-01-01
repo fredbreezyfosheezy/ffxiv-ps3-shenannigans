@@ -47,8 +47,10 @@ During IgnoreLookAt the pose controls the head and chest. We ease target trackin
 
 ## Running on, and the view behind him
 
-Fred's wishes of December 31, not the 1.23b client's. All of it is in `ps3/travel.h`, and `ps3/desk/travel.cpp` checks it at 30, 60 and 120 Hz.
+Fred's wishes of December 31, not the 1.23b client's. The free camera and autorun are in `ps3/travel.h`. `ps3/desk/travel.cpp` checks them at 30, 60 and 120 Hz.
 
 - **L1** lets him run on to where the view looks (`Autorun`), so the right stick steers. The left stick steers as well. L1 again or the left stick pulled back ends it, as do talking, falling, flying and travelling. The large map only makes him wait.
-- **R2** brings the view back behind him (`Center`): a damped spring, there in about half a second, at most 3% too far. Held, it stays behind him. The right stick takes over at once.
+- **R2** remembers his heading on the first press. A tap eases the camera to that one angle in about half a second, even if he turns while running. With no enemy to lock, only a hold of 0.15 s or more follows his turns. Releasing freezes the last heading. The right stick takes over at once.
+- With his weapon drawn or under attack he waits 0.15 s before locking. A tap still uses the heading at the press. A hold takes the selected enemy. With no target he looks once along his current heading, even if the camera is looking away. If nothing qualifies, the camera comes behind him. Losing the target or opening a menu cancels the hold until the next press. R3 toggles its own lock.
+- `CameraArc` in lock.h uses the same spring as `Center`. On lock or a change of target the old eye swings round him on the shorter arc. The aim follows it. On release he keeps the direction he was looking while the eye comes back behind him. Check near walls and with the enemy directly behind him. See ps3/desk/targeting.cpp.
 - **L2 held** turns the right stick's up and down into nearer and further (`zoomed`), as in A Realm Reborn. Left and right still turn.

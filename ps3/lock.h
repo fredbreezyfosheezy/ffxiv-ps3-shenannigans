@@ -1,5 +1,6 @@
 #pragma once
 #include <math.h>
+#include "travel.h"
 
 // Windows CameraActorContextTPS_Lock. The two points move independently.
 // Feed the proposed eye through the viewer's wall clearance before looking at focus.
@@ -59,5 +60,41 @@ struct LockedCamera {
             for (int i = 0; i < 30; ++i) step(player, target, floor, zoom, 0, 0, 1);
         }
         step(player, target, floor, zoom, across, vertical, seconds * 30);
+    }
+};
+
+// The lock solver gives the destination. Swing round the player to get there, even for a foe directly behind him.
+struct CameraArc {
+    using Point = LockedCamera::Point;
+    struct View {
+        float yaw, pitch, range;
+        static View along(Point d, float fallback) {
+            const float flat = d.flat();
+            return {flat > .001f ? atan2f(d.x, d.z) : fallback, atan2f(d.y, fmaxf(.001f, flat)), fmaxf(.45f, d.length())};
+        }
+    };
+    View offset = {};
+    float left = 0, speed = 0, side = 0, rise = 0;
+    static float turn(float angle) { return remainderf(angle, 6.2831853f); }
+    View swing(View goal, bool change, Point previous, float yaw, float pitch, float seconds) {
+        if (change) {
+            const View start = View::along(previous, yaw);
+            offset = {turn(start.yaw - goal.yaw), start.pitch - goal.pitch, start.range - goal.range};
+            side = turn(yaw - start.yaw), rise = pitch - start.pitch;
+            left = 1, speed = 0;
+        }
+        if (!left) return goal;
+        Center::spring(left, speed, seconds);
+        if (fabsf(left) < .0005f && fabsf(speed) < .005f) left = 0;
+        return {goal.yaw + offset.yaw * left, goal.pitch + offset.pitch * left, fmaxf(.45f, goal.range + offset.range * left)};
+    }
+    // Apply the same turn to the line of sight. Aiming straight at the enemy mid-turn could look back through the player.
+    View aim(View goal, View current, Point forward, Point focus) const {
+        if (!left) return View::along(focus + forward, goal.yaw);
+        const float distance = forward.length(), flat = distance * cosf(goal.pitch);
+        const Point end{flat * sinf(goal.yaw), distance * sinf(goal.pitch), flat * cosf(goal.yaw)};
+        const View look = View::along(focus + end, goal.yaw);
+        return {current.yaw + side * left + turn(look.yaw - goal.yaw) * (1 - left),
+                current.pitch + rise * left + (look.pitch - goal.pitch) * (1 - left), distance};
     }
 };

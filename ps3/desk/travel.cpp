@@ -50,11 +50,11 @@ int main() {
             const float behind = -3;
             float at = from, height = 4, over = 0;
             const float first = remainderf(at - behind, 6.2831853f);
-            center.begin();
+            center.begin(behind);
             int steps = 0;
             for (; center.on && steps < 3 * hz; steps++) {
                 const float was = at;
-                center.live(at, height, behind, false, dt);
+                center.live(at, height, dt);
                 const float off = remainderf(at - behind, 6.2831853f);
                 assert(fabsf(remainderf(at - was, 6.2831853f)) < fabsf(first) * 4.5f * dt + .003f);
                 if (off * first < 0) over = fmaxf(over, fabsf(off));

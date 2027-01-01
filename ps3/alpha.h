@@ -44,7 +44,13 @@ struct Tint { U::Sprite fill; Colour deep, deeper; }; // What is there, and behi
 void alphaCased(f32 x, f32 y, f32 w, f32 h, f32 share, const Tint &t, Colour frame = ~0u) {
     ui.framed(U::Slim, x, y, w, h, 9, 0, 9, 0, frame);
     ui.fill(x + 7, y + .3f * h, w - 14, .4f * h, t.deep, t.deeper);
-    if (share > 0) ui.put(t.fill, x + 7, y + .3f * h, (w - 14) * fminf(1, share), .4f * h, t.fill == U::Amber ? Colour(Warm) : ~0u);
+    if (share <= 0) return;
+    const f32 width = (w - 14) * fminf(1, share);
+    if (t.fill == U::Tp) {
+        // Spells have a pale, steady highlight. Only the top three rows of TP, above the blue band.
+        const U::Place &p = ui.places[t.fill];
+        ui.part(x + 7, y + .3f * h, width, .4f * h, p.x, p.y, p.w * fminf(1, share), 3, 0xffedffffu, 0xb6a5e6ffu);
+    } else ui.put(t.fill, x + 7, y + .3f * h, width, .4f * h, t.fill == U::Amber ? Colour(Warm) : ~0u);
 }
 // What a hand has just done, so that one sees every slice come and go
 struct Beat {
@@ -83,7 +89,7 @@ void alphaStamina(f32 x, f32 y, f32 w, f32 h, const Stamina::Hand &hand, const T
 }
 // Beside the target with the alpha's screen, and by themselves with the other one
 void staminaGauges() {
-    static const Tint warm = {U::Amber, 0x3c180cf0u, 0x5c2c1af0u}, cool = {U::Azure, 0x0c1a3cf0u, 0x1a2e5cf0u}, pale = {U::MpFlow, 0x10163af0u, 0x1c2860f0u};
+    static const Tint warm = {U::Amber, 0x3c180cf0u, 0x5c2c1af0u}, cool = {U::Azure, 0x0c1a3cf0u, 0x1a2e5cf0u}, pale = {U::Tp, 0x09082affu, 0x191542ffu};
     const Stamina &stamina = battle.stamina;
     const f32 cast = battle.casting();
     if (!settings.stamina) alphaCased(844, 462, 135, 15, cast >= 0 ? cast : alphaReady(slot), cast >= 0 ? pale : warm);
@@ -261,7 +267,7 @@ void alphaTarget() {
     const bool marked = targeting.member != Targeting::None;
     const s32 who = marked ? targeting.member : target;
     const bool foe = beast(who), mine = who == Targeting::Self, hers = !mine && part(who) == Crowd::Friend;
-    const char *what = marked ? "Confirm" : targeting.locked ? "Locked" : "Target";
+    const char *what = marked ? "Confirm" : targeting.tracking() ? "Locked" : "Target";
     const f32 end = 966, from = end - .8f * ui.wide(U::Small, what);
     if (foe) ui.put(U::Orb, 811, 488, 18, 18), ui.put(U::Ring, 813, 490, 14, 14);
     const char *name = mine ? self.name : called(who);
