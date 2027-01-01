@@ -29,18 +29,37 @@ def one(body, face, hair, clothes, hat=False, has=''):
 # Read off the picture: which models, which of their colourings and which parts of them. The colours are by eye, and so is the face.
 # without: parts by the names the game has for them. bare: what he has on where a slot of his is empty, in the same make for every slot.
 # His body carries all of it, and the viewer draws what the slots say, see SLOTS. inside: parts of the first that show only while the second is empty.
-JOHNNY = dict(body='c005', face='f001', hair='h004', top='e013', dwn='e005', glv='e013', sho='e013', met='e013', pch='e006', looks=dict(top=6),
+FIRST = dict(body='c005', face='f001', hair='h004', top='e013', dwn='e005', glv='e013', sho='e013', met='e013', pch='e006', looks=dict(top=6),
               without=dict(hir=('atr_kam',), fac=FEATURES, met=tuple('atr_mv_' + v for v in 'abc'), top=tuple('atr_tv_' + v for v in 'abcd') + ('atr_kos',), pch=('atr_pcb',), sho=('atr_sv_a', 'atr_sv_b', 'atr_lpd')),
               dyes=dict(met=((.78, .48, .27), (.44, .31, .25)), top=((.84, .69, .57), (.70, .63, .52)), mtc001e013tc_b=((.84, .69, .57), (1, .95, .82)), mtc005e001tc_a=((.62, .58, .50), (.50, .44, .36)), mtc005e001ds_a=((.52, .46, .38), (.44, .38, .30)), glv=((.36, .23, .18), (.36, .23, .18)),
                         sho=((.64, .56, .46), (.32, .30, .29)), dwn=((.36, .32, .28), (.36, .32, .28)), pch=((.42, .42, .44), (.42, .42, .44))),
               hairs=(.68, .55, .46), eyes=(.20, .38, .36), skin=(1, .94, .86),
               bare='e001', inside=(('dwn', ('atr_sne', 'atr_hiz'), 'sho'), ('bare dwn', ('atr_sne', 'atr_hiz', 'atr_mom'), 'sho')))
+# The Storm Sergeant's Tabard with its plate, as Fred chose it on January 1, 2027, with the white sleeves of the Explorer's Tabard. With it go the Dated Brass
+# Vambraces (Red), Steel Plate Belt and Dated Tarred Leather Thighboots of his two pictures. The grey chausses are a guess, as hardly any of them shows.
+# The colours are by eye, from the pictures and the game's icons. Each cloth has two: as it is, and where the blue of its normal map marks it.
+# atr_tv_a is the plate and atr_tv_b iron on the shoulders, which would hide the white. The Sergeant's own cloth, look 10, has the shadow of that iron
+# painted on its sleeves. So it is look 3, made to go without.
+def sergeant(body):
+    steel, khaki, leather = (1.05, 1.05, 1.06), (.72, .66, .48), (.42, .13, .11)
+    return dict(body=body, top='e011', glv='e011', sho='e002', dwn='e005', pch='e003', met=None, looks=dict(top=3, glv=5, sho=6),
+                without=dict(fac=FEATURES, top=('atr_tv_b',), dwn=('atr_sne', 'atr_hiz')),
+                dyes={'mt%se011tc_a' % body: ((1.02, .33, .24), (1.36, 1.35, 1.34)), 'mt%se011tc_b' % body: (steel, (.66, .64, .60)),
+                      'mtc001e011gc_a': ((.80, .77, .52), (.56, .52, .34)), 'mtc001e011gc_b': (leather, (.36, .36, .38)), 'mtc001e002sc_a': ((.27, .26, .26), (.98, .80, .54)), 'mtc001e002sc_b': ((1.30, 1.25, 1.16), (.90, .74, .50)),
+                      'top': (steel, steel), 'glv': (leather, leather), 'sho': (leather, leather), 'dwn': ((.48, .49, .52), (.42, .43, .46)), 'pch': ((.52, .55, .47), (1.25, 1.18, .95))}, sewn={'mt%se011ts_c' % body: khaki})
+
+KRHESA = dict(sergeant('c008'), face='f001', hair='h007')  # Fred's companion, with the bob and white band he chose
+# What Johnny can put on instead, piece by piece, in Gear. All of it is in his body in the file, and the viewer keeps only what he has chosen, see
+# ps3/wardrobe.h. The legs of these trousers show as long as he has no boots on, as with his first ones.
+SECOND = dict(sergeant('c005'), **{k: FIRST[k] for k in ('face', 'hair', 'hairs', 'eyes', 'skin')}, inside=(('dwn', ('atr_sne', 'atr_hiz'), 'sho'),))
+SECOND['without'] = dict(SECOND['without'], dwn=())
+JOHNNY = dict(FIRST, second=SECOND)
 # What can be put on and taken off. A mesh says in six bits what has to be worn for it to show, and in six more what must not be.
 # The same order as enum Slot in ps3/hero.h.
 SLOTS = 'met', 'top', 'glv', 'dwn', 'sho', 'pch'
 # The first one is the one who is walked around with, the others make up the crowd. c001 and c002 are Hyur of the
 # Midlands, man and woman, c003 and c004 Elezen, c005 and c006 Lalafell, c007 Roegadyn, c008 Miqo'te, c009 Highlander.
-CAST = (one('c001', 1, 1, 'e002'), one('c002', 1, 1, 'e004'), one('c008', 1, 1, 'e005', True), JOHNNY, one('c003', 1, 2, 'e006', has='b'),
+CAST = (one('c001', 1, 1, 'e002'), one('c002', 1, 1, 'e004'), KRHESA, JOHNNY, one('c003', 1, 2, 'e006', has='b'),
         one('c007', 1, 1, 'e002', has='ab'), one('c002', 3, 4, 'e007', True), one('c009', 1, 2, 'e016', has='a'), one('c006', 2, 2, 'e007', True, 'e'), one('c004', 2, 3, 'e005', True),
         one('c001', 2, 3, 'e005', has='a'), one('c008', 3, 4, 'e010'), one('c007', 3, 3, 'e009', has='a'), one('c005', 3, 3, 'e004', has='e'), one('c004', 4, 6, 'e004'),
         one('c003', 3, 5, 'e007', has='b'), one('c002', 5, 6, 'e010'), one('c006', 4, 4, 'e016', has='e'), one('c009', 3, 3, 'e013', has='ab'), one('c008', 5, 7, 'e002'), one('c001', 5, 5, 'e016'))
@@ -134,7 +153,9 @@ class Character:
             if wears.get(kind):
                 m = xivchar.CharacterModel(load('equ/%s/%s_mdl/0001' % (wears[kind], kind)))
                 models.append((kind, m, self.borrowed(m, kind)))
-        self.skeleton = xivchar.Skeleton(load('skl/0001')).joined([s for _, m, _ in models for s in m.skeletons if s.names])
+        second = Character(folder, wears['second']) if wears.get('second') else None
+        self.hangs = [(kind, s) for kind, m, _ in models for s in m.skeletons if s.names]
+        self.skeleton = xivchar.Skeleton(load('skl/0001')).joined([s for _, s in self.hangs] + ([s for kind, s in second.hangs if kind in SLOTS] if second else []))
         self.motions = xivchar.Motions(load('act/emp_emp/bid/base/0000'))
         bare = [] if not wears.get('bare') else [(kind, m, self.borrowed(m, kind, 0)) for kind in SLOTS if os.path.exists(os.path.join(folder, FOLDER % wears['body'], 'equ/%s/%s_mdl/0001' % (wears['bare'], kind))) and kind in ('top', 'dwn', 'glv', 'sho')
                                                   for m in [xivchar.CharacterModel(load('equ/%s/%s_mdl/0001' % (wears['bare'], kind)))]]
@@ -152,6 +173,26 @@ class Character:
                 for i, mesh in enumerate(m.meshes):
                     self.add(kind, m, i, mesh, pictures, left, only, dict(on=on, off=off, tucked=tucked))
         self.tuck()
+        if second:
+            self.choose(second)
+
+    def choose(self, other):
+        """Takes in what another one of the same build has on, as the second choice for these slots. first: not while the second of a slot is chosen."""
+        # Both belts may have a joint of the same name in different places. So the joints go by where they stand: those of the body, the face and the
+        # hair are the same here and there, and what hangs on the other clothes comes last in both.
+        last = sum(len(s.names) for kind, s in other.hangs if kind in SLOTS)
+        here, there = len(self.skeleton.names), len(other.skeleton.names)
+        assert self.skeleton.names[:there - last] == other.skeleton.names[:there - last] and self.skeleton.names[here - last:] == other.skeleton.names[there - last:]
+        takes = np.concatenate([np.arange(there - last), np.arange(here - last, here)])
+        theirs = [m for m in other.meshes if m['kind'] in SLOTS]
+        for m in self.meshes:
+            if m['on'] and m['kind'] in {t['kind'] for t in theirs}:
+                m['first'] = 1 << SLOTS.index(m['kind'])
+        for m in theirs:
+            bit = 1 << SLOTS.index(m['kind'])
+            self.meshes.append(dict(m, joints=takes[m['joints']], picture=('second',) + m['picture'], on=bit, second=bit))
+        for mine, its in ((self.pictures, other.pictures), (self.shines, other.shines), (self.bumps, other.bumps)):
+            mine.update({('second',) + k: v for k, v in its.items() if any(m['picture'] == k for m in theirs)})
 
     def tuck(self):
         """Hair under a hat. It is as thick as without one and would come through, so whatever lies outside the hat goes back in, on the line to
@@ -278,7 +319,7 @@ class Character:
         cloth, skin = family[1] == 'c' and (kind in DYES or kind in self.wears.get('dyes', ())), family[1] == 's'
         own = self.wears.get('dyes', {})
         dyes = own.get(name) or own.get(kind) or OUTFITS.get(self.wears.get(kind), {}).get(kind) or DYES.get(kind)
-        key = maps.get('d', maps['s']), cloth, skin, name if name in own else ''
+        key = maps.get('d', maps['s']), cloth, skin, name if name in own or name in self.wears.get('sewn', ()) else ''
         if key not in self.pictures:
             shine = picture(pictures[maps['s']])
             if family[1] == 'h':    # Hair and brows: grey, the colour comes from outside.
@@ -294,12 +335,17 @@ class Character:
                     plain, marked = (np.array(c) for c in dyes)
                     out[..., :3] *= plain + (marked - plain) * mark
                 elif skin:  # Every glove with bare fingers has a skin of its own. All as the face.
-                    light = out[..., :3].reshape(-1, 3)
+                    light, sewn = out[..., :3].reshape(-1, 3), None
+                    if name in self.wears.get('sewn', ()):  # A tabard's laced panel is in the mesh of the throat. The mark says which is cloth, and the rest of its picture is grey.
+                        sewn, light = out[..., :3] * np.array(self.wears['sewn'][name]), light[light[:, 0] > light[:, 2] * 1.2]
                     bright = light.sum(1)
                     tone = np.median(light[(bright > np.percentile(bright, 40)) & (bright < np.percentile(bright, 97))], 0)
                     if kind == 'fac':
                         self.tone = tone
                     out[..., :3] *= np.array(self.wears.get('skin', SKINS[self.wears['body']])) * np.clip(self.tone / np.maximum(tone, .01), .7, 1.3)
+                    if sewn is not None:
+                        mark = fit(picture(pictures[maps['n']])[..., 2:3], out)
+                        out[..., :3] += (sewn - out[..., :3]) * mark
             self.pictures[key] = np.clip(out, 0, 1)
             # The normalized highlight washes out cheeks at close range. Keep the eyes separate.
             much = shine[..., 0] * .22 if family[1] == 'h' else shine[..., 1]
@@ -423,7 +469,7 @@ def apart(places, normals):
 
 def dressed(c):
     """The meshes that show while he wears everything. The bodies for the distance are made of these."""
-    return [m for m in c.meshes if not m.get('off')]
+    return [m for m in c.meshes if not m.get('off') and not m.get('second')]
 
 
 def covered(c, m):
@@ -541,11 +587,13 @@ def write(cast, path, slim):
 def body(c, slim, pixels, known, names=MOTIONS):
     """One character. Offsets count from its own beginning, those of the pixels from where the pixels of all begin.
 
-      header   128 bytes  'XCH4', counts: joints, textures, meshes, corners, indices, motions, bodies; offsets of the blocks below, whole size
+      header   128 bytes  'XCH4', counts: joints, textures, meshes, corners, indices, motions, bodies; offsets of the blocks below, whole size,
+                          and how many corners of the full body show at most, whatever he puts on. 0 if he has nothing to choose
       joint     48 bytes  parent (s32), moved (3 f32), turn (4 f32), scale (3 f32), what it is for, see ROLES
       back      48 bytes  for every joint 3 columns of 4: takes a corner from where it was made to the joint
       texture   16 bytes  as in a map; always three together: colour, bumps, shine. The last one stands alone, for the bodies without bumps
-      mesh      16 bytes  flags (4 bits, then 6 for the SLOTS that have to be worn and 6 for those that must not be), alpha limit x 255, texture, which part of the character it is, see PARTS (u16 each), first index, indices
+      mesh      16 bytes  flags (4 bits, then 6 for the SLOTS that have to be worn and 6 for those that must not be), alpha limit x 255, texture, which part of the character it is, see PARTS (4 bits, then 6 for
+                          the SLOTS whose second choice it belongs to and 6 for those whose first one) (u16 each), first index, indices
       corner    28 bytes  place (3 f32), normal (4 x s8), joints (4 x u8), weights (4 x u8, sum 255),
                           the way up the picture (3 x s8) and on which side its width lies (s8)
       look      12 bytes  for every corner: colour (4 x u8), texture place (4 x half)
@@ -595,12 +643,15 @@ def body(c, slim, pixels, known, names=MOTIONS):
             k = np.zeros((n, 12), 'u1')
             k[:, :4] = np.round(m['colours'] * 255)
             k[:, 4:12] = np.concatenate([m['uv'], m['uv']], 1).astype('>f2').view('u1').reshape(n, 8)
-            meshes.append(struct.pack('>4H2I', flags | m.get('on', 0) << 4 | m.get('off', 0) << 10, round(m['limit'] * 255), pictures(m['picture']), m['part'], len(indices) // 2, len(m['indices'])))
+            meshes.append(struct.pack('>4H2I', flags | m.get('on', 0) << 4 | m.get('off', 0) << 10, round(m['limit'] * 255), pictures(m['picture']), m['part'] | m.get('second', 0) << 4 | m.get('first', 0) << 10, len(indices) // 2, len(m['indices'])))
             corners.append(v.tobytes()), looks.append(k.tobytes())
             indices += (m['indices'] + count - begin).astype('>u2').tobytes()
             count += n
         bodies.append(struct.pack('>4IfI', start, len(meshes) - start, begin, count - begin, off, bumps).ljust(32, b'\0'))
         told.append('%d/%d/%d' % (count - begin, (len(indices) - triangles) // 6, len(np.unique(np.concatenate([m['joints'][m['weights'] > 0] for m in body])))))
+    shows = lambda m, worn, c: not (m['on'] & ~worn or m['off'] & worn or m.get('second', 0) & ~c or m.get('first', 0) & c)
+    ways = range(1 << len(SLOTS)) if any(m.get('second') for m in full) else ()
+    most = max((sum(len(m['places']) for m in full if shows(m, worn, c)) for worn in ways for c in ways), default=0)
     if count > 65535 or len(s.names) > 255:
         raise xiv1.FormatError('too much for one character')
     joints = b''.join(struct.pack('>i3f4f3fI', p, *s.moved[i], *s.turn[i], *s.scale[i], next((r for n, r in ROLES if s.names[i].startswith(n)), 0)) for i, p in enumerate(s.parents))
@@ -618,7 +669,7 @@ def body(c, slim, pixels, known, names=MOTIONS):
         at += -at % 128
         offsets.append(at)
         at += len(b)
-    head = struct.pack('>4s7I', b'XCH4', len(s.names), len(textures), len(meshes), count, len(indices) // 2, len(motions), len(bodies)) + struct.pack('>11I', *offsets, at)
+    head = struct.pack('>4s7I', b'XCH4', len(s.names), len(textures), len(meshes), count, len(indices) // 2, len(motions), len(bodies)) + struct.pack('>12I', *offsets, at, most)
     out = bytearray(head.ljust(128, b'\0'))
     for o, b in zip(offsets, blocks):
         out += bytes(o - len(out)) + b

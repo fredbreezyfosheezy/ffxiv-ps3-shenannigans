@@ -43,6 +43,7 @@ struct Vibration {
         if (!large) power = 0;
     }
     void hit(bool skill, bool critical) { pulse(.055f, critical ? 155 : skill ? 115 : 55, critical || skill ? .14f : .065f); }
+    void guard() { pulse(.07f, 135, .105f); }
     void hurt(bool strong) { pulse(strong ? .1f : 0, strong ? 225 : 165, strong ? .26f : .16f); }
 };
 

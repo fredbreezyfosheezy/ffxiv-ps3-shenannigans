@@ -15,10 +15,10 @@ struct Cues {
                  Swing = Run + 10, Reverse, Impact, Cry, Call, Bite, Peck, Pain, Fall,
                  Attack, AttackOther, Hurt, Attack2, AttackOther2, Hurt2, Puk, Yarzon = Puk + 4, Buzzard = Yarzon + 4, Refused = Buzzard + 4, Reward,
                  SwordCast, SwordHit = SwordCast + 5, SwordSwing = SwordHit + 3, SwordReverse, SwordImpact,
-                 Spell, CaneSwing = Spell + 5, CaneImpact, Total };
+                 Spell, CaneSwing = Spell + 5, CaneImpact, Guard, Total };
     // Two extra request bits let the mixer play existing clips quietly without changing the pack or the usual menu volume.
     enum { LockOn = Total, LockOff };
-    static_assert(Total == 81 && LockOff < 128, "sound.py says otherwise");
+    static_assert(Total == 82 && LockOff < 128, "sound.py says otherwise");
     enum { Voices = 12, Rate = 48000 };
     bool enabled = true, second = false;
     std::atomic<uint64_t> pending[2] = {}; // One bit each. Movement, a menu press and a hit can arrive in the same block.
@@ -65,7 +65,7 @@ struct Cues {
                 }
                 if (byte != EOF) ungetc(byte, f);
             }
-            if (good && &c == &clips[Spell]) {
+            if (good && (&c == &clips[Spell] || &c == &clips[Guard])) {
                 const int byte = fgetc(f);
                 if (byte == EOF && feof(f)) return true;
                 if (byte != EOF) ungetc(byte, f);

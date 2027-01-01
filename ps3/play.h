@@ -21,13 +21,14 @@ struct Settings {
     u32 work = 0, swordLevel = 10, swordExp = 0; // What he is, and how far he is as a gladiator.
     u32 shield = 1; // Old saves paired the shield with the sword.
     u32 worn = 127;             // What he has on: one bit for each Slot in hero.h, and one more for the weapon
+    u32 clothes = 0;            // And one bit for each Slot where he has chosen the second thing he owns
     u32 gil = 19010, leve = 0, leves = 0, party = 1; // His gil as in the recording. Which guildleve he carries, counted from 1, or 0, how many he has done, and whether his companion walks with him
     // What belongs to him and not to the program. "As it was at first" leaves it alone.
     struct His { const char *name; u32 Settings::*what; };
     struct Grown { u32 &level, &exp; };
     Grown grown(u32 work) { return work == Armoury::Conjurer ? Grown{caneLevel, caneExp} : work == Armoury::Gladiator ? Grown{swordLevel, swordExp} : Grown{level, exp}; } // How far he is in a class
     static const His *his(u32 &count) {
-        static const His all[] = {{"me", &Settings::me}, {"level", &Settings::level}, {"exp", &Settings::exp}, {"class", &Settings::work}, {"gladiatorLevel", &Settings::swordLevel}, {"gladiatorExp", &Settings::swordExp}, {"conjurerLevel", &Settings::caneLevel}, {"conjurerExp", &Settings::caneExp}, {"worn", &Settings::worn}, {"shield", &Settings::shield}, {"gil", &Settings::gil}, {"leve", &Settings::leve}, {"leves", &Settings::leves}, {"party", &Settings::party}};
+        static const His all[] = {{"me", &Settings::me}, {"level", &Settings::level}, {"exp", &Settings::exp}, {"class", &Settings::work}, {"gladiatorLevel", &Settings::swordLevel}, {"gladiatorExp", &Settings::swordExp}, {"conjurerLevel", &Settings::caneLevel}, {"conjurerExp", &Settings::caneExp}, {"worn", &Settings::worn}, {"clothes", &Settings::clothes}, {"shield", &Settings::shield}, {"gil", &Settings::gil}, {"leve", &Settings::leve}, {"leves", &Settings::leves}, {"party", &Settings::party}};
         count = sizeof all / sizeof *all;
         return all;
     }
@@ -250,25 +251,33 @@ struct Play {
         if (!strcmp(name, "Weathered Cane")) return U::Weathered;
         return badge(work);
     }
+    // What he owns for a slot: what he came in, and for most of them a second thing, see SECOND in tools/chara.py.
+    struct Garment { const char *name; U::Sprite icon; };
+    static Garment garment(u32 bit, u32 which) {
+        static const Garment all[Slots][2] = {{{"Wayfarer's Cap", U::PotHelm}, {}}, {{"Wayfarer's Coat", U::Coat}, {"Storm Sergeant's Tabard", U::Tabard}}, {{"Leather Gloves", U::Limbs}, {"Brass Vambraces", U::Vambraces}},
+                                              {{"Cotton Trousers", U::Legs}, {"Grey Chausses", U::Legs}}, {{"Wayfarer's Boots", U::Limbs}, {"Tarred Leather Thighboots", U::Thighboots}}, {{"Leather Belt", U::Survival}, {"Steel Plate Belt", U::PlateBelt}}};
+        return all[bit][which];
+    }
+    static u32 garments(u32 bit) { return !hero.body || !(hero.body->wardrobe >> bit & 1) ? 0 : 1 + (hero.body->owns >> bit & 1); }
+    static u32 chosenOf(u32 bit) { return garments(bit) > 1 ? hero.second >> bit & 1 : 0; }
     static U::Sprite itemIcon(u32 index, bool worn) {
         const Piece p = piece(index);
         if (!worn) return p.sign;
         if (p.bit == Slots) return weaponIcon(battle.work);
         if (p.bit == OffHand && !strcmp(p.name, "Bronze Hoplon")) return U::Hoplon;
-        if (p.bit == Cap) return U::PotHelm;
-        if (p.bit == Belt) return U::Survival;
-        return p.sign;
+        return p.bit < Slots ? garment(p.bit, chosenOf(p.bit)).icon : p.sign;
     }
     static Piece piece(u32 i) {
         static const Equipment empty{};
         const Equipment &held = battle.work < gear.sets.size() ? gear.sets[battle.work] : empty;
-        const Piece all[Pieces] = {{"Main Hand", Slots, badge(battle.work), held.name}, {"Off Hand", OffHand, U::Shield, held.count == 2 && held.other[0] ? held.other : "Empty"}, {"Head", Cap, U::Hat, "Wayfarer's Cap"}, {"Body", Coat, U::Coat, "Wayfarer's Coat"}, {"Hands", Gloves, U::Limbs, "Leather Gloves"},
-                                          {"Waist", Belt, U::Belt, "Leather Belt"}, {"Legs", Trousers, U::Legs, "Cotton Trousers"}, {"Feet", Boots, U::Limbs, "Wayfarer's Boots"}};
+        auto has = [](u32 bit) { return garment(bit, chosenOf(bit)).name; };
+        const Piece all[Pieces] = {{"Main Hand", Slots, badge(battle.work), held.name}, {"Off Hand", OffHand, U::Shield, held.count == 2 && held.other[0] ? held.other : "Empty"}, {"Head", Cap, U::Hat, has(Cap)}, {"Body", Coat, U::Coat, has(Coat)}, {"Hands", Gloves, U::Limbs, has(Gloves)},
+                                          {"Waist", Belt, U::Belt, has(Belt)}, {"Legs", Trousers, U::Legs, has(Trousers)}, {"Feet", Boots, U::Limbs, has(Boots)}};
         return all[i];
     }
     // The packed weapons and wardrobe are the items he owns today. A shield stays in the bag even while he carries a spear.
-    struct Owned { unsigned slot, work; const char *name; bool worn, fits; };
-    struct Bag { Owned items[Armoury::Works * 2 + Slots]; unsigned count = 0; };
+    struct Owned { unsigned slot, work; const char *name; bool worn, fits; }; // work: whose weapon it is, or which of his clothes for that slot
+    struct Bag { Owned items[Armoury::Works * 2 + Slots * 2]; unsigned count = 0; };
     Bag inventory() const {
         Bag bag{};
         for (unsigned w = 0; w < Armoury::Works && w < gear.sets.size(); ++w) {
@@ -277,9 +286,9 @@ struct Play {
             bag.items[bag.count++] = {0, w, set.name, active, true};
             if (set.count == 2 && set.other[0]) bag.items[bag.count++] = {1, w, set.other, active && battle.shieldOn, active};
         }
-        if (hero.body) for (unsigned i = 2; i < Pieces; ++i) {
-            const Piece p = piece(i);
-            if (hero.body->wardrobe >> p.bit & 1) bag.items[bag.count++] = {i, 0, p.name, bool(settings.worn >> p.bit & 1), true};
+        for (unsigned i = 2; i < Pieces; ++i) {
+            const u32 bit = piece(i).bit;
+            for (unsigned k = 0; k < garments(bit); ++k) bag.items[bag.count++] = {i, k, garment(bit, k).name, settings.worn >> bit & 1 && chosenOf(bit) == k, true};
         }
         return bag;
     }
@@ -396,7 +405,7 @@ struct Play {
         sceneryQuality = settings.scenery, eachFor = settings.half ? 2 : 1;
         if (shadows.deep != (settings.shade > 1)) shadows.deep = settings.shade > 1, shadows.forget();
         shadows.on = settings.shade > 0, creases.turn(settings.creases), focus.on = settings.blur, focus.moves = settings.motion, swinging = settings.swing;
-        hero.worn = settings.worn & Dressed, battle.armed = settings.worn >> Slots & 1, battle.ally.with = settings.party;
+        hero.worn = settings.worn & Dressed, hero.second = settings.clothes & Dressed, battle.armed = settings.worn >> Slots & 1, battle.ally.with = settings.party;
         offHand();
         if (!battle.armed && battle.drawn) battle.put(), letGo();
         if (people.away == settings.people) end(), letGo();
@@ -435,13 +444,13 @@ struct Play {
             if (item.slot < 2 && (battle.fighting() || battle.engaged >= 0 || battle.blow >= 0 || battle.fallen)) return say("Not in the middle of a fight.", Told);
             changing = item.slot, gearAngle = 0;
             open(Gear, changing);
-            open(Items, changing ? 0 : item.work);
+            open(Items, changing == 1 ? 0 : item.work);
             break;
         }
         case Gear:
             if (piece(at).bit >= Slots && (battle.fighting() || battle.engaged >= 0 || battle.blow >= 0 || battle.fallen)) return say("Not in the middle of a fight.", Told);
             changing = at;
-            open(Items, all[at].on ? (changing ? 0 : battle.work) : rows(Items).size() - 1);
+            open(Items, !all[at].on ? rows(Items).size() - 1 : !changing ? battle.work : changing == 1 ? 0 : chosenOf(piece(changing).bit));
             break;
         case Items: {
             const u32 bit = piece(changing).bit;
@@ -449,11 +458,10 @@ struct Play {
             if (bit >= Slots && (battle.fighting() || battle.engaged >= 0 || battle.blow >= 0 || battle.fallen)) return say("Not in the middle of a fight.", Told);
             if (bit == OffHand) {
                 if (wear != battle.shieldOn) settings.shield = wear, changed = true, offHand();
-            } else if (wear != bool(settings.worn >> bit & 1) || (wear && bit == Slots && u32(at) != battle.work)) {
-                changed = true;
-                if (bit == Slots) arm(at, wear);
-                else settings.worn ^= 1u << bit, apply();
-            }
+            } else if (bit < Slots) {
+                const u32 one = 1u << bit, worn = wear ? settings.worn | one : settings.worn & ~one, clothes = !wear ? settings.clothes : at ? settings.clothes | one : settings.clothes & ~one;
+                if (worn != settings.worn || clothes != settings.clothes) settings.worn = worn, settings.clothes = clothes, changed = true, apply();
+            } else if (wear != bool(settings.worn >> bit & 1) || (wear && u32(at) != battle.work)) changed = true, arm(at, wear);
             close();
             break;
         }
@@ -1495,6 +1503,12 @@ struct Play {
             ready[i].follow(missing, visible && (!wrong || !*wrong), step);
         }
     }
+    void guardFlash(f32 x, f32 y, f32 z, f32 radius, f32 frame) {
+        const f32 t = frame / 7, fade = 1 - t;
+        ui.glowing(x, y, z, radius * (.35f + .75f * soft(t)), faded(0xffd67affu, fade), U::HitRing);
+        ui.glowing(x, y, z, radius * .82f, faded(0xffbf52ffu, fade * fade), U::HitGlow);
+        ui.glowing(x, y, z, radius * .52f, faded(0xfff6daffu, fade * fade), U::HitCore);
+    }
     void lights() { // Those of the skills, and those of the hits
         f32 x, y, z;
         auto show = [&](const Hits::Layer &layer, const Battle::Light &light, const Person *follow) {
@@ -1553,6 +1567,12 @@ struct Play {
             return (c << 8) | 255;
         };
         for (const Hits::Strike &hit : battle.strikes) {
+            if (hit.sets == Battle::GuardFlash) {
+                f32 at[3];
+                if (hit.frame >= 0 && hit.frame < 7 && see(hit.at, at))
+                    guardFlash(at[0], at[1], at[2], fminf(84, 900 * camera.tall * (1 - at[2])), hit.frame);
+                continue;
+            }
             Hits::pictures(hit, ui.layers.data(), ui.layers.size(), ui.samples.data(), camera.right, camera.up, [&](const f32 (&at)[4][3], u32 sprite, f32 r, f32 g, f32 b) {
                 f32 q[4][3];
                 for (int k = 0; k < 4; k++) if (!see(at[k], q[k])) return;
@@ -1895,12 +1915,13 @@ struct Play {
         ui.put(U::Gil, 734, 100);
         ui.right(U::Small, 849, 117, print("%u", settings.gil).c_str(), White);
         ui.put(U::Line, 151, 126, 712, 10);
-        if (bag.count) chosen(Inventory, at, 171, 167, 676, 36, front);
+        const float gap = fminf(36, 396.f / std::max(1u, bag.count - 1)), side = fminf(28, gap - 2); // All of it on one page
+        if (bag.count) chosen(Inventory, at, 171, 167, 676, gap, front);
         for (unsigned i = 0; i < bag.count; ++i) {
             const Owned &item = bag.items[i];
-            const float y = 167 + 36 * i;
-            const auto sign = !item.slot ? weaponIcon(item.work) : item.slot == 1 ? (!strcmp(item.name, "Bronze Hoplon") ? U::Hoplon : U::Shield) : itemIcon(item.slot, true);
-            ui.put(sign, 181, y - 22, 28, 28);
+            const float y = 167 + gap * i;
+            const auto sign = !item.slot ? weaponIcon(item.work) : item.slot == 1 ? (!strcmp(item.name, "Bronze Hoplon") ? U::Hoplon : U::Shield) : garment(piece(item.slot).bit, item.work).icon;
+            ui.put(sign, 195 - side / 2, y - 8 - side / 2, side, side);
             ui.text(U::Small, 225, y, item.name, item.fits ? White : Grey);
             ui.text(U::Small, 504, y, all[i].value.c_str(), Pale);
             if (item.worn) ui.right(U::Small, 836, y, "Equipped", Green);
@@ -1967,7 +1988,7 @@ struct Play {
                 continue;
             }
             const float y = 142 + 40 * i;
-            if (i + 1 < int(items.size())) ui.put(!index ? weaponIcon(i) : itemIcon(index, true), 844, y - 20, 26, 26);
+            if (i + 1 < int(items.size())) ui.put(!index ? weaponIcon(i) : index == 1 ? itemIcon(index, true) : garment(p.bit, i).icon, 844, y - 20, 26, 26);
             ui.text(U::Small, 880, y, r.text.c_str(), at == i ? White : Pale);
             const bool worn = r.on == 1;
             ui.right(U::Small, 1200, y, worn ? "Equipped" : r.value.c_str(), worn ? Green : Gold);
@@ -1996,7 +2017,7 @@ struct Play {
             if (delay) line(row, label, change ? print("%.1f to %.1fs (%+.1f)", before * .1, after * .1, change * .1) : print("%.1fs", after * .1), colour);
             else line(row, label, change ? print("%d to %d (%+d)", before, after, change) : print("%d", after), colour);
         };
-        const char *name = remove || (!comparing && !on) ? "Empty" : main && comparing ? gear.sets[choice].name : p.name;
+        const char *name = remove || (!comparing && !on) ? "Empty" : main && comparing ? gear.sets[choice].name : comparing && p.bit < Slots ? garment(p.bit, choice).name : p.name;
         if (p.bit >= Slots && battle.work >= gear.sets.size()) return line(0, p.place, "Unavailable");
         if (p.bit < Slots && (!hero.body || !(hero.body->wardrobe >> p.bit & 1))) return line(0, p.place, "Fixed outfit");
         line(0, p.place, name, Gold);

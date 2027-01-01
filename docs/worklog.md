@@ -8,7 +8,19 @@ Write a line here before you change something, and take it out when you are done
 
 | Who | Since | What | Files |
 | --- | --- | --- | --- |
-| Nobody | | | |
+| Codex | January 1 | Timed guard feedback | ps3/battle.h, ps3/feedback.h, ps3/play.h, ps3/cues.h, tools/sound.py, docs/equipment.md, docs/retail.md, ps3/desk checks, docs/battle.md, docs/sound.md, docs/sources.md, README.md |
+
+### January 1, 2027, the Storm Sergeant's outfit for Johnny and K'rhesa (Claude)
+
+K'rhesa wears the Storm Sergeant's Tabard with its plate and white sleeves, vambraces, plate belt and thighboots, and has the bob with the white band. Johnny owns the same five pieces beside his own clothes and chooses in Gear, slot by slot. Inventory lists all of it. His save begins in his old clothes. hero.chr, fight.chr, ui.ui and the viewer belong together. See characters.md for the items and for how two things for a slot work.
+
+On the Mac: the pack tool gives the same bytes as before for everybody but these two, and fight.chr is the same as before. All 4096 mixes show the right meshes. hero.h itself, built for the Mac, dressed him in 2048 mixes, and his first clothes bend as before to the bit. Looked at the mixes of neighbouring slots in a plain drawing, not with the real shaders. Twelve desk checks, hits, both patches and three PPU syntax checks pass without warnings. Both viewers are built, with Codex's guard changes in them and the known unused warnings. All 20 staged files verified, maps and settings unchanged. The ones before are in work/scratch/outfit/before.
+
+In RPCS3: 30 mixes load, 0.6 ms each. The self test now dresses him in Gear with the buttons, last of all, and takes six pictures (`test-clothes-*.ppm`), on the console too. Gear, the list of items, Inventory and both outfits in Central Thanalan look right. Other pictures differ from before only where somebody wears K'rhesa's clothes. Docker is offline, so no quick or look. No transfer or console run.
+
+**The self test ends with FAIL, and did before.** He falls in "Eight Legs Too Many" after 61 seconds, and as a gladiator he has not won after 200. The last commit (3271498) and the same with Codex's guard changes end the same way, to the second. Nobody has looked into it yet.
+
+For the next one: play.h was changed with Fred's yes while Codex had it, only for Gear, Inventory and the setting `clothes`. Inventory rows move closer together from 13 items on. Video memory left for a map, in RPCS3: 98.4 MB, where the version before had 99.9. Limsa needs 102.3, so it did not fit before and is now 3.9 over by that count. Lower La Noscea needs 53.7. README.md, equipment.md and sources.md are Codex's now, so none of this is in them.
 
 ### January 1, 2027, guard cue and Old Stumpfoot (Codex)
 

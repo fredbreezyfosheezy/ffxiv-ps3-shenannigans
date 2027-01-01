@@ -100,7 +100,7 @@ The plain portrait program takes 67 steps and three reads in the compiled shader
 | 2 | 1310 | 22 | 16 mm | 0.24 |
 | 3 | 551 | 19 | 36 mm | 0.11 |
 
-That is the first of the cast. On average the 21 have 6296, 2996, 1633 and 604 corners.
+That is the first of the cast. On average the first 21 had 6296, 2996, 1633 and 604 corners before K'rhesa changed clothes.
 
 ## Not yet
 
@@ -125,3 +125,35 @@ The colours are by eye. **Not as in the recording:** his collar is dark here and
 **Hair and cap, December 31.** The hair through his face came from the cap, as Fred thought: hair that a cap covers was cut at the cap's rim, and pieces of it stuck out in front. `tuck()` in `tools/chara.py` now leaves out only what is really inside the cap. Without the cap he has all his hair.
 
 **What comes off.** A mesh says for each of the six `SLOTS` whether it needs it worn or bare (6 bits each in its flags, see `body()`). `Slot` in `hero.h` has the same order. Only Johnny has the bare parts, as they cost memory. All other people keep their clothes.
+
+## The Storm Sergeant's outfit
+
+`sergeant()` in `tools/chara.py`. K'rhesa (place 2 of `CAST`) wears it, and Johnny owns it beside his first clothes, see below. Fred chose it on January 1, 2027, from two pictures of a Miqo'te lancer and the icon of the tabard.
+
+| Slot | Item | Model / look | Icon |
+| --- | --- | --- | --- |
+| Body | Storm Sergeant's Tabard with its plate | e011 top, parts below | 82583 |
+| Hands | Dated Brass Vambraces (Red) | e011 glv / 0005 | 80278 |
+| Waist | Steel Plate Belt | e003 pch / 0000 | 80352 |
+| Feet | Dated Tarred Leather Thighboots | e002 sho / 0006 | 80301 |
+| Legs | Grey chausses, a guess | e005 dwn / 0000 | |
+
+The tabard in the two pictures is the Explorer's Tabard (e011, icon 80147): the same model in a darker red, with white sleeves and no plate. Names, models and looks were matched with the Bahamut server's item tables, and then with the icons. The dyes are by eye.
+
+- **Parts.** `atr_tv_a` is the plate with its straps, `atr_tv_b` the iron on the shoulders. The iron is left out, as it hides the white. `atr_ude` is the whole lower sleeve of mail. Without it there is a gap at the elbow.
+- **Sleeves.** Looks 5 to 11 have the shadow of the iron painted on the sleeves, the Sergeant's own look 10 too. Look 3 has clean ones.
+- **Cloth in a mesh of skin.** The laced panel is in the mesh of the throat (`ts_c`), and the blue of the normal map marks it. `sewn` gives such a mesh a colour for that part. Without it the panel comes out like skin.
+- K'rhesa has hair h007, a bob with a straight fringe and a white band. In c008, h001 to h008 look like 1 to 8 in the lists of A Realm Reborn.
+- There may be a townswoman dressed as K'rhesa, as place 2 is in the crowd too.
+
+## Two things for a slot
+
+Johnny's body in hero.chr carries all he owns: what he came in, and `SECOND` in `tools/chara.py`. In Gear he chooses between them for each slot but the head. The setting `clothes` has a bit for every slot with the second thing, in the order of `enum Slot`, beside `worn`. Names and icons are in `garment()` in `play.h`.
+
+- **Format.** The number of a mesh's part takes 4 bits. Above it are 6 for the slots whose second thing it belongs to, and 6 for those whose first. After the size in the header stands how many corners show at most. Both are 0 for everybody else.
+- **Only what shows is kept.** All of it is 11462 corners. Bending that in every picture, with room for 28 poses of that size, was too much. So `Body::dress` reads the finest body again when he changes and `wardrobe.h` leaves out what does not show, also the skin under his clothes. At most 5748 stay, where he had 7811. The largest body of all has 7359 now, so the poses take 0.58 MB less.
+- **The simpler bodies** have his first clothes. Somebody in the crowd with his body never gets the finest one, which is dressed as he is.
+- **Boots hide the legs of either trousers.** The joints of both belts are in the skeleton, matched by place, since names may be there twice.
+- His limit of pictures went from 64 to 96. He has 76.
+- `ps3/desk/wardrobe.cpp` tries the rule, and with hero.chr as its argument all 4096 mixes: `clang++ -std=c++17 -O2 ps3/desk/wardrobe.cpp -o work/scratch/wardrobe && work/scratch/wardrobe work/hero.chr`. The self test puts on 30 of them, dresses him in Gear with the buttons and logs `VIEW clothes`.
+- Another thing for a slot: a third one needs more bits. To change a second one, change `SECOND`, `garment()` and, for its icon, `GARMENTS` in `tools/ui.py` with the end of `enum Sprite`.

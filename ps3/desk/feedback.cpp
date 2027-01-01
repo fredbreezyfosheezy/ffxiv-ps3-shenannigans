@@ -35,6 +35,10 @@ int main() {
         for (int i = 0; i < hz / 4; ++i) darts.follow(false, step);
         assert(!darts.amount);
         Vibration v;
+        v.guard();
+        assert(v.small > 0 && v.power == 135);
+        for (int i = 0; i < hz / 8 + 1; ++i) v.advance(step);
+        assert(!v.power && !v.small);
         v.hit(false, false);
         assert(v.power && v.small > 0);
         const unsigned plain = v.power;

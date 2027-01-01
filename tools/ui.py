@@ -50,6 +50,8 @@ SIGNS += (('cane', 0x1c5d0500, 28), ('stone', 0x1c5d04b5, 44), ('cure', 0x1c5d04
 # Equipment follows the map markers so the effect indices in existing packs stay put.
 EQUIPMENT = (('harpoon', 70124), ('gladius', 70096), ('weathered', 70186),
              ('hoplon', 70155), ('pothelm', 80588), ('survival', 81257))
+# What Johnny owns besides, see SECOND in chara.py. At the very end for the same reason.
+GARMENTS = ('tabard', 82583), ('vambraces', 80278), ('platebelt', 80352), ('thighboots', 80301)
 
 
 def sign(game, number):
@@ -57,6 +59,11 @@ def sign(game, number):
     if t.format == 'argb':
         return Image.frombytes('RGBA', (t.width, t.height), t.mips[0], 'raw', 'BGRA')
     return Image.frombytes('RGBA', (t.width, t.height), t.mips[0], 'bcn', dict(dxt1=1, dxt3=2, dxt5=3)[t.format])
+
+
+def item(game, icon):
+    group, index = divmod(icon, 10000)
+    return np.asarray(sign(game, 0x1c590000 + group * 65536 + index).resize((40, 40), Image.LANCZOS))
 
 
 def signs(game, markers):
@@ -73,9 +80,7 @@ def signs(game, markers):
     yield 'mark', np.asarray(markers.crop((500, 50, 510, 60)))
     yield 'ring', np.asarray(markers.crop((220, 20, 240, 40)))
     for name, icon in EQUIPMENT:
-        group, index = divmod(icon, 10000)
-        item = sign(game, 0x1c590000 + group * 65536 + index)
-        yield name, np.asarray(item.resize((40, 40), Image.LANCZOS))
+        yield name, item(game, icon)
 
     # Keep earlier sprite numbers stable. The two four-row strips are the game's gold and blue fills.
     for name, number in (('sheathed', 121), ('drawn', 122), ('links', 123), ('bag', 125), ('speech', 126),
@@ -87,6 +92,8 @@ def signs(game, markers):
 
 
     yield from alpha(game)
+    for name, icon in GARMENTS:
+        yield name, item(game, icon)
 
 
 # The alpha HUD of 2010. Its plates and free-standing signs are still in the install, though nothing in 1.23b shows them together.

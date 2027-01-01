@@ -969,7 +969,16 @@ static void solid(u32 flags, u32 limit) {
 static bool dressing();
 static float gearAngle;
 static bool gearInWorld;
+// He has changed his clothes, or whom he is. His body keeps only what shows, see wardrobe.h.
+static void clothe() {
+    if (!hero.body || !hero.body->owns || (hero.body->worn == hero.worn && hero.body->second == hero.second)) return;
+    waitRsx();
+    poses.drop(hero), hero.strands.clear(), hero.trail.level = -1;
+    hero.body->worn = hero.worn, hero.body->second = hero.second;
+    if (const char *wrong = cast.dress(*hero.body)) printf("VIEW he cannot change his clothes: " ASSETS "hero.chr %s\n", wrong);
+}
 static void pose() {
+    clothe();
     camera.aim();
     seen.clear();
     poses.picture++, poses.made = 0;
@@ -981,7 +990,7 @@ static void pose() {
         if (!camera.sees(ball, 400)) return poses.drop(p); // Its pose is an old one when it is seen again.
         const float room = p.room() + .35f; // Nobody is seen from inside of him, as when a wall pushes the eye up to him.
         if (d[0] * d[0] + d[2] * d[2] < room * room && camera.eye[1] < p.at[1] + p.body->tall * p.size + .2f) return poses.drop(p);
-        u32 level = 0, every = 1;
+        u32 level = !him && p.body->owns ? 1 : 0, every = 1; // The finest one wears what he has chosen.
         const std::vector<Body::Level> &levels = p.body->levels;
         if (!him) while (level + 1 < levels.size() && (levels[level + 1].off * points < .8f * away || many[level] >= Poses::most(level, Most) - 1)) level++;
         many[level]++;
@@ -1765,6 +1774,20 @@ int main() {
 
 #ifdef SELF_TEST
     int failed = 0;
+    // What he owns, in some mixes: all of the first things, all of the second, by turns, each slot empty, and nothing at all.
+    for (Body *b : cast.bodies) if (b->owns) {
+        const s64 a = sysGetSystemTime();
+        u32 ways = 0, most = 0;
+        auto wears = [&](u32 worn, u32 second) {
+            b->worn = worn, b->second = second, ways++;
+            if (const char *wrong = cast.dress(*b)) printf("VIEW clothes %u of %u: " ASSETS "hero.chr %s\n", second, worn, wrong), failed = 4;
+            most = std::max(most, b->levels[0].corners);
+        };
+        waitRsx();
+        for (u32 second : {u32(Dressed), 21u, 42u, 0u}) for (u32 bare = 0; bare <= Slots; bare++) wears(Dressed & ~(bare < Slots ? 1u << bare : 0), second);
+        wears(0, 0), wears(Dressed, 0);
+        printf("VIEW clothes: %u mixes, at most %u corners of %u in the file, %.1f ms each\n", ways, most, b->whole.corners, (sysGetSystemTime() - a) / 1000. / ways);
+    }
     for (u32 n = 0; n < names.size() && running; n++) {
         curtain(n, "This is the test. START goes straight to the game.");
         if (!open(n)) { failed = 3; continue; }
@@ -2091,6 +2114,37 @@ int main() {
             printf("VIEW   sky at %s o'clock, %s: %u draws, processor %.1f ms, until the RSX is done %.1f ms, without the sky %.1f ms\n", look.name, sky.head.names[look.weather], c.draws, processor / 1000. / TIMED, all / 1000. / TIMED, without / 1000. / TIMED);
         }
         sky.weather = sky.before = 0, walking = true;
+    }
+    // Whoever owns two things for a slot dresses in Gear with the buttons. Last of all, as the menu also puts the shield away and sets how things
+    // are drawn. Nothing of it is kept.
+    if (sky) sky.hour = 10, sky.live(0, false);
+    if (play.ui && map.local && hero.body && !ground.cells.empty()) for (u32 who = 0; who < cast.bodies.size() && running; who++) {
+        if (!cast.bodies[who]->owns) continue;
+        const Settings was = play.settings;
+        const u32 before = std::find(cast.bodies.begin(), cast.bodies.end(), hero.body) - cast.bodies.begin();
+        auto press = [](std::initializer_list<u32> keys) { for (u32 k : keys) play.press(k, .02f), play.press(0, .02f); };
+        auto photo = [&](const char *name) {
+            for (int i = 0; i < 4; i++) play.show(.25f);
+            pose(), play.show(.25f), draw();
+            if (!save(std::string("test-clothes-") + name + ".ppm", 1)) failed = 4;
+            flip();
+        };
+        auto world = [&](const char *name) { play.ui.begin(), pose(), draw(), save(std::string("test-clothes-") + name + ".ppm", 1) || (failed = 4), flip(); };
+        hero.put(ground, ground.head.stand[0], ground.head.stand[2]), wear(who), play.apply();
+        camera.yaw = hero.yaw + 2.75f, camera.pitch = -.08f, camera.follow(hero.at, 2.1f, hero.body->tall * hero.size * .62f), world("first");
+        gearAngle = 2.75f, play.open(Play::Gear), photo("gear");
+        for (int i = 2; i < Play::Pieces; i++) { // The second row is the second thing, or for the cap to take it off.
+            play.opened.back().at = i, press({Play::Yes, Play::Down});
+            if (i == 3) photo("choice");
+            press({Play::Yes});
+        }
+        play.opened.back().at = 3, photo("gear-second");
+        if (hero.worn != (Dressed & ~(1u << Cap)) || hero.second != hero.body->owns || play.opened.size() != 1) printf("VIEW clothes: Gear has put on %u of %u instead\n", hero.second, hero.worn), failed = 4;
+        play.opened.clear(), play.closed.clear(), play.open(Play::Inventory, 6), photo("inventory");
+        play.opened.clear(), play.closed.clear(), world("second");
+        printf("VIEW clothes: dressed in Gear, %u corners show\n", hero.body->levels[0].corners);
+        wear(before), play.settings = was, play.apply(), play.log.clear(), play.rolled = 0, play.ui.begin();
+        gearAngle = 0;
     }
     walking = false, people = {}, sky.hour = 10, play.ui.begin(), play.wish = {};
     printf("VIEW test %s %d\n", skipped ? "left early" : "done", failed);

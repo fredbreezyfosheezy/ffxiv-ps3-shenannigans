@@ -18,6 +18,7 @@
 #include "local.h"
 #include "pack.h"
 #include "walls.h"
+#include "wardrobe.h"
 
 typedef float V4 __attribute__((vector_size(16)));
 typedef int V4i __attribute__((vector_size(16)));
@@ -216,7 +217,7 @@ struct Body {
     struct Head { char magic[4]; u32 joints, textures, meshes, corners, indices, motions, levels, at[10], size; u32 spare[13]; } head;
     struct Joint { s32 parent; f32 moved[3], turn[4], scale[3]; u32 role; };
     struct Mesh { // Bumps and shine follow the texture, if the level has them.
-        u16 flags, limit, texture, part; u32 first, indices;
+        u16 flags, limit, texture, part; u32 first, indices; // In the file there is more above the part, see wardrobe.h
         u32 with() const { return flags >> 4 & Dressed; }     // Only there while all of these are worn,
         u32 without() const { return flags >> 10 & Dressed; } // and while none of those is.
         bool shows(u32 worn) const { return !(with() & ~worn) && !(without() & worn); }
@@ -290,6 +291,10 @@ struct Body {
     u32 lookAt[Levels] = {}, indexAt = 0, pixelsAt = 0;
     float tall = 1.76f, wide = .65f; // Metres
     u32 wardrobe = 0;                // What he can take off, one bit a slot. Most people in hero.chr are made in one piece.
+    u32 owns = 0;                    // For which slots he has a second thing. Then the finest body is only what shows of him now:
+    u32 worn = Dressed, second = 0;  // what he has on, and where it is the second. Everybody else with his body has to do with the simpler ones.
+    Level whole = {};                // The finest body as it is in the file
+    u8 *looksTo = nullptr, *indexTo = nullptr;
     // To work with, the same for all: the joints as they are now, and the bent corners on their way to the RSX.
     struct Bench { V4 bend[Joints][4], share[256], *stage; u32 room; unsigned long long spent[4]; }; // spent: ticks for motions, joints, corners and sending, 79.8 million a second
     static Bench bench;
@@ -297,13 +302,14 @@ struct Body {
     // Of a bent corner, in bytes: place and normal, and the way up the picture where there are bumps.
     u32 stride(u32 l) const { return levels[l].bumps ? 48 : 32; }
     u32 room(u32 l) const { return stride(l) * (levels[l].corners + 4); } // Four more for the shadow.
+    u32 rooms(u32 l) const { return l || !owns ? room(l) : stride(l) * (head.spare[0] + 4); } // Whatever he puts on
 
     u32 begins = 0; // Where it does in the file
     bool read(FILE *f, u32 i, void *to, u32 bytes) { return !bytes || (head.at[i] + bytes <= head.size && !fseek(f, begins + head.at[i], SEEK_SET) && fread(to, bytes, 1, f) == 1); }
     const char *load(FILE *f, u32 at, u32 pixels, u32 pixelBytes) {
         begins = at, pixelsAt = pixels;
         if (fseek(f, at, SEEK_SET) || fread(&head, sizeof head, 1, f) != 1 || memcmp(head.magic, "XCH4", 4)) return "is not a character for this viewer (tools/maps.py makes it anew)";
-        if (head.joints > Joints || !head.corners || head.corners > 65000 || head.indices > 1 << 20 || head.textures > 64 || head.meshes > 256 || !head.levels || head.levels > Levels || head.size > 64u << 20) return "is damaged";
+        if (head.joints > Joints || !head.corners || head.corners > 65000 || head.indices > 1 << 20 || head.textures > 96 || head.meshes > 256 || !head.levels || head.levels > Levels || head.size > 64u << 20) return "is damaged";
         joints.resize(head.joints), textures.resize(head.textures), meshes.resize(head.meshes), levels.resize(head.levels);
         std::vector<Corner> corners(head.corners);
         std::vector<f32> columns(12 * head.joints);
@@ -316,10 +322,12 @@ struct Body {
         u32 most = 0;
         for (const Level &l : levels) {
             if (l.mesh > head.meshes || l.meshes > head.meshes - l.mesh || l.corner > head.corners || l.corners > head.corners - l.corner) return "is damaged";
-            for (u32 i = l.mesh; i < l.mesh + l.meshes; i++) if (meshes[i].texture + (l.bumps ? 2u : 0u) >= head.textures || meshes[i].first > head.indices || meshes[i].indices > head.indices - meshes[i].first || meshes[i].part >= Parts) return "is damaged";
+            for (u32 i = l.mesh; i < l.mesh + l.meshes; i++) if (meshes[i].texture + (l.bumps ? 2u : 0u) >= head.textures || meshes[i].first > head.indices || meshes[i].indices > head.indices - meshes[i].first || (meshes[i].part & 15) >= Parts) return "is damaged";
             most = std::max(most, l.corners);
         }
-        for (const Mesh &m : meshes) wardrobe |= m.with() | m.without();
+        for (Mesh &m : meshes) wardrobe |= m.with() | m.without(), owns |= Wardrobe::second(m.part), m.part &= 15;
+        whole = levels[0];
+        if (owns && (whole.mesh || whole.corner || !head.spare[0] || head.spare[0] > whole.corners)) return "is damaged";
         std::vector<u8> clip(head.at[9] - head.at[8]);
         if (!read(f, 8, clip.data(), clip.size())) return "ends too early";
         made = (Made *)memalign(16, sizeof(Made) * head.corners);
@@ -328,12 +336,8 @@ struct Body {
         if (!made || !back || !bench.stage) return "does not fit into memory";
         joint.resize(head.corners), weight.resize(head.corners);
         for (u32 i = 0; i < head.corners; i++) {
-            const Corner &c = corners[i];
-            made[i].at = (V4){c.at[0], c.at[1], c.at[2], 1};
-            made[i].normal = (V4){c.normal[0] / 254.f, c.normal[1] / 254.f, c.normal[2] / 254.f, 0}; // Half as long, for the shader.
-            made[i].up = (V4){c.up[0] / 254.f, c.up[1] / 254.f, c.up[2] / 254.f, c.up[3] < 0 ? 0.f : 1.f};
-            for (int k = 0; k < 4; k++) if (c.joint[k] >= head.joints) return "is damaged";
-            memcpy(&joint[i], c.joint, 4), memcpy(&weight[i], c.weight, 4);
+            for (int k = 0; k < 4; k++) if (corners[i].joint[k] >= head.joints) return "is damaged";
+            make(i, corners[i]);
         }
         for (u32 l = 0; l < head.levels; l++) { // The joints that hold corners, and those they hang on.
             bool used[Joints] = {};
@@ -360,6 +364,7 @@ struct Body {
         rsxAddressToOffset(local, &begin);
         std::vector<u8> part;
         u32 to = 0;
+        looksTo = local, indexTo = local + looks;
         auto keep = [&](u32 &where) { toLocal(local + to, part.data(), part.size()), where = begin + to, to += up(part.size()); };
         std::vector<u8> look(Look * head.corners);
         if (!read(f, 5, look.data(), look.size())) return "ends too early";
@@ -367,21 +372,59 @@ struct Body {
             const u32 n = levels[l].corners;
             part.assign(Look * (n + 4), 0);
             memcpy(part.data(), &look[Look * levels[l].corner], Look * n);
-            for (u32 i = 0; i < 4; i++) { // The shadow: black, thinning out to the edge.
-                const u16 one = 0x3c00, uv[4] = {u16(i & 1 ? one : 0), u16(i & 2 ? one : 0), 0, 0};
-                const u8 black[4] = {0, 0, 0, 255};
-                memcpy(&part[Look * (n + i)], black, 4), memcpy(&part[Look * (n + i) + 4], uv, 8);
-            }
+            shaded(&part[Look * n]);
             keep(lookAt[l]);
         }
         part.resize(list);
         if (!read(f, 6, part.data(), 2 * head.indices)) return "ends too early";
         u16 *index = (u16 *)part.data();
         for (const Level &l : levels) for (u32 m = l.mesh; m < l.mesh + l.meshes; m++) for (u32 i = meshes[m].first; i < meshes[m].first + meshes[m].indices; i++) if (index[i] >= l.corners) return "is damaged";
-        static const u8 square[6] = {0, 2, 1, 1, 2, 3};
-        for (u32 l = 0; l < head.levels; l++) for (int i = 0; i < 6; i++) index[head.indices + 6 * l + i] = levels[l].corners + square[i];
+        squares(index + head.indices);
         keep(indexAt);
+        if (owns) if (const char *wrong = dress(f)) return wrong;
         ready = true;
+        return nullptr;
+    }
+    void make(u32 i, const Corner &c) {
+        made[i].at = (V4){c.at[0], c.at[1], c.at[2], 1};
+        made[i].normal = (V4){c.normal[0] / 254.f, c.normal[1] / 254.f, c.normal[2] / 254.f, 0}; // Half as long, for the shader.
+        made[i].up = (V4){c.up[0] / 254.f, c.up[1] / 254.f, c.up[2] / 254.f, c.up[3] < 0 ? 0.f : 1.f};
+        memcpy(&joint[i], c.joint, 4), memcpy(&weight[i], c.weight, 4);
+    }
+    void shaded(u8 *four) const { // The shadow: black, thinning out to the edge.
+        for (u32 i = 0; i < 4; i++) {
+            const u16 one = 0x3c00, uv[4] = {u16(i & 1 ? one : 0), u16(i & 2 ? one : 0), 0, 0};
+            const u8 black[4] = {0, 0, 0, 255};
+            memcpy(four + Look * i, black, 4), memcpy(four + Look * i + 4, uv, 8);
+        }
+    }
+    void squares(u16 *to) const { // Its two triangles for every level
+        static const u8 square[6] = {0, 2, 1, 1, 2, 3};
+        for (u32 l = 0; l < head.levels; l++) for (int i = 0; i < 6; i++) to[6 * l + i] = levels[l].corners + square[i];
+    }
+    // Puts on what `worn` and `second` say. It goes where the last clothes were, so the chip must be done with those, and nothing changes before all of it is read.
+    const char *dress(FILE *f) {
+        struct Looked { u8 is[Look]; };
+        std::vector<Mesh> some(whole.meshes);
+        std::vector<Corner> corners(whole.corners);
+        std::vector<Looked> looks(whole.corners + 4);
+        if (!read(f, 3, some.data(), 16 * whole.meshes) || !read(f, 4, corners.data(), 28 * whole.corners) || !read(f, 5, looks.data(), Look * whole.corners)) return "ends too early";
+        u32 list = 0;
+        for (const Mesh &m : some) list = std::max(list, m.first + m.indices);
+        // Up to a whole number of words: what comes behind his belongs to the next level and is written as it was.
+        list = std::min((list + 3) & ~3u, head.indices);
+        const u32 from = head.indices & ~3u; // The same for the squares at the end
+        std::vector<u16> index(list), tail(head.indices - from + 6 * head.levels);
+        if (!read(f, 6, index.data(), 2 * list) || (head.indices > from && (fseek(f, begins + head.at[6] + 2 * from, SEEK_SET) || fread(tail.data(), 2 * (head.indices - from), 1, f) != 1))) return "ends too early";
+        const int n = Wardrobe::keep(some, corners, looks, index, worn, second);
+        if (n <= 0 || u32(n) > head.spare[0]) return "is damaged";
+        for (int i = 0; i < n; i++) make(i, corners[i]);
+        meshes.erase(meshes.begin(), meshes.begin() + levels[0].meshes), meshes.insert(meshes.begin(), some.begin(), some.end());
+        for (u32 l = 1; l < head.levels; l++) levels[l].mesh += some.size() - levels[0].meshes;
+        levels[0].meshes = some.size(), levels[0].corners = n;
+        shaded(looks[n].is), squares(tail.data() + head.indices - from);
+        toLocal(looksTo, looks.data(), Look * (n + 4)), toLocal(indexTo, index.data(), 2 * list), toLocal(indexTo + 2 * from, tail.data(), 2 * tail.size());
+        swings.clear(), swinging(corners);
         return nullptr;
     }
 
@@ -588,6 +631,14 @@ struct Cast {
         }
         return fight ? wield(f) : nullptr;
     }
+    // Somebody in hero.chr changes his clothes: to what his body says he has on.
+    const char *dress(Body &b) const {
+        FILE *f = fopen(path.c_str(), "rb");
+        if (!f) return "is missing";
+        const char *wrong = b.dress(f);
+        fclose(f);
+        return wrong;
+    }
     enum { Peoples = 9, Set = 128 + Peoples * sizeof(Body::Hold) };
     const char *wield(FILE *f) {
         static const char *const wrong = "has invalid equipment";
@@ -676,6 +727,7 @@ struct Person {
     float shown = 1;                    // Below 1 one sees through him.
     float girth = 0;                    // Half of how wide a beast is
     u32 worn = Dressed;                 // One bit for each Slot. Only the finest body can go without something.
+    u32 second = 0;                     // And one for each where he has chosen the second thing he owns
     bool ghost = false;                 // Whether one walks through him, as he lies there
     Trail trail;
     s32 level = -1; // Of the pose that is there, see Poses. None yet.
@@ -1138,7 +1190,7 @@ struct Poses {
     bool open(std::initializer_list<const Cast *> casts, u32 people) {
         for (u32 l = 0; l < Body::Levels; l++) {
             u32 room = 0;
-            for (const Cast *cast : casts) for (const Body *b : cast->bodies) if (l < b->levels.size()) room = std::max(room, (b->room(l) + 127) & ~127u);
+            for (const Cast *cast : casts) for (const Body *b : cast->bodies) if (l < b->levels.size()) room = std::max(room, (b->rooms(l) + 127) & ~127u);
             if (!room) continue;
             const u32 slots = 4 * most(l, people);
             u8 *local = (u8 *)rsxMemalign(128, room * slots);

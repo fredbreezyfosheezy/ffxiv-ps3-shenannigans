@@ -173,6 +173,7 @@ struct Battle {
     }
     f32 arrival[Skills] = {};     // When the schedule of a skill calls its target
     struct Impact { f32 at[3], age; u32 skill; } impact = {{}, 1, Skills};
+    static constexpr u32 GuardFlash = 1u << Hits::Sets; // Reuse the strike clock and contact point with the installed ring and glow.
     std::vector<Hits::Strike> strikes; // The light of the hits, for hits.h
     bool voiced = false, swung = false, sounded = false;
     void swingAt(int act, int which) {
@@ -790,14 +791,20 @@ struct Battle {
         const bool shield = shieldOn && A::work(work).shield && inHand & 2 && front && blow < 0 && !hero.busy(Body::Boon) && !hero.busy(Body::Able);
         const bool block = shield && hero.body->acts[Body::Guard] && (timed || chance() < (boon > 0 ? A::OftenBoon : A::Often));
         stamina.cancel();
-        if (timed) tell(Good, "You turn the blow aside.");
-        vibration.hurt(strong && !block);
-        if (!block) cues.character(2);
+        if (timed) {
+            tell(Good, "You turn the blow aside.");
+            vibration.guard(), cues.play(Cues::Guard);
+        } else {
+            vibration.hurt(strong && !block);
+            if (!block) cues.character(2);
+        }
         const s32 n = std::max(1, s32(k.hits * (strong ? 1.9f : 1) * (.85f + .3f * chance()) * (1 + .05f * (s32(f.level) - s32(self.level))) * 157 / (100 + defense()) * (timed ? (block ? .15f : .4f) : block ? A::Through : 1) * protection(false)));
         char text[24];
         snprintf(text, sizeof text, "%d", n);
         self.hp = std::max(0, self.hp - n), self.tp = std::min(self.mostTp, self.tp + 26);
-        number(hero, Red, text, strong, Shown), burst(hero, body(f), true, 1 << Hits::Large | 1 << (self.hp ? Hits::Normal : Hits::Kill) | 1 << Hits::Blunt);
+        number(hero, Red, text, strong, Shown);
+        const u32 damage = 1 << Hits::Large | 1 << (self.hp ? Hits::Normal : Hits::Kill) | 1 << Hits::Blunt;
+        burst(hero, body(f), true, timed && self.hp ? GuardFlash : damage);
         const char *attack = f.move.name ? f.move.name : strong ? f.bite == Body::Slash ? "headbutt" : "leap" : "attack";
         if (block) blocked = A::Chance, tell(Good, "Your shield catches the %s's %s. %d points of damage come through.", k.plain, attack, n);
         else tell(Theirs, "The %s's %s hits you for %d points of damage.", k.plain, attack, n);
