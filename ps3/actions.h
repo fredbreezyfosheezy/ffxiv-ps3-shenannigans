@@ -4,15 +4,27 @@
 // Saved by icon order, starting at one. Zero leaves a hole in the bar.
 struct ActionBar {
     using A = Armoury;
-    enum { Size = 30, Count = A::Works * A::Skills };
+    enum { Size = 30, Skills = A::Works * A::Skills, Medicines = 5, Count = Skills + Medicines };
     unsigned cells[Size] = {};
+    struct Kit { unsigned left[Medicines] = {5, 2, 3, 2, 1}; };
+    static bool item(unsigned id) { return id > Skills && id <= Count; }
+    static const A::Skill &medicine(unsigned n) {
+        // The five bottles share one recast across classes. Power is the percentage restored.
+        static const A::Skill all[Medicines] = {
+            {"Potion", "Restores 30% of your maximum HP.", 1, 0, 20, 30, 0, A::Alone | A::Medicine, -1, 0, 0, 0},
+            {"Hi-Potion", "Restores 60% of your maximum HP.", 1, 0, 20, 60, 0, A::Alone | A::Medicine, -1, 0, 0, 0},
+            {"Ether", "Restores 30% of your maximum MP.", 1, 0, 20, 30, 0, A::Alone | A::Medicine, -1, 0, 0, 0},
+            {"Hi-Ether", "Restores 60% of your maximum MP.", 1, 0, 20, 60, 0, A::Alone | A::Medicine, -1, 0, 0, 0},
+            {"Elixir", "Restores half your maximum HP and MP.", 1, 0, 20, 50, 0, A::Alone | A::Medicine, -1, 0, 0, 0}};
+        return all[n];
+    }
     static unsigned owner(unsigned id) { return (id - 1) / A::Skills; }
     static unsigned place(unsigned id) { return (id - 1) % A::Skills; }
     static unsigned index(unsigned id) { return A::work(owner(id)).order[place(id)]; }
-    static const A::Skill &skill(unsigned id) { return A::skill(owner(id), index(id)); }
+    static const A::Skill &skill(unsigned id) { return item(id) ? medicine(place(id)) : A::skill(owner(id), index(id)); }
     static bool compatible(unsigned work, unsigned id) {
         if (!id || id > Count || work >= A::Works) return false;
-        if (owner(id) == work) return true;
+        if (item(id) || owner(id) == work) return true;
         const auto &a = skill(id);
         if (a.rules & (A::Cleric | A::Boon | A::AfterBlock)) return false;
         return work != A::Conjurer || (a.rules & A::Alone);
@@ -24,7 +36,7 @@ struct ActionBar {
     }
     unsigned extras(unsigned work) const {
         unsigned n = 0;
-        for (unsigned id : cells) if (id && owner(id) != work) ++n;
+        for (unsigned id : cells) if (id && !item(id) && owner(id) != work) ++n;
         return n;
     }
     unsigned next(unsigned at, bool forward) const {
@@ -33,6 +45,31 @@ struct ActionBar {
             if (cells[at]) break;
         }
         return at;
+    }
+    unsigned across(unsigned at, bool forward) const {
+        const unsigned start = at / 10 * 10;
+        for (unsigned i = 0; i < 10; ++i) {
+            at = start + (at + (forward ? 1 : 9)) % 10;
+            if (cells[at]) break;
+        }
+        return at;
+    }
+    unsigned page(unsigned at, bool down) const {
+        for (unsigned step = 1; step < 3; ++step) {
+            const unsigned start = (at / 10 + (down ? step : 3 - step)) % 3 * 10;
+            unsigned best = Size, distance = 10;
+            for (unsigned i = 0; i < 10; ++i) {
+                const unsigned d = i < at % 10 ? at % 10 - i : i - at % 10;
+                if (cells[start + i] && d < distance) best = start + i, distance = d;
+            }
+            if (best < Size) return best;
+        }
+        return at;
+    }
+    void supplies() {
+        for (unsigned i = 0; i < 10; ++i) if (item(cells[i])) return;
+        for (unsigned i = 10; i < Size; ++i) if (cells[i]) return;
+        for (unsigned i = 0; i < Medicines; ++i) cells[10 + i] = Skills + 1 + i;
     }
     void reset(unsigned work) {
         for (unsigned i = 0; i < Size; ++i) cells[i] = i < A::Skills ? work * A::Skills + i + 1 : 0;
@@ -50,8 +87,8 @@ struct ActionBar {
     void restore(unsigned work, const unsigned levels[A::Works]) {
         unsigned seen = 0, extra = 0;
         for (unsigned &id : cells) if (id) {
-            if (!compatible(work, id) || (seen & (1u << id)) || skill(id).level > levels[owner(id)] ||
-                (owner(id) != work && ++extra > limit(levels[work]))) id = 0;
+            if (!compatible(work, id) || (seen & (1u << id)) || (!item(id) &&
+                (skill(id).level > levels[owner(id)] || (owner(id) != work && ++extra > limit(levels[work]))))) id = 0;
             else seen |= 1u << id;
         }
         learn(work, levels[work]);

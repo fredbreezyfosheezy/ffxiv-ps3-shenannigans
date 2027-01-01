@@ -347,3 +347,8 @@ Compared six vertical RGB samples per strip against common, common_c and system/
 January 1, 2027, TP dividers on the working tree at 8c88a70. The magnified crop of our viewer shows a plain 2 by 10 rectangle from `alphaPoints`. Both earlier screenshots have five shaded marks, 72 pixels apart. The bright centres begin at x 494 and 495 respectively. All ten have the same 11-pixel centre profile. The top is brighter than the foot.
 
 Checked 207 GTEX sheets under client/sqwt and 9,960 readable textures in data/1C. Fifteen other DAT files had no GTEX header. Looked for narrow pictures and compared 3 by 11 samples with bright centres and darker sides in both orientations. No confirmed standalone match. The closest sample in that search came from the seam at (989,864) on common/default.win32.gtex, 11 by 3 in the upright gauge. The pack already has it turned on its side in Rail. We use it with the bright end up. This is a visual choice. The search cannot rule out a differently sized, tinted or combined sprite.
+
+
+## Medicine icons
+
+January 1, 2027, starting from 7447c89. Checked five item icons against the local 1.23b install. In Potion, Hi-Potion, Ether, Hi-Ether and Elixir order, the item IDs in the local Bahamut table are 3020001, 3020002, 3020101, 3020102 and 3020201. Their icon numbers are 60019, 60020, 60023, 60024 and 60027. The textures at 0x1c5f0013, 0x1c5f0014, 0x1c5f0017, 0x1c5f0018 and 0x1c5f001b are packed at 44 × 44. The sheet still fits in 896 rows, with 895 used. The buttons, kit, recovery amounts, timing, earlier skill levels and attack costs are local choices.

@@ -36,7 +36,7 @@ void alphaLine(f32 x, f32 y, f32 width, Colour c = ~0u) {
 }
 
 const char *staminaCost(const Battle::Skill &s) const {
-    return Stamina::shielded(s) ? "1 shield slice" : Stamina::cost(s) == 2 ? "2 shared slices" : Stamina::cost(s) ? "1 shared slice" : "No stamina";
+    return Stamina::shielded(s) ? "1 shield slice" : Stamina::cost(s) == 3 ? "3 shared slices" : Stamina::cost(s) == 2 ? "2 shared slices" : Stamina::cost(s) ? "1 shared slice" : "No stamina";
 }
 
 // A gauge beside the target, in the slim frame of the cast bar. The pictures have the orange and the blue one bare. Fred wanted them in it.
@@ -124,7 +124,7 @@ void staminaGauges() {
     if (stamina.held > .15f) {
         const int level = stamina.charge();
         ui.text(U::Small, 891, 405, level == 2 ? "Heavy strike" : level ? "Strong strike" : "Readying", Gold, Slant);
-        const f32 progress = fminf(stamina.held / Stamina::Heavy, stamina.main.holds(2) ? 1 : .5f);
+        const f32 progress = fminf(stamina.held / Stamina::Heavy, stamina.main.holds() ? 1 : .5f);
         alphaCased(888, 411, 116, 12, progress, warm);
         ui.put(U::Needle, 943, 413, 9, 8);
     }
@@ -152,8 +152,8 @@ void alphaVitals() {
 f32 alphaReady(u32 pos) {
     if (!bar().cells[pos]) return 1;
     const u32 which = action(pos);
-    const f32 duration = battle.skill(which).again;
-    return duration > 0 ? 1 - battle.again[which] / duration : 1;
+    const f32 duration = battle.stamina.recast(battle.skill(which));
+    return duration > 0 ? fmaxf(0, 1 - battle.again[which] / duration) : 1;
 }
 
 // An action lies free on a plate: a weapon or a shield on a round one, magic on steel, a stance on olive, any other skill on bronze.
@@ -161,6 +161,7 @@ struct Laid { U::Sprite sign; int plate; bool cool; };
 Laid laid(u32 pos, bool plain) {
     if (plain) return {U::Sprite(U::LanceSign + battle.work), 0, false};
     const u32 id = bar().cells[pos];
+    if (ActionBar::item(id)) return {icon(id), 2, false};
     const Battle::Skill &skill = battle.skill(action(pos));
     const U::Sprite sign = U::Sprite(U::TrueSign + Armoury::Skills * ActionBar::owner(id) + ActionBar::index(id));
     return {sign, sign == U::AegisSign ? 0 : skill.mp ? 1 : skill.rules & Armoury::Alone ? 3 : 2, Stamina::shielded(skill)};
@@ -207,31 +208,37 @@ void actionGlow(const ActionLight &light, U::Sprite icon, f32 x, f32 y, f32 scal
 void alphaBar() {
     if (raised < .01f) return;
     ui.way.much = raised, ui.way.down = 16 * (1 - raised) - BarLift;
-    ui.put(battle.drawn ? U::Drawn : U::Sheathed, 341, 636);
-    ui.put(U::Links, 369, 636);
+    const f32 shift = settings.stamina ? 44 : 0;
+    ui.put(battle.drawn ? U::Drawn : U::Sheathed, 320 - shift, 636);
+    ui.put(U::Links, 348 - shift, 636);
     ui.put(U::Bag, 865, 636), ui.put(U::Speech, 893, 636), ui.put(U::Menu, 923, 636);
-    const u32 chosen = place(), row = chosen / 10;
+    const int chosen = place(), row = slot / 10;
     const char number[] = {char('1' + row), 0};
-    ui.put(U::Chevron, 397, 614, 19, 19, Brass), ui.put(U::Chevron, 397, 664, 19, -19, Brass);
-    ui.centred(U::Small, 406, 642, number, Brass, Slant);
-    for (int pass = 0; pass < 2; ++pass) for (u32 i = 0; i < 10; ++i) {
-        const u32 at = row * 10 + i;
+    alphaLabel(375 - shift, 642, "L2");
+    ui.put(U::Chevron, 397 - shift, 614, 19, 19, Brass), ui.put(U::Chevron, 397 - shift, 664, 19, -19, Brass);
+    ui.centred(U::Small, 406 - shift, 642, number, Brass, Slant);
+    for (int pass = 0; pass < 2; ++pass) for (int i = settings.stamina ? -1 : 0; i < 10; ++i) {
         // The chosen one rises out of its plate and lies over its neighbours.
-        if ((at == chosen) != (pass == 1)) continue;
-        const bool plain = settings.stamina && !at;
-        const u32 pos = settings.stamina ? at - 1 : at;
-        const bool has = plain || (pos < ActionBar::Size && bar().cells[pos]);
+        if ((i == chosen) != (pass == 1)) continue;
+        const bool plain = i < 0;
+        const u32 pos = plain ? 0 : row * 10 + i;
+        const bool has = plain || bar().cells[pos];
         const f32 x = 441 + 44 * i;
         if (has) {
             const Laid l = laid(pos, plain);
-            const f32 up = at == chosen ? raised * fmaxf(0, 1 - fabsf(slide - i)) : 0, size = 1 + .22f * up, y = 643 - 4 * up;
-            const ActionLight &light = plain ? attackLight : ready[pos];
-            const Colour c = light.waiting ? 0x969696b0u : ~0u;
+            const f32 up = i == chosen ? raised * fmaxf(0, 1 - fabsf(slide - i)) : 0, size = 1 + .22f * up, y = 643 - 4 * up;
+            const Colour c = !plain && ready[pos].waiting ? 0x969696b0u : ~0u;
             const f32 w = 43 * size, h = 37 * size, s = 34 * size;
             ui.put(U::Sprite(U::OvalPlate + l.plate), x - w / 2, y - h / 2, w, h, c);
             ui.put(l.sign, x - 5 - s / 2, y - 11 - 3 * up - s / 2, s, s, c);
-            actionGlow(light, l.sign, x - 5, y - 11 - 3 * up, s / ui.places[l.sign].w, l.cool);
-            alphaStrip(l.cool ? U::Azure : U::Amber, x - 17, 664, 33, 5.5f, plain ? (battle.stamina.main.holds() ? 1 : battle.stamina.main.gauge) : alphaReady(pos));
+            if (plain) continue;
+            actionGlow(ready[pos], l.sign, x - 5, y - 11 - 3 * up, s / ui.places[l.sign].w, l.cool);
+            alphaStrip(l.cool ? U::Azure : U::Amber, x - 17, 664, 33, 5.5f, alphaReady(pos));
+            if (ActionBar::item(bar().cells[pos])) {
+                char count[8];
+                snprintf(count, sizeof count, "x%u", battle.kit.left[ActionBar::place(bar().cells[pos])]);
+                alphaLabel(x - 19, 658, count, Gold);
+            }
         }
         const char digit[] = {char('0' + (i + 1) % 10), 0};
         alphaLabel(x + 12, 658, digit, has ? White : Grey);
@@ -263,7 +270,7 @@ void alphaNext() {
     if (settings.stamina) {
         const int cost = basic ? Stamina::price(battle.stamina.charge()) : Stamina::cost(battle.skill(action(slot)));
         const Colour ink = l.cool ? 0x9ddaffffu : Colour(Gold);
-        if (cost) alphaLabel(end + 6, 448, cost == 2 ? "x2" : "x1", battle.stamina.ready(l.cool, cost) ? ink : Colour(Red));
+        if (cost) alphaLabel(end + 6, 448, cost == 3 ? "x3" : cost == 2 ? "x2" : "x1", battle.stamina.ready(l.cool, cost) ? ink : Colour(Red));
     }
     if (heals) ui.text(U::Small, end + 8, 448, hers ? Battle::Ally::first() : "Self", hers && !battle.canCureAlly() ? Colour(Red) : friendly(marker()) ? Colour(Gold) : Colour(Brass), Slant); // Whom it is for
     staminaGauges();
@@ -280,8 +287,9 @@ void alphaActions() {
             const std::vector<std::string> all = ui.lines(U::Small, s.what, 314);
             const f32 left = 448, h = 42 + 18 * all.size(), top = 602 - BarLift - h;
             char cost[64];
-            if (s.mp) snprintf(cost, sizeof cost, "MP Cost %u   Cast Time %.0f s   Recast %.0f s", s.mp, s.lands / 30, s.again);
-            else if (s.tp) snprintf(cost, sizeof cost, "TP Cost %u   Recast %.0f s", battle.tpCost(action(slot)), s.again);
+            if (s.rules & Armoury::Medicine) snprintf(cost, sizeof cost, "Self    Shared recast %.0f s", s.again);
+            else if (s.mp) snprintf(cost, sizeof cost, "MP Cost %u   Cast Time %.0f s   Recast %.0f s", s.mp, s.lands / 30, s.again);
+            else if (s.tp) snprintf(cost, sizeof cost, "TP Cost %u   Recast %.0f s", battle.tpCost(action(slot)), battle.stamina.recast(s));
             else snprintf(cost, sizeof cost, "Recast %.0f s", s.again);
             ui.way.much = much;
             panel(left, top, 338, h);

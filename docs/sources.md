@@ -2,6 +2,7 @@
 
 | Source | Licence | Used for |
 | --- | --- | --- |
+| Medicines and manual attacks | Fred’s install and controls, local Bahamut sql/item.sql (AGPL, numeric item and icon IDs only) | Five icons measured in retail.md. Stock, effects, skill progression, stamina costs, paging and attacker selection are our own. |
 | Camera lock sounds | Local 1.23b install and Fred’s choice | Existing Target and Cancel clips at reduced gain. See sound.md and retail.md. |
 | Shield and effect gauge | [4Gamer’s first alpha test](https://www.4gamer.net/games/092/G009287/20100409070/) | Waiting increased the effect of an action. The cost in slices and the Aegis Boon timer in the viewer are local rules. |
 | Action readiness and lock arrows | Fred’s feedback and the existing 1.23b HUD pack | The icon and flare light together. The installed crescents and darts now follow camera lock. Timings are local choices. See interface.md. |

@@ -131,6 +131,9 @@ def alpha(game):
     yield 'coolarc', arc(sign(game, 0x1c5903d8), 26.)
     yield 'band', np.asarray(sheet.crop((779, 324, 899, 444)).resize((64, 64), Image.LANCZOS))
     yield 'sill', np.asarray(sheet.crop((187, 303, 342, 328)))
+    # Item icons 60019, 60020, 60023, 60024 and 60027 in the order of ActionBar::medicine.
+    for name, index in (('potion', 19), ('hipotion', 20), ('ether', 23), ('hiether', 24), ('elixir', 27)):
+        yield name, np.asarray(sign(game, 0x1c5f0000 + index).resize((44, 44), Image.LANCZOS))
 
 
 def smaller(picture, by):

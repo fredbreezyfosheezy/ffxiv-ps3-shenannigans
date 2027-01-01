@@ -3,7 +3,7 @@
 // lancer. A class is one row of work() and five skills here, one row of SETS in tools/fight.py for its weapon and motions, and its signs in
 // tools/ui.py and sounds in tools/sound.py. docs/equipment.md goes through all of it. Nothing here draws or knows of the PS3.
 //
-// Names, levels, costs, waits and strength are those of 1.23b. How a rule works out in numbers is ours, as the game's server knew that.
+// The five actions now open over levels 1 to 5. Base costs, waits and strength are those of 1.23b. How a rule works out in numbers is ours, as the game's server knew that.
 // The words are ours, too.
 
 struct Armoury {
@@ -21,7 +21,7 @@ struct Armoury {
         Blood = 128,     // Costs HP, and the next skill is stronger
         Rampart = 256,   // Less harm for a minute, for his companion as well if she is near
         Boon = 512,      // His shield catches more for half a minute
-        Heal = 1024, Protect = 2048, Cleric = 4096
+        Heal = 1024, Protect = 2048, Cleric = 4096, Medicine = 8192
     };
     struct Skill {
         const char *name, *what;
@@ -53,19 +53,19 @@ struct Armoury {
         static const Skill all[Works][Skills] = {
             {{"True Thrust", "A quick thrust. From the front it never misses.", 1, 1000, 10, 105, Thrust, SureInFront, -1, 28, 0, 1},
              {"Vorpal Thrust", "A strong thrust. From behind it is often critical, and right after True Thrust it is stronger.", 2, 1500, 20, 130, Thrust, Behind, 0, 0, 0, 2},
-             {"Feint", "Never misses, but can only be used right after a miss.", 4, 250, 10, 89, Thrust, Sure | AfterMiss, -1, 0, 0, 0},
-             {"Heavy Thrust", "Three times out of four the enemy stands dazed for 4 seconds.", 10, 1500, 20, 116, Slash, Daze, -1, 0, 0, 6},
-             {"Blood for Blood", "Costs a tenth of your HP. Your next skill hits half as hard again.", 6, 0, 60, 0, Able, Alone | Blood, -1, 0, 0, 0}},
+             {"Feint", "Never misses, but can only be used right after a miss.", 3, 250, 10, 89, Thrust, Sure | AfterMiss, -1, 0, 0, 0},
+             {"Heavy Thrust", "Three times out of four the enemy stands dazed for 4 seconds.", 5, 1500, 20, 116, Slash, Daze, -1, 0, 0, 6},
+             {"Blood for Blood", "Costs a tenth of your HP. Your next skill hits half as hard again.", 4, 0, 60, 0, Able, Alone | Blood, -1, 0, 0, 0}},
             {{"Fast Blade", "A quick cut. Savage Blade is stronger right after it.", 1, 1000, 10, 105, Slash, 0, -1, 0, 30, 1},
-             {"Savage Blade", "A savage cut, stronger right after Fast Blade.", 10, 1000, 30, 105, Slash, 0, 0, 20, 34, 0},
-             {"Phalanx", "Never misses, but can only be used right after your shield has caught a blow.", 4, 250, 5, 92, Slash, Sure | AfterBlock, -1, 27, 30, 2},
+             {"Savage Blade", "A savage cut, stronger right after Fast Blade.", 5, 1000, 30, 105, Slash, 0, 0, 20, 34, 0},
+             {"Phalanx", "Never misses, but can only be used right after your shield has caught a blow.", 3, 250, 5, 92, Slash, Sure | AfterBlock, -1, 27, 30, 2},
              {"Rampart", "Reduce damage taken for one minute. Enhanced Rampart also guards nearby allies.", 2, 0, 120, 0, Able, Alone | Rampart, -1, 0, 0, 0},
-             {"Aegis Boon", "For half a minute your shield catches most of what comes from the front.", 6, 0, 60, 0, BoonAct, Alone | Boon, -1, 0, 0, 0}},
+             {"Aegis Boon", "For half a minute your shield catches most of what comes from the front.", 4, 0, 60, 0, BoonAct, Alone | Boon, -1, 0, 0, 0}},
             {{"Stone", "Strike a foe within 20 yalms with earth. Takes two seconds.", 1, 0, 6, 95, Slash, Sure, -1, 0, 60, 0, 75},
              {"Cure", "Confirm, choose a party member with the arrows and confirm again. Range 20 yalms. Cast 2s.", 2, 0, 5, 0, Slash, Alone | Heal, -1, 0, 60, 0, 40},
-             {"Aero", "Strike a foe within 20 yalms with wind. Takes three seconds.", 4, 0, 6, 80, Thrust, Sure, -1, 0, 90, 0, 75},
-             {"Protect", "For five minutes you and a nearby companion take less harm. Takes three seconds.", 6, 0, 30, 0, Thrust, Alone | Protect, -1, 0, 90, 0, 80},
-             {"Cleric Stance", "Strengthen attack spells and weaken Cure. Use again to leave the stance.", 10, 0, 30, 0, Able, Alone | Cleric, -1, 0, 0, 0}}};
+             {"Aero", "Strike a foe within 20 yalms with wind. Takes three seconds.", 3, 0, 6, 80, Thrust, Sure, -1, 0, 90, 0, 75},
+             {"Protect", "For five minutes you and a nearby companion take less harm. Takes three seconds.", 4, 0, 30, 0, Thrust, Alone | Protect, -1, 0, 90, 0, 80},
+             {"Cleric Stance", "Strengthen attack spells and weaken Cure. Use again to leave the stance.", 5, 0, 30, 0, Able, Alone | Cleric, -1, 0, 0, 0}}};
         return all[w < Works ? w : 0][i < Skills ? i : 0];
     }
     struct Trait { const char *name, *effect; unsigned level; };

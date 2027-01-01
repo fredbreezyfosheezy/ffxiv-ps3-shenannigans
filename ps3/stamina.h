@@ -5,7 +5,7 @@
 // Each hand shares its slices across actions. Only spending from that hand restarts its strip.
 struct Stamina {
     enum { Slices = 3 };
-    static constexpr float Fill = 1.65f, Light = 2.f / 3;
+    static constexpr float Fill = 1.65f;
     struct Hand {
         int slices = Slices;
         float gauge = 1;
@@ -30,18 +30,24 @@ struct Stamina {
     static bool shielded(const Armoury::Skill &s) { return s.rules & (Armoury::Boon | Armoury::AfterBlock); }
     static int cost(const Armoury::Skill &s) {
         if (shielded(s)) return 1;
-        if (s.mp || (s.rules & (Armoury::Alone | Armoury::AfterMiss))) return 0;
-        return s.rules & Armoury::Daze ? 2 : 1;
+        if (s.mp || (s.rules & Armoury::Alone)) return 0;
+        return s.rules & Armoury::Daze ? 3 : s.after >= 0 ? 2 : 1;
+    }
+    float recast(const Armoury::Skill &s) const {
+        if (!enabled || shielded(s) || !cost(s)) return s.again;
+        return cost(s) == 3 ? 8 : cost(s) == 2 ? 5 : 3;
     }
     static float power(int force) { return 1 + .10f * force; }
-    static float strength(int charge) { return charge == 2 ? 2.2f : charge == 1 ? 1.5f : 1; }
-    static int price(int charge) { return charge == 2 ? 2 : 1; }
+    // Measured against one automatic blow. A strong hold roughly matches two taps.
+    static float strength(int charge) { return charge == 2 ? 1.6f : charge == 1 ? 1 : .5f; }
+    static unsigned tp(int charge) { return charge == 2 ? 667 : charge == 1 ? 500 : 334; }
+    static int price(int charge) { return charge == 2 ? 1 : 0; }
 
-    // Hold only the plain blow. A hand with one slice can still release a strong strike.
+    // Even when empty a long hold releases a strong strike.
     int preparing = -1;
     float held = 0, guard = 0, again = 0;
     static constexpr float Strong = .6f, Heavy = 1.2f;
-    int charge() const { return held + .0001f >= Heavy && main.holds(2) ? 2 : held + .0001f >= Strong ? 1 : 0; }
+    int charge() const { return held + .0001f >= Heavy && main.holds() ? 2 : held + .0001f >= Strong ? 1 : 0; }
     void cancel() { preparing = -1, held = 0; }
     void stop() { cancel(), guard = 0; }
     void advance(float seconds) {

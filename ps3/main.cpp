@@ -2100,7 +2100,7 @@ int main() {
     map.close();
     return finish(failed);
 #else
-    play.settings.load(play.settingsPath.c_str()), play.apply(), wear(play.settings.me);
+    play.settings.load(play.settingsPath.c_str()), battle.kit = play.settings.kit, play.apply(), wear(play.settings.me);
     play.classed(), battle.self.hp = battle.self.mostHp;
     battle.leve = {}, play.keeps = true;
     if (play.settings.leve) battle.leve.take(play.settings.leve - 1);
@@ -2144,7 +2144,7 @@ int main() {
         float lockAcross = 0, lockVertical = 0;
         if (now.len) {
             const struct { u32 is, key; } keys[] = {{now.BTN_UP, Play::Up}, {now.BTN_DOWN, Play::Down}, {now.BTN_LEFT, Play::Left}, {now.BTN_RIGHT, Play::Right}, {now.BTN_CROSS, Play::Yes}, {now.BTN_CIRCLE, Play::No},
-                                                    {now.BTN_START, Play::Menu}, {now.BTN_SELECT, Play::Hide}, {now.BTN_TRIANGLE, Play::Chart}, {now.BTN_SQUARE, Play::Fly}, {walking ? now.BTN_R1 : 0u, Play::Arm}, {walking ? now.BTN_R3 : 0u, Play::Lock}, {walking ? now.BTN_L3 : 0u, Play::Brace}};
+                                                    {now.BTN_START, Play::Menu}, {now.BTN_SELECT, Play::Hide}, {now.BTN_TRIANGLE, Play::Chart}, {now.BTN_SQUARE, Play::Fly}, {walking ? now.BTN_L2 : 0u, Play::Rows}, {walking ? now.BTN_R1 : 0u, Play::Arm}, {walking ? now.BTN_R3 : 0u, Play::Lock}, {walking ? now.BTN_L3 : 0u, Play::Brace}};
             u32 down = 0;
             for (const auto &k : keys) if (k.is) down |= k.key;
             play.press(down, seconds);

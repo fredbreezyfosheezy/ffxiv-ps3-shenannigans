@@ -105,7 +105,7 @@ struct Battle {
     static constexpr f32 Soon = .6f;
     f32 rest = 0;                 // Seconds until his hands are free again
     f32 touched = 9;              // Seconds since he last chose something on the bar
-    f32 recovery(u32 which) const { return (which == Skills ? 9 : skill(which).mp ? 8 : 10 + skill(which).late) / 30; }
+    f32 recovery(u32 which) const { return (which == Skills ? (stamina.enabled && !charge ? 6 : 9) : skill(which).mp ? 8 : 10 + skill(which).late) / 30; }
     // In which frame the blow lands that is on its way. The target schedule can begin later than the weapon reaches furthest.
     int acting() const { return blow != Skills ? skill(blow).act : Body::Hit1 + int((turn + 2) % 3); }
     f32 lands() const { return blow == Skills ? contact(hero, acting()) : skill(blow).lands > 0 ? skill(blow).lands : blow < Skills && arrival[blow] > 0 ? arrival[blow] : contact(hero, acting()); }
@@ -125,6 +125,24 @@ struct Battle {
         return !((hero.busy(Body::Thrust) || hero.busy(Body::Slash)) && !hero.act.recovered()) && !hero.busy(Body::Able) && !hero.busy(Body::Boon) && !hero.busy(Body::Draw) && blow < 0;
     }
     f32 again[Skills + 1 + ActionBar::Count] = {};       // Until each can be used again
+    ActionBar::Kit kit;
+    static constexpr unsigned FirstItem = Skills + 1 + ActionBar::Skills;
+    const char *medicineProblem(unsigned n) const {
+        if (!kit.left[n]) return "You have none left.";
+        if ((n < 2 || n == 4) && self.hp < self.mostHp) return nullptr;
+        if (n >= 2 && self.mp < MaxMp) return nullptr;
+        return "That would have no effect.";
+    }
+    void drink(unsigned n) {
+        const Skill &s = ActionBar::medicine(n);
+        const s32 hp = self.hp, mp = self.mp;
+        if (n < 2 || n == 4) self.hp = std::min(self.mostHp, hp + self.mostHp * s32(s.power) / 100);
+        if (n >= 2) self.mp = std::min(s32(MaxMp), mp + MaxMp * s32(s.power) / 100);
+        for (unsigned i = 0; i < ActionBar::Medicines; ++i) again[FirstItem + i] = s.again;
+        --kit.left[n], fresh = true, rest = .5f, idle = 0;
+        tell(Good, "%s restores %d HP and %d MP.", s.name, self.hp - hp, self.mp - mp);
+        cues.play(Cues::Accept);
+    }
     f32 heal = 0, tire = 0;
     u32 turn = 0, dice = 88172645;
     s32 blow = -1, victim = -1;   // What he is about to hit with (a skill, or Skills for a plain blow), and whom
@@ -467,7 +485,7 @@ struct Battle {
         weapons.load(what);
         cleric = false;
         work = what, self.work = A::work(what).name;
-        for (f32 &a : again) a = 0;
+        for (unsigned i = 0; i < FirstItem; ++i) again[i] = 0;
         for (Light &l : light) l = {};
         for (Light &l : spells) l = {};
         missed = blocked = linked = blood = rampart = protect = boon = 0, link = -1;
@@ -523,6 +541,10 @@ struct Battle {
         if (i < Skills && s.level > self.level) return "You have not learned that yet.";
         if (!shieldOn && (s.rules & (A::Boon | A::AfterBlock))) return "Equip a shield first.";
         if (again[i] > 0) return "That is not ready yet.";
+        if (s.rules & A::Medicine) {
+            if (const char *why = medicineProblem(i - FirstItem)) return why;
+            return free(false, 0) && rest <= 0 ? nullptr : "";
+        }
         if (self.mp < s32(s.mp)) return "You have not enough MP.";
         if (self.tp < tpCost(i)) return "You have not enough TP.";
         if ((s.rules & A::Heal) && recipient == Companion && !canCureAlly()) return "Your companion is unavailable or too far away.";
@@ -538,6 +560,7 @@ struct Battle {
     // Whether something of his own is missing for it, whatever the target and the gauges say.
     bool lacks(u32 i) {
         const Skill &s = skill(i);
+        if (s.rules & A::Medicine) return medicineProblem(i - FirstItem) != nullptr;
         return self.mp < s32(s.mp) || self.tp < tpCost(i) || (!shieldOn && Stamina::shielded(s)) || (s.rules & A::AfterMiss && missed <= 0) || (s.rules & A::AfterBlock && blocked <= 0);
     }
     bool use(u32 i) { return use(i, engaged); }
@@ -548,12 +571,13 @@ struct Battle {
             return false;
         }
         const Skill &s = skill(i);
+        if (s.rules & A::Medicine) { drink(i - FirstItem); return true; }
         force = stamina.spend(Stamina::shielded(s), Stamina::cost(s)), charge = 0;
         // ui.ui has the lights of the lancer's skills only, and sound.h goes by them.
         const unsigned source = i > Skills ? ActionBar::owner(i - Skills) : work;
         const unsigned number = i > Skills ? ActionBar::index(i - Skills) : i;
         if (source == A::Lancer) light[number] = {0, false, {}};
-        self.tp -= tpCost(i), again[i] = s.again, idle = 0;
+        self.tp -= tpCost(i), again[i] = stamina.recast(s), idle = 0;
         if (s.mp) {
             if (s.rules & A::Heal) curingAlly = cureAlly(), recipient = Automatic;
             if (!(s.rules & A::Alone)) face(foes[selected]);
@@ -664,13 +688,15 @@ struct Battle {
         if (!spell && trait(A::Lancer, 0)) much *= 1.08f;
         if (s) much *= 2.9f * s->power / 100 * (follows(with, s->after) ? 1.4f : 1) * (blood > 0 ? 1.5f : 1), blood = 0;
         else {
-            const f32 light = stamina.enabled ? Stamina::Light : 1;
-            much *= light * Stamina::strength(charge);
-            self.tp = std::min(self.mostTp, self.tp + u32((trait(A::Lancer, 1) ? 350 : 333) * light * (force == 2 ? 1.15f : 1)));
+            if (stamina.enabled) much *= Stamina::strength(charge);
+            u32 earned = stamina.enabled ? Stamina::tp(charge) : 333;
+            if (trait(A::Lancer, 1)) earned = (earned * 105 + 50) / 100;
+            self.tp = std::min(self.mostTp, self.tp + (force == 2 ? earned * 115 / 100 : earned));
         }
         if (spell && cleric) much *= 1.25f;
         if (critical) much *= 1.5f, stamina.spur();
-        link = plain ? -1 : s32(with), linked = A::Chance;
+        // A free hit can build TP for the finisher, but cannot extend the combo window.
+        if (!plain || !stamina.enabled) link = plain ? -1 : s32(with), linked = A::Chance;
         const s32 n = std::max(1, s32(much));
         f.hp = std::max(0, f.hp - n), f.flash = 0, f.hurtBy[0] += n;
         char text[24];

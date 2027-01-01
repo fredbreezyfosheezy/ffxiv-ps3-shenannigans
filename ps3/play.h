@@ -9,7 +9,8 @@
 // Kept in settings.txt beside the program, one a line.
 struct Settings {
     ActionBar bars[Armoury::Works];
-    Settings() { for (unsigned w = 0; w < Armoury::Works; ++w) bars[w].reset(w); }
+    ActionBar::Kit kit;
+    Settings() { for (unsigned w = 0; w < Armoury::Works; ++w) bars[w].reset(w), bars[w].supplies(); }
     u32 scenery = 0;
     u32 shade = 2; // Shadows: none, light or deep
     bool creases = false, blur = false, motion = true, swing = true, names = true, log = true, chart = true, people = true, rate = false, half = false, sound = true, vibration = true, alphaHud = false, stamina = false;
@@ -43,13 +44,17 @@ struct Settings {
         u32 n, own, value;
         const Entry *all = entries(n);
         const His *mine = his(own);
-        bool swapped = false, savedVoice = false;
+        bool swapped = false, savedVoice = false, savedKit = false;
         bool older = true; // Kept before the blur in the distance was off at first. Then its line only says what nobody chose.
         while (fgets(line, sizeof line, f)) {
             unsigned w;
             char layout[31];
-            if (sscanf(line, "bar%u %30[A-P]", &w, layout) == 2 && w < Armoury::Works && strlen(layout) == ActionBar::Size) {
+            if (sscanf(line, "bar%u %30[A-U]", &w, layout) == 2 && w < Armoury::Works && strlen(layout) == ActionBar::Size) {
                 for (unsigned j = 0; j < ActionBar::Size; ++j) bars[w].cells[j] = layout[j] - 'A';
+                continue;
+            }
+            if (sscanf(line, "medicine%u %u", &w, &value) == 2 && w < ActionBar::Medicines) {
+                kit.left[w] = std::min(value, 99u), savedKit = true;
                 continue;
             }
             if (sscanf(line, "%31s %u", name, &value) != 2) continue;
@@ -68,7 +73,10 @@ struct Settings {
             rank = std::max(1u, std::min(50u, rank));
         }
         const unsigned levels[] = {level, swordLevel, caneLevel};
-        for (unsigned w = 0; w < Armoury::Works; ++w) bars[w].restore(w, levels);
+        for (unsigned w = 0; w < Armoury::Works; ++w) {
+            bars[w].restore(w, levels);
+            if (!savedKit) bars[w].supplies();
+        }
         if (savedVoice && !swapped) voice ^= 1;
         if (older) blur = false;
     }
@@ -83,6 +91,7 @@ struct Settings {
         fprintf(f, "shade %u\n", shade);
         const His *mine = his(n);
         for (u32 i = 0; i < n; i++) fprintf(f, "%s %u\n", mine[i].name, this->*mine[i].what);
+        for (unsigned i = 0; i < ActionBar::Medicines; ++i) fprintf(f, "medicine%u %u\n", i, kit.left[i]);
         for (unsigned w = 0; w < Armoury::Works; ++w) {
             fprintf(f, "bar%u ", w);
             for (unsigned id : bars[w].cells) fputc('A' + id, f);
@@ -97,7 +106,7 @@ struct Settings {
 struct Play {
     typedef Ui U;
     // Buttons, one bit each
-    enum Key { Up = 1, Down = 2, Left = 4, Right = 8, Yes = 16, No = 32, Menu = 64, Hide = 128, Chart = 256, Fly = 512, Arm = 1024, Lock = 2048, Brace = 4096, Arrows = 4 };
+    enum Key { Up = 1, Down = 2, Left = 4, Right = 8, Yes = 16, No = 32, Menu = 64, Hide = 128, Chart = 256, Fly = 512, Arm = 1024, Lock = 2048, Brace = 4096, Rows = 8192, Arrows = 4 };
     enum Page { Main, Attributes, Actions, Teleport, Places, Return, Config, Support, Quit, Map, Asking, Gear, Journal, Party, Leves, Offer, Hard, Reward, Items, Inventory, Pages };
     enum : Colour { White = 0xf6f5f0ffu, Gold = 0xf0e8b8ffu, Pale = 0xc9c6b6ffu, Grey = 0x85858cffu, Told = 0x8f8cffffu, Hello = 0xa06ee6ffu, Said = 0xe6e4dcffu, Green = 0x74f084ffu, Red = 0xf08c84ffu, Beast = 0xf2d878ffu, Foul = 0xf8a070ffu, Did = 0xeee6a0ffu, Suffered = 0xf07c88ffu };
     static constexpr f32 Slant = .2f, Reach = 5, Sight = 24;
@@ -112,11 +121,10 @@ struct Play {
     u32 offered = 0; // Which guildleve the levemete shows
     Battle::Self &self = battle.self;
     DamageGauge health, enemy;
-    ActionLight ready[ActionBar::Size] = {}, attackLight;
+    ActionLight ready[ActionBar::Size] = {};
     LockArrows darts;
     void clearLights() {
         for (ActionLight &light : ready) light = {};
-        attackLight = {};
     }
     float response = 1;
     u32 used = 0;
@@ -127,6 +135,7 @@ struct Play {
         return ActionBar::owner(id) == battle.work ? ActionBar::index(id) : Battle::Skills + id;
     }
     static U::Sprite icon(unsigned id) {
+        if (ActionBar::item(id)) return U::Sprite(U::Potion + ActionBar::place(id));
         unsigned w = ActionBar::owner(id);
         return U::Sprite((w == Armoury::Conjurer ? U::Stone : w == Armoury::Gladiator ? U::FastBlade : U::True) + ActionBar::place(id));
     }
@@ -135,17 +144,17 @@ struct Play {
     bool basic = false;
     void moveAction(bool forward) {
         if (basic) {
-            slot = bar().next(forward ? ActionBar::Size - 1 : 0, forward);
+            slot = bar().across(slot / 10 * 10 + (forward ? 9 : 0), forward);
             basic = false;
         } else {
-            const u32 next = bar().next(slot, forward);
+            const u32 next = bar().across(slot, forward);
             basic = settings.stamina && (forward ? next <= slot : next >= slot);
-            slot = next;
+            if (!basic) slot = next;
         }
         tip = 0;
     }
-    // In the alpha the plain attack was the first slot. With stamina it is here too, and the rest moves on by one.
-    u32 place() const { return settings.stamina ? basic ? 0 : slot + 1 : slot; }
+    // Attack stays to the left of every row. All thirty saved slots line up with the editor.
+    int place() const { return basic ? -1 : int(slot % 10); }
     u32 slot = 0;                 // Which skill is chosen
     // What he asked for a little too early. It goes off as soon as his hands and the gauge allow it.
     struct Asked { f32 left = 0; bool basic = false; u32 slot = 0; Battle::Recipient who = Battle::Automatic; int charge = 0, target = -1; } wanted;
@@ -158,7 +167,7 @@ struct Play {
     std::vector<Opened> opened, closed; // closed: those that are still fading
     std::vector<u32> spots; // Of this map, those that can be walked to
     bool hidden = false, changed = false, keeps = false; // keeps: whether settings.txt has been read. Before that nothing may be written, or the test would wipe out what he has reached.
-    void keep() { if (keeps && !settings.save(settingsPath.c_str())) printf("VIEW settings cannot be written\n"); }
+    void keep() { settings.kit = battle.kit; if (keeps && !settings.save(settingsPath.c_str())) printf("VIEW settings cannot be written\n"); }
     f32 clock = 0, arrived = 1e9f, held[Arrows] = {}, rate = 0;
     u32 last = 0, spot = 0;
     Targeting targeting;
@@ -541,24 +550,40 @@ struct Play {
 
     // ---- Aiming ----
 
-    void aimAt(s32 i) {
+    void aimAt(s32 i, bool sound = true) {
         lost = 0;
         if (i != target) {
             target = i, aimed_ = striking = 0, enemy = {}, darts = {};
             if (beast(i)) targeting.enemy = Targeting::None; // He has another one in mind now.
             if (i == Targeting::Self) targeting.locked = false;
-            if (i != Targeting::None) cues.play(Cues::Target);
+            if (sound && i != Targeting::None) cues.play(Cues::Target);
         }
     }
     void letGo() { targeting = {}, wanted = {}, battle.stamina.cancel(), battle.recipient = Battle::Automatic, aimAt(-1), battle.engaged = -1; }
     void restore() { targeting.member = Targeting::None, battle.recipient = Battle::Automatic; }
     bool opposed() const { return there(target) && beast(target) && !dead(target); } // Whether he has an enemy in mind
+    s32 attacker() const {
+        if (target != Targeting::None || targeting.member != Targeting::None || battle.recipient != Battle::Automatic) return -1;
+        s32 who = -1;
+        f32 best = TargetOrder::range * TargetOrder::range;
+        for (const Battle::Foe &f : battle.foes) {
+            if (f.state != Battle::Angry || f.other || f.hp <= 0 || !there(f.who)) continue;
+            const Person &p = crowd.people[f.who];
+            const f32 x = p.at[0] - hero.at[0], y = p.at[1] - hero.at[1], z = p.at[2] - hero.at[2];
+            const f32 distance = x*x + y*y + z*z;
+            if (distance < best || (who < 0 && distance == best)) best = distance, who = f.who;
+        }
+        return who;
+    }
     s32 lastLock = Targeting::None;
     bool cameraButton(CameraTrigger &trigger, bool pressed, bool active, float seconds) {
         // Use the confirmed target, even with the weapon put away. Target loss is handled in show().
-        const bool lockable = there(target) && !dead(target);
-        const bool forward = trigger.update(pressed, active, lockable, hero.yaw, seconds);
+        if (trigger.mode == CameraTrigger::Up) trigger.seeking = active && pressed && target == Targeting::None;
+        const s32 candidate = trigger.seeking && trigger.mode != CameraTrigger::Ignored ? attacker() : -1;
+        const bool forward = trigger.update(pressed, active, (there(target) && !dead(target)) || candidate >= 0, hero.yaw, seconds);
         targeting.gripping = trigger.mode == CameraTrigger::Hold;
+        if (targeting.gripping && candidate >= 0) aimAt(candidate, false), trigger.seeking = false;
+        const bool lockable = there(target) && !dead(target);
         if (targeting.gripping && battle.drawn) battle.touched = 0;
         // R3 has already been read this frame. Hear only the combined change, never a handoff or a lost target.
         const bool locked = lockable && targeting.tracking();
@@ -682,6 +707,7 @@ struct Play {
         return work * Armoury::Skills + (work == Armoury::Gladiator ? order[row] : row) + 1;
     }
     bool available(unsigned id) {
+        if (ActionBar::item(id)) return true;
         const unsigned w = ActionBar::owner(id);
         return ActionBar::compatible(battle.work, id) &&
             (w == battle.work ? self.level : settings.grown(w).level) >= ActionBar::skill(id).level;
@@ -698,7 +724,7 @@ struct Play {
             section = first + (section - first + (fresh & Down ? 1 : count - 1)) % count;
         }
         if (fresh & (Left | Right)) {
-            if (section < 5) category = (category + (fresh & Right ? 1 : Armoury::Works - 1)) % Armoury::Works;
+            if (section < 5) category = (category + (fresh & Right ? 1 : Armoury::Works)) % (Armoury::Works + 1);
             else column = (column + (fresh & Right ? 1 : 9)) % 10;
         }
         if (!(fresh & Yes)) return;
@@ -744,8 +770,9 @@ struct Play {
         ui.text(U::Small, 180, 119, print("%s   Level %u", self.work, self.level).c_str(), White);
         ui.right(U::Small, 1144, 119, print("Additional Actions    %u / %u", bar().extras(battle.work), ActionBar::limit(self.level)).c_str(), Gold);
         panel(132, 142, 486, 42);
-        ui.put(badge(category), 149, 147, 30, 30);
-        ui.centred(U::Small, 375, 170, print("<   %s   Lv. %u   >", Armoury::work(category).name,
+        const bool items = category == Armoury::Works;
+        ui.put(items ? U::Bag : badge(category), 149, 147, 30, 30);
+        ui.centred(U::Small, 375, 170, items ? "<   Items   >" : print("<   %s   Lv. %u   >", Armoury::work(category).name,
             category == battle.work ? self.level : settings.grown(category).level).c_str(), Gold);
         for (unsigned i = 0; i < 5; ++i) {
             const unsigned id = library(category, i), at = bar().find(id);
@@ -759,7 +786,7 @@ struct Play {
             const bool can = available(id);
             ui.put(icon(id), 152, y + 3, 40, 40, can ? ~0u : 0x707080ffu);
             ui.text(U::Small, 207, y + 30, a.name, can ? White : Grey);
-            ui.right(U::Small, 501, y + 30, print("Lv. %u", a.level).c_str(), Pale);
+            ui.right(U::Small, 501, y + 30, (items ? print("x%u", battle.kit.left[i]) : print("Lv. %u", a.level)).c_str(), Pale);
             if (at < ActionBar::Size) ui.right(U::Small, 604, y + 30, print("%u - %u", at / 10 + 1, at % 10 + 1).c_str(), Gold);
         }
         label(132, 466, "Traits");
@@ -792,20 +819,25 @@ struct Play {
             const unsigned w = ActionBar::owner(selected);
             ui.put(icon(selected), 676, 364, 48, 48);
             ui.text(U::Small, 740, 384, a.name, White);
-            ui.text(U::Small, 740, 409, print("%s   Level %u", Armoury::work(w).name, a.level).c_str(), Gold);
-            ui.text(U::Small, 678, 443, print("Cast %.0fs     Recast %.0fs     %u TP     %u MP", a.mp ? a.lands / 30 : 0.f, a.again, a.tp, a.mp).c_str(), Gold);
+            if (ActionBar::item(selected)) {
+                ui.text(U::Small, 740, 409, print("Medicine    x%u", battle.kit.left[ActionBar::place(selected)]).c_str(), Gold);
+                ui.text(U::Small, 678, 443, print("Self     Shared recast %.0fs", a.again).c_str(), Gold);
+            } else {
+                ui.text(U::Small, 740, 409, print("%s   Level %u", Armoury::work(w).name, a.level).c_str(), Gold);
+                ui.text(U::Small, 678, 443, print("Cast %.0fs     Recast %.0fs     %u TP     %u MP", a.mp ? a.lands / 30 : 0.f, battle.stamina.recast(a), a.tp, a.mp).c_str(), Gold);
+            }
             int y = 475;
             for (const auto &line : ui.lines(U::Small, a.what, 444)) ui.text(U::Small, 678, y, line.c_str(), Pale), y += 20;
-            const char *status = !ActionBar::compatible(battle.work, selected) ? "Incompatible with current class" :
+            const char *status = ActionBar::item(selected) ? "Replenished after a successful guildleve." : !ActionBar::compatible(battle.work, selected) ? "Incompatible with current class" :
                 !available(selected) ? "Not yet learned" : w == battle.work ? "Class action" : "Additional action";
             ui.text(U::Small, 678, 556, status, available(selected) ? Gold : Red);
         } else ui.text(U::Small, 678, 391, "Empty slot", Grey);
         ui.text(U::Small, 142, 590, notice ? notice : carrying ? "Choose a destination on the bar." : "Traits apply to your current class.", Gold);
         ui.put(U::Cross, 142, 605, 22, 22);
-        ui.text(U::Small, 172, 622, carrying ? "Place or swap" : section < 5 ? "Choose action" : !selected ? "Empty" : ActionBar::owner(selected) == battle.work ? "Move action" : "Remove additional", White);
+        ui.text(U::Small, 172, 622, carrying ? "Place or swap" : section < 5 ? items ? "Choose item" : "Choose action" : !selected ? "Empty" : ActionBar::item(selected) ? "Remove item" : ActionBar::owner(selected) == battle.work ? "Move action" : "Remove additional", White);
         ui.put(U::Circle, 390, 605, 22, 22);
         ui.text(U::Small, 420, 622, carrying ? "Cancel" : "Back", White);
-        ui.text(U::Small, 678, 622, section < 5 ? "Left / Right   Change class list" : "Left / Right   Choose slot", Pale);
+        ui.text(U::Small, 678, 622, section < 5 ? "Left / Right   Classes and items" : "Left / Right   Choose slot", Pale);
     }
     // Only an explicit Attack press can start a hold. Drawing, opening the bar and confirming a party member never strike on release.
     void prepare(u32 down, u32 &fresh, f32 seconds) {
@@ -830,14 +862,23 @@ struct Play {
         }
     }
     void press(u32 down, f32 seconds) {
-        u32 fresh = down & ~last;
+        u32 fresh = down & ~last & ~Rows;
+        const bool paging = (down & Rows) && onBar() && opened.empty() && !talking();
         for (int i = 0; i < Arrows; i++) {
             held[i] = down >> i & 1 ? held[i] + seconds : 0;
-            if (held[i] > .4f) held[i] -= .07f, fresh |= 1 << i;
+            if (held[i] > .4f && !(i < 2 && onBar() && opened.empty())) held[i] -= .07f, fresh |= 1 << i;
         }
         last = down;
         prepare(down, fresh, seconds);
         if (!fresh) return;
+        if (paging && (fresh & (Up | Down)) && !(fresh & No)) {
+            const u32 next = bar().page(slot, fresh & Down);
+            if (next != slot) {
+                slot = next, basic = false, slide = place(), tip = 0, battle.touched = 0;
+                cues.play(Cues::Move);
+            }
+            return;
+        }
         if (battle.fallen) { // He can only get up again, where one comes in.
             if (fresh & Yes && battle.down > 3) cues.play(Cues::Accept), battle.rise(), closeAll(), wish = {Wish::Back};
             return;
@@ -914,7 +955,10 @@ struct Play {
             return;
         }
         if (fresh & Lock) {
-            if (battle.recipient == Battle::Automatic && selected(target)) targeting.toggle(target);
+            if (battle.recipient == Battle::Automatic && targeting.member == Targeting::None) {
+                if (target == Targeting::None) aimAt(attacker(), false);
+                if (there(target) && !dead(target)) targeting.toggle(target);
+            }
             return;
         }
         if (fresh & Arm) {
@@ -1388,14 +1432,18 @@ struct Play {
         battle.words.clear();
         const Leve &l = battle.leve;
         const u32 carries = l.state == Leve::Taken || l.state == Leve::Running || l.state == Leve::Lost ? l.which + 1 : 0;
-        if (battle.paid) cues.play(Cues::Reward), settings.gil += battle.paid, settings.leves++, battle.paid = 0, battle.fresh = true;
+        if (battle.paid) {
+            cues.play(Cues::Reward), settings.gil += battle.paid, settings.leves++, battle.paid = 0, battle.fresh = true;
+            battle.kit = {};
+            say("Your medicines have been replenished.", Green);
+        }
         if (battle.fresh || carries != settings.leve) battle.fresh = false, settings.leve = carries, remember(), keep();
         if (l.state == Leve::Lost && l.since > 4) cues.play(Cues::Back), battle.leve.again();
         if (l.state == Leve::Won && l.since > 4 && !talking() && opened.empty() && !battle.fallen) open(Reward);
         if (battle.fallen) letGo();
         tip += step, response += step;
         if (!battle.drawn) targeting.bar = false;
-        slide += ((settings.alphaHud ? place() : slot) % 10 - slide) * (1 - expf(-26 * step));
+        slide += (place() - slide) * (1 - expf(-26 * step));
         raised += (f32(targeting.bar) - raised) * (1 - expf(-20 * step));
         // The gauges are for an action on somebody. With nobody chosen they go, but not while one is still on its way.
         beside += (f32(battle.drawn && (selected(marker()) || wanted.left > 0 || battle.casting() >= 0)) - beside) * (1 - expf(-20 * step));
@@ -1412,8 +1460,6 @@ struct Play {
     void watchActions() {
         const bool visible = battle.drawn && targeting.bar && !battle.fallen;
         const s32 foe = Battle::of(target);
-        const bool inReach = visible && settings.stamina && attackLight.needsCheck() && battle.can() && opposed() && battle.gap(battle.foes[foe]) <= Battle::Reach;
-        attackLight.follow(!battle.stamina.ready(false), inReach, step);
         for (u32 i = 0; i < ActionBar::Size; i++) {
             if (!bar().cells[i]) continue;
             const u32 which = action(i);
@@ -1553,7 +1599,7 @@ struct Play {
                 const Colour tint = (!wrong || !*wrong) && battle.stamina.ready(Stamina::shielded(s), Stamina::cost(s)) ? ~0u : 0x727980ffu;
                 ui.put(icon(bar().cells[pos]), cx - 22, y - 22, tint);
                 if (battle.again[action(pos)] > 0) {
-                    const float progress = 1 - battle.again[action(pos)] / s.again;
+                    const float progress = alphaReady(pos);
                     ui.disc(cx, y, 17, 3, 0x000000a8u);
                     // Sweep a narrow rim clockwise from twelve. Keep the seconds legible in the centre.
                     float dx = 0, dy = -1;
@@ -1570,16 +1616,16 @@ struct Play {
                 actionGlow(ready[pos], icon(bar().cells[pos]), cx, y, 1, Stamina::shielded(s));
                 if (pos == int(used) && response < .24f)
                     ui.disc(cx, y, 17 + 9 * soft(response / .24f), 8, faded(accepted ? 0xffffdaffu : 0xf04430ffu, .8f * (1 - response / .24f)));
-                if (s.mp) ui.right(U::Small, cx + 9, y + 24, print("%u", s.mp).c_str(), self.mp >= s32(s.mp) ? 0x9ae4f4ffu : 0x7c8c94ffu, Slant);
+                if (s.rules & Armoury::Medicine) ui.right(U::Small, cx + 9, y + 24, print("x%u", battle.kit.left[ActionBar::place(bar().cells[pos])]).c_str(), Gold, Slant);
+                else if (s.mp) ui.right(U::Small, cx + 9, y + 24, print("%u", s.mp).c_str(), self.mp >= s32(s.mp) ? 0x9ae4f4ffu : 0x7c8c94ffu, Slant);
                 else if (s.tp) ui.right(U::Small, cx + 9, y + 24, print("%u", battle.tpCost(action(pos))).c_str(), self.tp >= battle.tpCost(action(pos)) ? 0x9ae4f4ffu : 0x7c8c94ffu, Slant);
             }
             ui.text(U::Small, cx + 13, y + 24, print("%d", (i + 1) % 10).c_str(), has ? Pale : Grey, Slant);
             ui.grown = 1;
         }
         const f32 sx = x + gap * slide, beat = .7f + .3f * sinf(clock * 6);
-        ui.put(U::Weapon, 442, y - 17, attackLight.waiting ? 0x727980ffu : ~0u);
-        actionGlow(attackLight, U::Weapon, 463, y, 1, false);
-        ui.right(U::Small, 436, y + 6, print("%u", slot / 10 + 1).c_str(), Gold);
+        ui.put(U::Weapon, 442, y - 17);
+        ui.right(U::Small, 432, y + 6, print("L2   %u", slot / 10 + 1).c_str(), Gold);
         if (basic) {
             ui.put(U::Select, 434, y - 28, 56, 60);
             ui.centred(U::Small, 461, y - 35, "Attack", Gold, Slant);
@@ -1596,7 +1642,9 @@ struct Play {
             const std::vector<std::string> all = ui.lines(U::Small, s.what, 400);
             const f32 h = 44 + 18 * all.size(), t = 571 - h;
             ui.way.much = in * much, panel(480, t, 446, h);
-            ui.text(U::Small, 494, t + 19, s.name, White), ui.text(U::Small, 494, t + 36, (s.mp ? print("%u MP, ready again after %.0f seconds", s.mp, s.again) : s.tp ? print("%u TP, ready again after %.0f seconds", battle.tpCost(action(slot)), s.again) : print("No TP, ready again after %.0f seconds", s.again)).c_str(), Gold, Slant);
+            ui.text(U::Small, 494, t + 19, s.name, White);
+            ui.text(U::Small, 494, t + 36, (s.rules & Armoury::Medicine ? print("Self    Shared recast %.0f s", s.again) :
+                s.mp ? print("%u MP, ready again after %.0f seconds", s.mp, s.again) : s.tp ? print("%u TP, ready again after %.0f seconds", battle.tpCost(action(slot)), battle.stamina.recast(s)) : print("No TP, ready again after %.0f seconds", s.again)).c_str(), Gold, Slant);
             if (settings.stamina) ui.right(U::Small, 912, t + 19, staminaCost(s), Gold, Slant);
             for (size_t i = 0; i < all.size(); i++) ui.text(U::Small, 494, t + 54 + 18 * i, all[i].c_str(), Pale);
         }
@@ -1836,6 +1884,15 @@ struct Play {
         ui.put(U::Line, 151, 574, 712, 10);
         const char *help = !bag.count ? "No equipment." : !bag.items[at].fits ? "Equip a one-handed weapon first." : "Choose an item to open Gear.";
         ui.text(U::Small, 173, 608, help, Gold);
+        window(892, 82, 270, 340, "Medicines");
+        for (unsigned i = 0; i < ActionBar::Medicines; ++i) {
+            const f32 y = 147 + i * 42;
+            ui.put(U::Sprite(U::Potion + i), 908, y - 23, 32, 32);
+            ui.text(U::Small, 948, y, ActionBar::medicine(i).name, White);
+            ui.right(U::Small, 1142, y, print("x%u", battle.kit.left[i]).c_str(), Gold);
+        }
+        ui.text(U::Small, 910, 365, "Set on the action bar in", Pale);
+        ui.text(U::Small, 910, 386, "Actions & Traits.", Gold);
     }
     void gearAttributes() {
         window(48, 58, 354, 340, "Gear");

@@ -24,7 +24,7 @@ struct Ui {
                   Plate, Plaque, Area, Clock, Gil, Leve, Hat, Coat, Belt, Legs, Limbs, Shield, Sword, FastBlade, SavageBlade, Phalanx, Rampart, Aegis, Cane, Stone, Cure, Aero, Protect, Cleric, Mark, Ring, Harpoon, Gladius, Weathered, Hoplon, PotHelm, Survival,
                   Sheathed, Drawn, Links, Bag, Speech, Menu, Objective, Amber, Azure,
                   OvalPlate, SteelPlate, BronzePlate, OlivePlate, OvalFace, SteelFace, BronzeFace, OliveFace, LanceSign, SwordSign, CaneSign, TrueSign, VorpalSign, FeintSign, HeavySign, BloodSign, FastSign, SavageSign, PhalanxSign, RampartSign, AegisSign, StoneSign, CureSign, AeroSign, ProtectSign, ClericSign,
-                  Rail, Slim, Chevron, Needle, Orb, Tab, TabDim, WarmArc, CoolArc, Band, Sill, Sprites };
+                  Rail, Slim, Chevron, Needle, Orb, Tab, TabDim, WarmArc, CoolArc, Band, Sill, Potion, HiPotion, Ether, HiEther, Elixir, Sprites };
     enum Size { Large, Middle, Small, Sizes };
     enum { Room = 4096, Turns = 4, First = 32, Letters = 224 }; // Room: squares in one picture
     struct Head { char magic[4]; u32 width, height, sprites, sizes, first, letters, spriteAt, sizeAt, pointsAt; } head;

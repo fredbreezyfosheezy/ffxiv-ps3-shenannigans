@@ -46,4 +46,15 @@ int main() {
     assert(!b.put(2, 1, 1, 20) && !b.put(2, 1, 6, 20));
     b.learn(2, 10);
     assert(b.valid(2, 10) && b.find(4) == 20);
+    b.reset(0);
+    b.supplies();
+    assert(b.valid(0, 5) && b.extras(0) == 0 && b.page(4, true) == 14 && b.page(0, false) == 10);
+    assert(b.across(4, true) == 0 && b.across(10, false) == 14);
+    assert(b.put(0, 5, 16, 29) && b.page(14, true) == 29 && b.page(29, true) == 4);
+    assert(b.put(0, 5, 0, 29) && b.page(0, true) == 11);
+    b.cells[28] = 20;
+    b.restore(0, levels);
+    assert(!b.cells[28] && b.cells[14] == 20 && b.extras(0) == 0);
+    for (unsigned id = 16; id <= 20; ++id)
+        assert(ActionBar::item(id) && ActionBar::skill(id).rules & A::Medicine);
 }

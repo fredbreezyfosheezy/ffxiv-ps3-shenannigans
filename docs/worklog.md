@@ -10,6 +10,12 @@ Write a line here before you change something, and take it out when you are done
 | --- | --- | --- | --- |
 | Nobody | | | |
 
+### January 1, 2027, free attacks, medicines and attacker lock (Codex)
+
+With Stamina on, tap or hold to the first pulse for free. A second pulse spends one orange slice on release. Try three hits, True Thrust, more taps, then Vorpal Thrust. Skills open at levels 1 to 5. See battle.md for costs and simulated times. Use L2 with up or down on the open bar. Plain up and down still mark party members. Set medicines in Actions & Traits. Both spare rows must be empty for an old save to gain the starter row automatically. A successful leve restores stock. With no target, hold R2 or press R3 to lock the nearest beast attacking Johnny.
+
+All eleven Mac checks, hits, packed cues, a scratch save round trip and three PPU syntax checks passed. Checked buttons with sanitizers at 30, 60 and 120 Hz. Inspected both HUDs and the Items list in the desk renderer. The isolated mine rebuild matched the standalone UI pack. Both viewers built with the usual unused warnings. Signed and checked all 20 staged files. Use the new ui.ui with this build. Map choices and saves left alone. No RPCS3, transfer or console run.
+
 ### January 1, 2027, quiet camera lock sounds (Codex)
 
 No dedicated pair confirmed in 1.23b. Fred chose the installed Target and Cancel sounds. Hold R2 on a selection or toggle R3. Only entering and leaving the combined lock plays the quiet cues. The viewer uses 42% of the usual gain. Shield rules unchanged. See battle.md for Aegis Boon and Phalanx.

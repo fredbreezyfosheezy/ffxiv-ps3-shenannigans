@@ -59,9 +59,10 @@ struct Targeting {
     }
 };
 
-// A press without a target corrects the view once. A later selection needs a fresh press.
+// With an attacker in reach, wait for a hold before selecting it. A tap still centres once.
 struct CameraTrigger {
     enum Mode { Up, Waiting, Hold, Ignored } mode = Up;
+    bool seeking = false;
     float elapsed = 0, heading = 0;
     bool update(bool pressed, bool active, bool selected, float facing, float seconds) {
         if (!pressed) {

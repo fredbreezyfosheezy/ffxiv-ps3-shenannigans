@@ -19,12 +19,12 @@ Start → Configuration → Stamina. This works with either HUD. Off gives the u
 
 ### What to try
 
-- Hold ✕ on Attack. At 0.6 s the pad gives a short pulse. Release for a strong strike (1.5 times the usual blow, one slice). With two slices in hand a second pulse at 1.2 s gives a heavy strike (2.2 times, two slices). A heavy hit can interrupt a bite. Both use the existing weapon motions and their contact times. With one slice the strong strike stays ready until the second slice comes.
-- The hold counts from when the hands and first slice are ready. He walks while preparing. ○, a hit taken, changing action or losing the target cancels it. Nothing is spent until release. Pressing to draw, to open the bar or to settle a party choice never prepares a blow.
+- Tap ✕ on Attack for a free hit. Three ordinary hits earn enough TP for True Thrust or Fast Blade. At 0.6 s the pad pulses for a free strong strike. At 1.2 s a second pulse means a heavy strike is ready. It spends one slice and can interrupt a bite. With none, release for a strong hit or wait for a slice.
+- The hold counts when his hands are free. He walks while preparing. ○, taking a hit, moving the cursor or losing the target cancels it. Drawing, opening the bar or settling a party choice never prepares a blow.
 - Press L3 with the weapon out and hands free, even at zero slices. The first blow from in front within 0.32 s gives a slice back and only 40% of the damage comes through. With a shield ready, 15% comes through and Phalanx opens. He needs 0.45 s before another action and 1.5 s before another guard.
-- Attack, True Thrust and Vorpal Thrust each take one of the same three orange slices. Heavy Thrust takes two. Changing actions preserves the count. Feint after a miss, Rampart, Blood for Blood, Cleric Stance and all spells need none. Phalanx and Aegis Boon each take one blue slice. The TP, HP, MP, timing and equipment requirements still apply.
+- True Thrust, Fast Blade and Feint take one orange slice and rest for 3 s. Vorpal Thrust and Savage Blade take two and rest for 5 s. Heavy Thrust takes all three and rests for 8 s. The three slices are shared across rows. Only spending restarts the refill. Spells, medicines, Rampart, Blood for Blood and Cleric Stance are free of stamina. Phalanx and Aegis Boon each take one blue slice. TP, HP, MP, timing and equipment checks still apply.
 - A blue slice returns in 1.65 s. Aegis Boon raises the chance of blocking an eligible frontal hit from 20% to 70% for 30 s. Its own recast is 60 s. A block opens Phalanx for 8 s. It costs 250 TP and has a 5 s recast. The small strips show those separate timers. Ordinary blocks and L3 cost no blue slices.
-- Try True Thrust then Vorpal Thrust, or Fast Blade then Savage Blade. While the combo is open, the second costs half the listed TP. The bar and tip show the current cost. Stamina off keeps the original TP costs.
+- Try True Thrust then Vorpal Thrust, or Fast Blade then Savage Blade. During the eight-second combo the second costs half the listed TP. Plain blows can build TP in between without ending or extending the window. The bar and tip show the current cost. Stamina off keeps the original TP costs.
 
 These are local choices. The two switches are independent. The old auto-attack game has no held attacks or timed guard.
 
@@ -32,22 +32,32 @@ These are local choices. The two switches are independent. The old auto-attack g
 
 [Patch 1.18](https://forum.square-enix.com/ffxiv/threads/17007) replaced stamina and manual normal attacks with auto-attack. A [2010 guide preserved on Lowyat](https://forum.lowyat.net/topic/1554742/%2B2000) describes independent weapon and shield gauges. [4Gamer’s beta report](https://document.4gamer.net/games/092/G009287/20100630075/) describes about two seconds between sword attacks and illustrates five slashes or eight stabs. [Gamer Escape at E3](https://gamerescape.com/2010/06/16/e3-wrap-up-day-1/) estimated a 30 second refill from empty and described a cost marker. These are early observations from different builds. They do not identify the exact version of the screenshots.
 
-The screenshots are from the alpha, which worked differently from the reports above. [4Gamer](https://www.4gamer.net/games/092/G009287/20100713064/) says the alpha had an action gauge and a separate effect gauge, which the beta made into one. [GAME Watch](https://game.watch.impress.co.jp/docs/news/360223.html) played it. The alpha's times come from [a recording of it](https://www.youtube.com/watch?v=-6oiev4WTuc), read picture by picture on January 1, 2027. ps3/stamina.h began as a copy of that. Fred found it slow to play. Then the gauge held three actions and the steps were only a bonus, which grew while the gauge was full. In a fight it hardly ever is, so they stayed away, and two things in three pieces said different things. Now a piece is an action. The idea of the alpha stays: act fast, or hold back for a stronger action.
+The screenshots are from the alpha, which worked differently from the reports above. [4Gamer](https://www.4gamer.net/games/092/G009287/20100713064/) says the alpha had an action gauge and a separate effect gauge, which the beta made into one. [GAME Watch](https://game.watch.impress.co.jp/docs/news/360223.html) played it. The alpha's times come from [a recording of it](https://www.youtube.com/watch?v=-6oiev4WTuc), read picture by picture on January 1, 2027. ps3/stamina.h began as a copy of that. Fred found it slow to play. Then the gauge held three actions and the steps were only a bonus, which grew while the gauge was full. In a fight it hardly ever is, so they stayed away, and two things in three pieces said different things. Now a piece is one unit of stamina. The idea of the alpha stays: act fast, or hold back for a stronger action.
 
 | What | Here | In the alpha, and where that is from |
 | --- | --- | --- |
 | The action gauge | fills by itself and becomes a slice when it is full, then begins again. With three slices it stays full | It had to be full and was empty after one action. Recording and reports |
 | Time to fill | 1.65 s for either hand | 4.25 s in the recording, two stretches. 7.2 s while weakened after a raise, which the viewer does not have |
-| The slices round the ring | three at most per hand. Spending one or two restarts the refill on that hand. Spells leave both running | An effect gauge of three steps, 2.4 s each, gone with the action. Some stretches with a full gauge show no step, and some show them during a held spell. Fred's picture of Circle Slash has one dim step left beside a full gauge |
-| What holding back is worth | Spending from three or two slices gives 20% or 10% more damage. A normal attack from three also earns 15% more TP. No extra misses | Ours. The reports only say stronger and less accurate |
+| The slices round the ring | three at most per hand. Spending any number restarts the refill on that hand. Spells leave both running | An effect gauge of three steps, 2.4 s each, gone with the action. Some stretches with a full gauge show no step, and some show them during a held spell. Fred's picture of Circle Slash has one dim step left beside a full gauge |
+| What holding back is worth | Spending from three or two slices gives 20% or 10% more damage. A charged heavy from three also earns 15% more TP. No extra misses | Ours. The reports only say stronger and less accurate |
 | What a good fight gives back | a slice for a critical hit or timed guard, all three for a beast that he fells himself | Ours |
-| A plain blow | two thirds of the damage and TP of one with Stamina off, as it comes more than twice as often | Ours |
+| A plain blow | tap, strong and heavy do 0.5, 1 and 1.6 times an automatic blow before bonuses. They earn 334, 500 and 667 TP | Ours |
 | The shield's own | same rules, for Phalanx and Aegis Boon | It has its own strip and steps in the pictures. Times and the choice of actions are ours |
 | Spells | cost no slices. Both hands refill while casting | The cast bar stands in the gauge's place there. In the alpha a finished spell waited for a second press. Here it goes off by itself |
 
-**When the next action may begin.** The gauge was only half of why it felt slow. A skill's motion has 110 frames and a plain blow's 34 to 39. A plain blow waited for the end of either, and for the end of a hit that he took. Now, with Stamina on only, the next may begin 9 frames after a blow has landed, 10 and its delay after a skill, 8 after a spell, 0.7 s after a stance and 0.6 s after drawing (`Battle::recovery`). He may also walk then. The motions keep their speed, the next one takes over.
+**When the next action may begin.** The gauge was only half of why it felt slow. A skill's motion has 110 frames and a plain blow's 34 to 39. A plain blow waited for the end of either, and for the end of a hit that he took. Now, with Stamina on only, the next may begin 6 frames after a tap lands, 9 after a held blow, 10 and its delay after a skill, 8 after a spell, 0.7 s after a stance and 0.6 s after drawing (`Battle::recovery`). He may also walk then. The motions keep their speed, the next one takes over.
 
 **A moment too early** counts. Up to 0.6 s before it can go off a press is kept and the ring of the action glows (`Play::ask`, `due`). ○ takes it back. Earlier than that he hears that it is refused and nothing is kept. If it was for want of a slice the gauge's frame flashes red. What else is missing, such as TP or reach, he hears at once.
+
+**Free attack trial.** On the Mac, work/scratch/tactile/compare.cpp ran the rules at 30 Hz against a level 11 dodo. Each level 12 class fought alone 400 times per choice, using a stand-in world. Each won every time. The mixed run tries available skills first and taps between them. The conjurer uses Stone and Aero. No holds, guard or medicine. These times only compare the rules.
+
+| Class | Taps only | Mixed |
+| --- | --- | --- |
+| Lancer | 12.9 s | 6.8 s |
+| Gladiator | 13.9 s | 9.8 s |
+| Conjurer | 13.9 s | 11.9 s |
+
+### Earlier trials with paid taps
 
 Measured on the Mac with the whole of battle.h round a stand-in world (work/scratch/claude-slices/fights.cpp), a lancer of level 12 alone against a dodo of level 11, 400 fights each, pressing as soon as anything goes:
 
@@ -152,11 +162,12 @@ With the weapon drawn the bar is open or closed. Closed it is gone, with either 
 | --- | --- | --- |
 | ←, → | through the beasts, in the order of the screen | along the bar |
 | ↑, ↓ | mark one of the party | the same |
+| L2 + ↑, ↓ | mark one of the party | go to the closest filled column on the next occupied row |
 | ✕ | open the bar on the one that is chosen. If none is, the one in front or else the nearest is marked | act, or make the marked one of the party the target |
 | ○ | let go of target, lock and fight, then put the weapon away | close the bar |
 
 - Select an NPC or enemy with ← or →. Holding R2 locks on the confirmed target with either weapon stance. The lock has no distance check of its own. Releasing frees the camera and keeps the target. R3 still toggles a lasting lock. Three arrows show a lock from either button. Release both locks and the crescents return, even when the beast is still engaged.
-- With no target, an R2 press centres the view once, even under attack. Moving, holding the button longer or choosing a target while still holding it does nothing more to the camera. Release and press again to lock.
+- With no target, R3 or holding R2 for 0.15 s selects and locks the nearest living enemy attacking Johnny within 50 yalms, even behind him. It leaves peaceful beasts and those chasing K'rhesa alone. It never starts a swing. A party mark or Cure choice blocks this search. Tapping R2 centres once. Without an attacker, a hold centres once and waits for release.
 - Choosing a beast and ✕ with the weapon away draws and opens the bar. So does R1 with somebody chosen.
 - Nothing is struck that was not marked before. In a fight the fight goes along when ✕ opens the bar on another beast.
 - **Healing her in a fight:** ↓, ✕, → to Cure, ✕. Once the spell begins he is back at the beast that he fights, and the camera locks again if R3 was set. ↓, → to Cure, ✕ does it too, without leaving the beast at all: on Cure ✕ casts on whoever is marked.
@@ -260,8 +271,14 @@ The five spell sets follow the eight shared hits in VFX2. At release Stone and A
 
 The Mac projects 14 textured meshes to front views and takes one smoke picture directly. The viewer plays 22 layers with the file's colour and size curves. The projection, depth and placement are ours. Mesh movement, changing UVs, generated debris and distortion are still missing. The sheet uses 767 of 768 rows, 256 KiB more video memory than the first cane build.
 
+## Medicines
+
+In Actions & Traits go left or right to Items. Choose a bottle with ✕ and place it on any row. A bottle on the bar can be removed with ✕. No additional action slot is needed. The initial kit holds five Potions, two Hi-Potions, three Ethers, two Hi-Ethers and one Elixir. The first four restore 30% or 60% of maximum HP or MP respectively. Elixir restores half of both. All affect only Johnny. Using one takes half a second of recovery and starts a common 20 s recast. A use with no effect spends nothing. Counts carry between classes and saves. A successful guildleve replenishes the kit.
+
 ## Additional actions
+
+Each class now learns its five actions at levels 1 through 5 with either stamina setting. Existing levels and experience stay as they were. The numbers at the top are historical references.
 
 The first place opens at level 1, the second at 10 and one more every five levels to 50. Learn a skill on its own class first. Phalanx, Aegis Boon and Cleric Stance stay on their classes. The two fighting classes can share their other weapon skills. All three can use Blood for Blood, Rampart, Stone, Cure, Aero and Protect. A borrowed spell uses its own timer, MP, sound and light without a cane motion. A borrowed weapon skill uses the held weapon’s motions. Moving a skill keeps its recast.
 
-The level 8 and 12 traits work only on their own class. These effects are our interpretation of the earlier tables. Lancer gets 8% more physical damage and then 350 TP instead of 333 per ordinary hit. Gladiator gets 8 Defense and then shares Rampart within eight yalms. Conjurer gains 8 HP per Cure before stance adjustments and then Protect reduces damage by 33% instead of 25%. Protect and Rampart have separate clocks and do not stack. Removing the shield disables blocks, Phalanx and Aegis Boon.
+The level 8 and 12 traits work only on their own class. These effects are our interpretation of the earlier tables. Lancer gets 8% more physical damage and then 5% more TP per ordinary hit. Gladiator gets 8 Defense and then shares Rampart within eight yalms. Conjurer gains 8 HP per Cure before stance adjustments and then Protect reduces damage by 33% instead of 25%. Protect and Rampart have separate clocks and do not stack. Removing the shield disables blocks, Phalanx and Aegis Boon.
