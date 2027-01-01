@@ -142,8 +142,10 @@ struct Play {
     // In the alpha the plain attack was the first slot. With stamina it is here too, and the rest moves on by one.
     u32 place() const { return settings.stamina ? basic ? 0 : slot + 1 : slot; }
     u32 slot = 0;                 // Which skill is chosen
-    f32 aside_ = 0;               // How far the alpha's bar has made room for a blow
-    f32 slide = 0, said_ = 0, tip = 9; // Where its frame is on its way there, how long there has been a tip, and since it changed
+    // What he asked for a little too early. It goes off as soon as his hands and the gauge allow it.
+    struct Asked { f32 left = 0; bool basic = false; u32 slot = 0; Battle::Recipient who = Battle::Automatic; } wanted;
+    f32 refused_ = 9;             // Seconds since the gauge was not enough
+    f32 slide = 0, raised = 0, said_ = 0, tip = 9; // Where its frame is on its way there, how far the bar is open, how long there has been a tip, and since it changed
     std::string settingsPath, key; // key: the map's file name without its end
     std::vector<Line> log;
     std::vector<Opened> opened, closed; // closed: those that are still fading
@@ -160,7 +162,11 @@ struct Play {
         if (battle.recipient == Battle::Companion) return battle.ally.who;
         return targeting.member == Targeting::None ? target : targeting.member;
     }
-    s32 primary() const { return targeting.mainTarget(target); }
+    // Whether left and right belong to the bar: while it is open, unless he is choosing whom a spell is for.
+    bool onBar() const { return walking && battle.drawn && targeting.bar && battle.recipient == Battle::Automatic; }
+    bool friendly(s32 i) const { return i == Targeting::Self || part(i) == Crowd::Friend; } // Himself or his companion
+    // Whom Cure would go to: whoever is marked or chosen, and otherwise the one who needs it more
+    bool curesHer() const { const s32 who = marker(); return battle.castingCure() || !friendly(who) ? battle.cureAlly() : who != Targeting::Self; }
     f32 lost = 0, aimed_ = 9, striking = 0;     // For how long the target has been out of sight, and for how long it is the one
     f32 step = 0, full = 0, rolled = 0, flash = 1, asking = 0; // Seconds of this picture; how full the gauges are, how far the log has rolled; since a row was chosen, and since a question was asked
     f32 glide[Pages] = {};        // Where the highlight is on its way from one row to the next
@@ -366,7 +372,7 @@ struct Play {
         if (settings.stamina != battle.stamina.enabled) {
             restore();
             battle.stamina.enabled = settings.stamina;
-            basic = settings.stamina;
+            basic = settings.stamina; // He keeps his choice after that, also when he puts the weapon away.
         }
         cues.enabled = settings.sound, cues.second = settings.voice == 1;
         sceneryQuality = settings.scenery, eachFor = settings.half ? 2 : 1;
@@ -530,20 +536,14 @@ struct Play {
         lost = 0;
         if (i != target) {
             target = i, aimed_ = striking = 0, enemy = {};
+            if (beast(i)) targeting.enemy = Targeting::None; // He has another one in mind now.
             if (i == Targeting::Self) targeting.locked = false;
             if (i != Targeting::None) cues.play(Cues::Target);
         }
     }
-    void letGo() { targeting = {}, battle.recipient = Battle::Automatic, aimAt(-1), battle.engaged = -1; }
-    void restore() {
-        targeting.member = Targeting::None;
-        if (targeting.focus == Targeting::Enemy) {
-            const int old = targeting.finish();
-            aimAt(selected(old) && !dead(old) ? old : -1);
-            if (target < 0) targeting.locked = false;
-        }
-        battle.recipient = Battle::Automatic;
-    }
+    void letGo() { targeting = {}, wanted = {}, battle.recipient = Battle::Automatic, aimAt(-1), battle.engaged = -1; }
+    void restore() { targeting.member = Targeting::None, battle.recipient = Battle::Automatic; }
+    bool opposed() const { return there(target) && beast(target) && !dead(target); } // Whether he has an enemy in mind
     void aim(int by) {
         float now = 640, x, y, z;
         if (by && onScreen(there(target) ? crowd.people[target] : hero, x, y, z)) now = x;
@@ -553,7 +553,7 @@ struct Play {
             if (s.p == &hero || s.p->holder) continue;
             const s32 i = s.p - crowd.people.data();
             if (!there(i) || dead(i) || !onScreen(*s.p, x, y, z)) continue;
-            if (targeting.focus == Targeting::Enemy && !beast(i)) continue;
+            if (battle.drawn && !beast(i)) continue;
             if (part(i) == Crowd::Friend && !battle.helped()) continue;
             const float distance = away(i), height = s.p->at[1] - hero.at[1];
             if (distance * distance + height * height > TargetOrder::range * TargetOrder::range) continue;
@@ -561,19 +561,88 @@ struct Play {
                 order.consider(i, x);
                 if (target == Targeting::None) fallback.confirm(i, distance, 1);
             } else {
+                if (battle.drawn) fallback.confirm(i, distance, 1); // With nobody in front of him the nearest one will do.
                 const float forward = (s.p->at[0] - hero.at[0]) * sinf(hero.yaw) + (s.p->at[2] - hero.at[2]) * cosf(hero.yaw);
                 order.confirm(i, distance, distance > 0 ? forward / distance : 1);
             }
         }
         if (order.choice >= 0 && !(order.wrapped && target == Targeting::None)) aimAt(order.choice);
-        else if (targeting.focus == Targeting::Field)
-            aimAt(fallback.choice >= 0 ? fallback.choice : Targeting::Self);
+        else if (fallback.choice >= 0) aimAt(fallback.choice);
+        else if (!battle.drawn) aimAt(Targeting::Self);
+    }
+    // When an enemy falls, the nearest one that is after him comes next. What minds its own business is left alone.
+    bool onward() {
+        if (!battle.drawn) return false;
+        s32 next = -1;
+        for (u32 i = 0; i < battle.foes.size(); i++) {
+            const Battle::Foe &f = battle.foes[i];
+            if (f.state == Battle::Angry && there(f.who) && (next < 0 || battle.gap(f) < battle.gap(battle.foes[next]))) next = i;
+        }
+        if (next < 0) return false;
+        aimAt(battle.foes[next].who), battle.engage(next);
+        return true;
+    }
+    // The one of his party that is marked becomes the target. The enemy waits until he is done with it.
+    void settle(int mate) {
+        const int member = targeting.decide();
+        if (member != Targeting::Self && (member < 0 || member != mate)) return;
+        if (member != target) targeting.leave(opposed() ? target : Targeting::None);
+        aimAt(member);
+    }
+    // And back to the enemy that he fights, or had in mind before
+    bool back() {
+        const s32 who = battle.foe() ? s32(battle.foe()->who) : targeting.enemy;
+        if (!there(who) || !beast(who) || dead(who) || away(who) > TargetOrder::range) return false;
+        Targeting then = targeting;
+        then.back(who);
+        aimAt(who), targeting = then;
+        return true;
     }
     static void chest(const Person &p, f32 *to) { to[0] = p.at[0], to[1] = p.at[1] + p.body->tall * p.size * .56f, to[2] = p.at[2]; }
 
-    void useSkill() {
-        used = slot, response = 0, accepted = battle.use(action(slot), Battle::of(target));
-        if (!accepted) cues.play(Cues::Refused);
+    void act(const Asked &a) {
+        const s32 foe = Battle::of(target);
+        if (a.basic) {
+            if (!battle.manualAttack(foe)) cues.play(Cues::Refused);
+            return;
+        }
+        const u32 which = action(a.slot), rules = battle.skill(which).rules;
+        const Battle::Recipient before = battle.recipient;
+        if (rules & Armoury::Heal) battle.recipient = a.who;
+        used = a.slot, response = 0, accepted = battle.use(which, foe);
+        if (!accepted) cues.play(Cues::Refused), battle.recipient = before;
+        else if (!(rules & Armoury::Alone)) battle.engage(foe);
+        else if (rules & Armoury::Heal && friendly(target)) back(); // The cast knows whom it is for.
+    }
+    // With stamina a press counts that comes a moment too early. Much too early the gauge flashes red.
+    void ask(Battle::Recipient who = Battle::Automatic) {
+        const Asked a = {0, basic, slot, who};
+        const s32 foe = Battle::of(target);
+        const u32 which = basic ? u32(Battle::Skills) : action(slot);
+        wanted = {};
+        const f32 until = settings.stamina ? battle.until(which) : 0, again = basic ? 0 : battle.again[which], wait = fmaxf(until, again);
+        bool early = wait > 0 && again <= Battle::Soon;
+        if (early && basic) early = battle.gap(battle.foes[foe]) <= Battle::Reach;
+        else if (early) { // Whatever else is missing he hears at once.
+            const Battle::Recipient before = battle.recipient;
+            if (battle.skill(which).rules & Armoury::Heal) battle.recipient = who;
+            const char *wrong = again > 0 ? nullptr : battle.wrong(which, foe);
+            battle.recipient = before, early = !wrong || !*wrong;
+        }
+        if (!early || !settings.stamina) return act(a);
+        if (wait > Battle::Soon) { refused_ = 0, cues.play(Cues::Refused); return; }
+        wanted = a, wanted.left = wait + .2f;
+        battle.recipient = Battle::Automatic; // He has chosen.
+    }
+    void due() {
+        if (wanted.left <= 0) return;
+        wanted.left -= step;
+        const u32 which = wanted.basic ? u32(Battle::Skills) : action(wanted.slot);
+        if (!battle.drawn || battle.fallen || talking() || !opened.empty() || wanted.left <= 0) { wanted = {}; return; }
+        if (battle.until(which) > 0 || (!wanted.basic && battle.again[which] > 0)) return;
+        const Asked a = wanted;
+        wanted = {};
+        if (opposed() || (!a.basic && battle.skill(which).rules & Armoury::Alone)) act(a); // If it has fallen meanwhile there is nobody to hit.
     }
 
     // The list remembers its class and row while the cursor is on the bar.
@@ -730,8 +799,8 @@ struct Play {
         else if ((fresh & Menu) && !talking()) cues.play(opened.empty() ? Cues::Menu : Cues::closing(settings.closeSound));
         else if (preview) { /* The selected sound plays alone in change(). */ }
         else if (fresh & Chart) cues.play(charting() ? Cues::Back : Cues::Accept);
-        else if ((fresh & Yes) && (talking() || !opened.empty() || (selected(target) && battle.engaged < 0))) cues.play(Cues::Accept);
-        else if ((fresh & (Up | Down | Left | Right)) && (!opened.empty() || (talking() && choosing()) || (targeting.focus == Targeting::Bar && (fresh & (Left | Right))))) cues.play(Cues::Move);
+        else if ((fresh & Yes) && (talking() || !opened.empty() || (selected(target) && (battle.drawn && !targeting.bar ? targeting.member == Targeting::None : battle.engaged < 0 && !(battle.drawn && settings.stamina))))) cues.play(Cues::Accept);
+        else if ((fresh & (Up | Down | Left | Right)) && (!opened.empty() || (talking() && choosing()) || (onBar() && (fresh & (Left | Right))))) cues.play(Cues::Move);
         if (talking()) {
             const bool all = talk.shown >= letters();
             if (choosing()) {
@@ -781,8 +850,9 @@ struct Play {
         if (fresh & Fly) { wish = {Wish::Land}; return; }
         if (!walking) { if (fresh & Yes && ::map.head.spots) spot = (spot + 1) % ::map.head.spots, wish = {Wish::Go, spot}; return; }
         if (fresh & No) {
-            if (targeting.member != Targeting::None || targeting.focus == Targeting::Enemy || battle.recipient != Battle::Automatic) restore();
-            else if (targeting.focus == Targeting::Bar) targeting.focus = Targeting::Field;
+            if (targeting.member != Targeting::None || battle.recipient != Battle::Automatic) restore();
+            else if (wanted.left > 0) wanted = {};
+            else if (battle.drawn && targeting.bar) targeting.bar = false;
             else if (selected(target) || battle.foe()) letGo();
             else if (battle.drawn && !battle.fighting()) battle.draw(false);
             return;
@@ -795,85 +865,73 @@ struct Play {
             if (!battle.can()) return say(battle.armed ? "You have no weapon." : "You carry no weapon. Put one on under Gear.", Told);
             restore();
             battle.draw(!battle.drawn);
-            targeting.focus = battle.drawn ? Targeting::Bar : Targeting::Field;
-            basic = settings.stamina;
+            // With it in hand only an enemy, his companion and he himself are of use.
+            if (battle.drawn && there(target) && !beast(target) && target != battle.ally.who) letGo();
+            targeting.bar = battle.drawn && selected(target); // With nobody chosen he looks for somebody first.
             return;
         }
-        if (targeting.focus == Targeting::Enemy) {
-            if (fresh & (Left | Right)) aim(fresh & Right ? 1 : -1);
-            else if (fresh & Yes) {
-                if (basic) {
-                    const int chosen = target;
-                    restore();
-                    aimAt(chosen);
-                    battle.engage(Battle::of(chosen));
-                } else { useSkill(); if (accepted) restore(); }
-            }
-            return;
-        }
+        const int mate = battle.ally.with && battle.friend_() ? battle.ally.who : Targeting::None;
+        if (battle.drawn) return fight(fresh, mate);
         if (fresh & (Up | Down)) {
-            const int mate = battle.ally.with && battle.friend_() ? battle.ally.who : Targeting::None;
-            if (targeting.focus == Targeting::Bar && !basic && (battle.skill(action(slot)).rules & Armoury::Heal)) {
-                if (battle.castingCure()) return;
-                const int current = battle.recipient == Battle::Automatic ? Targeting::None :
-                                    battle.recipient == Battle::Myself ? Targeting::Self : mate;
-                battle.recipient = Targeting::party(current, mate, fresh & Down) == Targeting::Self ? Battle::Myself : Battle::Companion;
-                cues.play(Cues::Target);
-            } else {
-                targeting.browse(target, mate, fresh & Down);
-                cues.play(Cues::Target);
-            }
+            targeting.browse(target, mate, fresh & Down);
+            cues.play(Cues::Target);
             return;
         }
         if (fresh & (Left | Right)) {
             targeting.member = Targeting::None;
-            battle.recipient = Battle::Automatic;
-            if (targeting.focus == Targeting::Bar) moveAction(fresh & Right);
-            else aim(fresh & Right ? 1 : -1);
-            return;
+            return aim(fresh & Right ? 1 : -1);
         }
         if (!(fresh & Yes)) return;
-        if (targeting.member != Targeting::None) {
-            const int member = targeting.decide();
-            if (member == Targeting::Self || (there(member) && member == battle.ally.who && battle.ally.with)) {
-                if (member != target) targeting.locked = false;
-                aimAt(member);
-            }
-            return;
-        }
-        if (battle.recipient != Battle::Automatic) return useSkill();
-        if (targeting.focus == Targeting::Bar) {
-            if (basic) {
-                if (!beast(target) || dead(target)) {
-                    targeting.preview(target);
-                    aimAt(-1), aim(0);
-                    if (target < 0) restore(), say("You have no target.", Told);
-                    return;
-                }
-                if (!battle.manualAttack(Battle::of(target))) cues.play(Cues::Refused);
+        if (targeting.member != Targeting::None) settle(mate);
+        else if (target == Targeting::Self) battle.draw(true), targeting.bar = battle.drawn;
+        else if (there(target)) meet();
+        else aim(0);
+    }
+    // With his weapon drawn the bar is open or closed, and closed it is gone. Then left and right go through the enemies, and cross opens it on the
+    // one that is chosen. While it is open they go along it and cross acts. Up and down mark one of his party either way, and cross
+    // makes the marked one the target. Only Cure needs no target first: it goes to whoever is marked, or asks.
+    void fight(u32 fresh, int mate) {
+        battle.touched = 0;
+        const u32 rules = basic ? 0 : battle.skill(action(slot)).rules;
+        const auto choose = [&](bool hers) { battle.recipient = hers ? Battle::Companion : Battle::Myself, cues.play(Cues::Target); };
+        if (battle.recipient != Battle::Automatic) { // Until he has answered all four arrows belong to that.
+            if (fresh & Yes) ask(battle.recipient);
+            else if (fresh & (Up | Down | Left | Right)) choose(mate >= 0 && battle.recipient == Battle::Myself);
+        } else if (fresh & (Up | Down)) targeting.browse(target, mate, fresh & Down), cues.play(Cues::Target);
+        else if (fresh & (Left | Right)) {
+            if (targeting.bar) return moveAction(fresh & Right);
+            targeting.member = Targeting::None, aim(fresh & Right ? 1 : -1);
+        } else if (!(fresh & Yes)) return;
+        else if (targeting.bar && rules & Armoury::Heal) {
+            const s32 who = marker();
+            if (battle.castingCure() || wanted.left > 0) cues.play(Cues::Refused);
+            else if (friendly(who) || mate < 0) {
+                ask(who != Targeting::Self && mate >= 0 ? Battle::Companion : Battle::Myself);
+                if (battle.castingCure() || wanted.left > 0) targeting.member = Targeting::None;
+            } else choose(battle.cureAlly()); // Whoever needs it more stands first.
+        } else if (targeting.member != Targeting::None) settle(mate), targeting.bar = true, tip = 0;
+        else if (!targeting.bar) {
+            targeting.bar = true, tip = 0;
+            if (opposed()) { if (!settings.stamina || battle.foe()) battle.engage(Battle::of(target)); } // The fight goes with him, and without stamina his own blows begin.
+            else if (!friendly(target)) { aim(0); if (!opposed()) cues.play(Cues::Accept); }
+        } else if (rules & Armoury::Alone) ask();
+        else {
+            if (friendly(target) && !back()) {
+                if (!onward()) say(target == Targeting::Self ? "You cannot attack yourself." : print("You cannot attack %s.", Battle::Ally::first()), Told), cues.play(Cues::Refused);
                 return;
             }
-            const auto rules = battle.skill(action(slot)).rules;
-            if (rules & Armoury::Heal) {
-                if (!battle.castingCure()) battle.recipient = target == battle.ally.who && target >= 0 ? Battle::Companion : Battle::Myself;
-            } else if (rules & Armoury::Alone) useSkill();
-            else {
-                targeting.preview(target);
-                if (!beast(target) || dead(target)) aimAt(-1), aim(0);
-                if (target < 0) restore(), say("You have no target.", Told);
-            }
-        } else if (target == Targeting::Self) {
-            if (!battle.drawn) battle.draw(true);
-            if (battle.drawn) targeting.focus = Targeting::Bar;
-        } else if (there(target)) meet();
-        else aim(0);
+            if (!opposed()) { // The first press only marks it, so that nobody strikes what he has not seen.
+                aim(0);
+                if (!opposed()) say("You have no target.", Told), cues.play(Cues::Refused);
+            } else if (!settings.stamina && battle.engaged != Battle::of(target)) battle.engage(Battle::of(target));
+            else ask();
+        }
     }
     void meet() {
         if (beast(target)) {
             if (!battle.can()) return say(battle.armed ? "You have no weapon." : "You carry no weapon. Put one on under Gear.", Told);
             closeAll();
-            battle.engage(Battle::of(target));
-            if (battle.foe()) targeting.focus = Targeting::Bar, basic = settings.stamina;
+            battle.engage(Battle::of(target)), targeting.bar = battle.drawn;
             return;
         }
         if (away(target) > Reach) return say(std::string(called(target)) + " is too far away.", Told);
@@ -979,7 +1037,6 @@ struct Play {
         const f32 size = fmaxf(18, fminf(92, 360 * camera.tall * p.body->tall * p.size * .39f / q[3]));
         // At 5:30 in the recording three crescents turn until the attack begins. The points then face inwards.
         const f32 in = soft(aimed_ / .16f) * calm;
-        if (settings.alphaHud && who == target && beast(who)) return alphaReticle(sx, sy, fminf(size, 58), in);
         for (int i = 0; i < 3; i++) {
             const f32 angle = 3.1415927f + i * 2.0943951f;
             if (striking == 0 || who != target) {
@@ -1176,6 +1233,11 @@ struct Play {
         ui.text(U::Small, 1206, 61, print("%02d:%02d", int(sky.hour), int(sky.hour * 60) % 60).c_str(), White, Slant, 1);
     }
     void aimed() {
+        if (settings.alphaHud && (selected(target) || targeting.member != Targeting::None)) {
+            const f32 in = targeting.member == Targeting::None ? soft(aimed_ / .25f) : 1;
+            ui.way.much = in, ui.way.right = 70 * (1 - in);
+            return alphaTarget();
+        }
         if (targeting.member != Targeting::None) {
             const bool myself = targeting.member == Targeting::Self;
             ui.put(U::Swoosh, 1052, 456, 226, 18);
@@ -1193,7 +1255,6 @@ struct Play {
         if (!there(target)) return;
         const f32 in = soft(aimed_ / .25f);
         ui.way.much = in, ui.way.right = 70 * (1 - in);
-        if (settings.alphaHud) return alphaTarget();
         if (beast(target)) {
             const Battle::Foe &f = battle.foes[Battle::of(target)];
             const bool near = battle.gap(f) <= Battle::Reach;
@@ -1209,7 +1270,7 @@ struct Play {
                 ui.put(near ? U::Ready : U::Distant, 953, 450, 25, 11);
                 ui.put(U::Weapon, 1228, 418, 27, 23);
             }
-            ui.right(U::Small, 1254, 454, targeting.focus == Targeting::Enemy ? "Confirm" : targeting.locked ? "Locked" : "Target", Pale, Slant);
+            ui.right(U::Small, 1254, 454, targeting.locked ? "Locked" : "Target", Pale, Slant);
             if (f.flash < .25f) ui.fill(981, 451, 212 * full_, 6, faded(~0u, 1 - f.flash / .25f));
             if (walking) {
                 const char *what = f.dazed > 0 ? "Dazed" : striking > 0 ? near ? "Fighting" : "Go nearer" : "Attack";
@@ -1222,7 +1283,9 @@ struct Play {
         ui.put(U::Swoosh, 1052, 456, 226, 18);
         ui.across(1062, 456, 218, 1, 0xe8e8e8ffu, 0xe8e8e820u);
         ui.text(U::Middle, 1080, 450, called(target), Green, Slant, 1);
-        if (walking) ui.text(U::Small, 1096, 474, away(target) <= Reach ? "Talk" : print("%.0f m", away(target)).c_str(), Pale, Slant), ui.put(U::Cross, 1070, 460, 18, 18, away(target) <= Reach ? faded(~0u, .75f + .25f * sinf(clock * 6)) : 0xffffff60u);
+        if (friendly(target)) thin(1080, 458, 174, f32(battle.ally.hp) / battle.ally.most, 0xf0a4acffu, 1);
+        if (walking && friendly(target) && battle.drawn) ui.text(U::Small, 1080, 480, "Party", Pale, Slant);
+        else if (walking) ui.text(U::Small, 1096, 474, away(target) <= Reach ? "Talk" : print("%.0f m", away(target)).c_str(), Pale, Slant), ui.put(U::Cross, 1070, 460, 18, 18, away(target) <= Reach ? faded(~0u, .75f + .25f * sinf(clock * 6)) : 0xffffff60u);
         ui.way = {};
     }
 
@@ -1246,17 +1309,14 @@ struct Play {
         if (battle.fresh || carries != settings.leve) battle.fresh = false, settings.leve = carries, remember(), keep();
         if (l.state == Leve::Lost && l.since > 4) cues.play(Cues::Back), battle.leve.again();
         if (l.state == Leve::Won && l.since > 4 && !talking() && opened.empty() && !battle.fallen) open(Reward);
-        if ((!battle.drawn || battle.fallen) && targeting.focus != Targeting::Field) restore(), targeting.focus = Targeting::Field;
         if (battle.fallen) letGo();
-        if (targeting.focus == Targeting::Enemy && targeting.original >= 0 && (!there(targeting.original) || dead(targeting.original)))
-            targeting.original = -1, targeting.locked = false;
         tip += step, response += step;
+        if (!battle.drawn) targeting.bar = false;
         slide += ((settings.alphaHud ? place() : slot) % 10 - slide) * (1 - expf(-26 * step));
-        // The alpha takes the bar and the gauges away while he strikes.
-        const auto busy = [](int act) { return hero.busy(act); };
-        const bool strikes = settings.alphaHud && settings.stamina && battle.casting() < 0 && (battle.blow >= 0 || busy(Body::Able) || busy(Body::Boon));
-        aside_ = fmaxf(0, fminf(1, aside_ + (strikes ? step / .15f : -step / .2f)));
-        said_ = fmaxf(0, fminf(.22f, said_ + (battle.drawn && targeting.focus != Targeting::Field ? step : -1.4f * step)));
+        raised += (f32(targeting.bar) - raised) * (1 - expf(-20 * step));
+        due();
+        refused_ += step, mainBeat.follow(battle.stamina.main, step), shieldBeat.follow(battle.stamina.shield, step);
+        said_ = fmaxf(0, fminf(.22f, said_ + (targeting.bar ? step : -1.4f * step)));
         health.update(float(self.hp) / self.mostHp, step);
         if (there(target) && beast(target)) {
             const Battle::Foe &f = battle.foes[Battle::of(target)];
@@ -1380,7 +1440,7 @@ struct Play {
             ui.grown = 1;
         }
     }
-    void skills() { // The bar over the gauges, as it is there when the weapon is drawn
+    void skills() { // The bar over the gauges, there while it is open
         if (settings.alphaHud) return alphaActions();
         if (settings.stamina && battle.drawn && !battle.fallen) staminaGauges();
         if (said_ <= 0) return;
@@ -1431,17 +1491,16 @@ struct Play {
         ui.right(U::Small, 436, y + 6, print("%u", slot / 10 + 1).c_str(), Gold);
         if (basic) {
             ui.put(U::Select, 434, y - 28, 56, 60);
-            ui.centred(U::Small, 461, y - 35, targeting.focus == Targeting::Enemy ? "Choose enemy" : "Attack", Gold, Slant);
+            ui.centred(U::Small, 461, y - 35, "Attack", Gold, Slant);
             ui.way = {};
             return;
         }
         ui.put(U::Select, sx - 28, y - 30, 56, 60, faded(~0u, beat));
-        if (targeting.focus == Targeting::Enemy) ui.centred(U::Small, sx, y - 35, "Choose enemy", Gold, Slant);
-        else if (battle.recipient != Battle::Automatic || battle.castingCure())
-            ui.centred(U::Small, sx, y - 35, battle.cureAlly() ? Battle::Ally::first() : "Self", battle.cureAlly() && !battle.canCureAlly() ? Red : Gold, Slant);
+        if (battle.recipient != Battle::Automatic || battle.castingCure() || (onBar() && battle.skill(action(slot)).rules & Armoury::Heal && friendly(marker())))
+            ui.centred(U::Small, sx, y - 35, curesHer() ? Battle::Ally::first() : "Self", curesHer() && !battle.canCureAlly() ? Red : Gold, Slant);
         // What it is, for a while after another one was chosen
         const f32 much = fminf(1, fminf(tip / .1f, (3.2f - tip) / .4f));
-        if (much > 0 && targeting.focus == Targeting::Bar && battle.recipient == Battle::Automatic) {
+        if (much > 0 && onBar()) {
             const Battle::Skill &s = battle.skill(action(slot));
             const std::vector<std::string> all = ui.lines(U::Small, s.what, 400);
             const f32 h = 44 + 18 * all.size(), t = 571 - h;
@@ -1877,13 +1936,12 @@ struct Play {
         if (target >= 0 && part(target) == Crowd::Friend && !battle.ally.with) letGo();
         striking = battle.foe() && s32(battle.foe()->who) == target ? striking + seconds : 0;
         if (there(target)) {
-            bool now = gearOpen() || talking() || (battle.foe() && s32(battle.foe()->who) == target);
+            bool now = gearOpen() || talking() || part(target) == Crowd::Friend || (battle.foe() && s32(battle.foe()->who) == target);
             for (const Seen &s : seen) now = now || s.p == &crowd.people[target];
             lost = now ? 0 : lost + seconds;
             if (lost > 1.5f || dead(target) || (!talking() && walking && away(target) > TargetOrder::range)) {
-                if (targeting.focus == Targeting::Enemy) restore();
-                else if (targeting.focus == Targeting::Bar && battle.recipient != Battle::Automatic)
-                    aimAt(-1), targeting.locked = false;
+                if (dead(target) && onward()) {}
+                else if (battle.recipient != Battle::Automatic) aimAt(-1), targeting.locked = false; // He is choosing whom to cure.
                 else if (battle.foe() && s32(battle.foe()->who) != target) aimAt(battle.foe()->who);
                 else letGo();
             }

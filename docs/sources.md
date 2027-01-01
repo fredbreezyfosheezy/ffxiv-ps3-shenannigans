@@ -2,7 +2,7 @@
 
 | Source | Licence | Used for |
 | --- | --- | --- |
-| Optional stamina | [4Gamer on alpha and beta](https://www.4gamer.net/games/092/G009287/20100713064/), [GAME Watch in the alpha](https://game.watch.impress.co.jp/docs/news/360223.html), [recording of the alpha](https://www.youtube.com/watch?v=-6oiev4WTuc), [Patch 1.18](https://forum.square-enix.com/ffxiv/threads/17007) | Full action gauge, effect gauge in three steps, times and fading. What a step is worth is ours. |
+| Optional stamina | [4Gamer on alpha and beta](https://www.4gamer.net/games/092/G009287/20100713064/), [GAME Watch in the alpha](https://game.watch.impress.co.jp/docs/news/360223.html), [recording of the alpha](https://www.youtube.com/watch?v=-6oiev4WTuc), [Patch 1.18](https://forum.square-enix.com/ffxiv/threads/17007) | The two gauges, their times in the alpha and the fading. Slices as actions in hand, 1.5 s for one and what they are worth are ours. |
 | Alpha HUD | Fred’s early screenshots and local 1.23b install | Layout measurements, data/1C/59 icons 121–123 and 125–127, objective 25 and strips 838 and 984 in decimal. Recast and swing mapping is ours. |
 | Action gauge preview | Fred’s screenshots and local 1.23b client | Strip positions, widget names and offline comparison. No combat rules inferred. |
 | Early HUD comparison | Fred’s two supplied screenshots and local Windows 1.23b install | Visual matches and candidate resource IDs in retail.md. Images stay local. |

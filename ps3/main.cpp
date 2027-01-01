@@ -2149,7 +2149,7 @@ int main() {
                 if (walking) {
                     const float across = stick(now.ANA_R_H), up = stick(now.ANA_R_V);
                     if (now.BTN_L2) far = zoomed(far, up, nearestDistance, furthestDistance, seconds); // As in A Realm Reborn: held, the right stick goes nearer and further.
-                    if (play.targeting.locked && play.there(play.primary())) {
+                    if (play.targeting.locked && play.there(play.target)) {
                         center.on = false;
                         lockAcross = across, lockVertical = now.BTN_L2 ? 0 : up;
                     } else {
@@ -2171,7 +2171,8 @@ int main() {
                 if (!play.still()) autorun.hear(x, z);
                 const float push = play.still() || battle.rooted() ? 0 : sqrtf(x * x + z * z), s = sinf(camera.yaw), c = cosf(camera.yaw);
                 meant.hear(s * z - c * x, c * z + s * x, push, seconds);
-                const Person *opponent = play.targeting.locked && play.there(play.primary()) ? &crowd.people[play.primary()] : nullptr;
+                if (push > 0 && battle.stamina.enabled && (hero.busy(Body::Slash) || hero.busy(Body::Thrust))) hero.stop(); // It has landed, and he need not stand there until the motion ends.
+                const Person *opponent = play.targeting.locked && play.there(play.target) ? &crowd.people[play.target] : nullptr;
                 hero.step(ground, meant.x, meant.z, meant.how, seconds, people.away ? nullptr : &crowd.people, opponent);
             } else if (!play.still()) {
                 const float speed = (now.BTN_R1 ? 45 : 11) * seconds;
@@ -2215,12 +2216,12 @@ int main() {
         if (!people.away) battle.live(seconds);
         motors(play.settings.vibration && walking && !people.away);
         if (!people.away && walking) crowd.along(ground, hero, [](float x, float y, float z) { const float ball[4] = {x, y + 1, z, 2}; return !camera.sees(ball, 400); });
-        if (walking && play.targeting.locked && play.there(play.primary()) && !battle.fallen) {
-            const Person &p = crowd.people[play.primary()];
+        if (walking && play.targeting.locked && play.there(play.target) && !battle.fallen) {
+            const Person &p = crowd.people[play.target];
             const float high = hero.body->tall * hero.size * .96f;
             const LockedCamera::Point player{hero.at[0], hero.at[1] + high, hero.at[2]};
             const LockedCamera::Point other{p.at[0], p.at[1] + p.body->tall * p.size * .56f, p.at[2]};
-            lock.update(play.primary(), player, other, hero.at[1], far, lockAcross, lockVertical, seconds, camera.eye);
+            lock.update(play.target, player, other, hero.at[1], far, lockAcross, lockVertical, seconds, camera.eye);
             // Check the wall from the player, even when the point in focus lies far beyond it.
             const auto back = lock.eye - player;
             if (back.flat() > .001f) camera.yaw = atan2f(-back.x, -back.z);

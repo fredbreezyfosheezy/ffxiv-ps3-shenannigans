@@ -62,7 +62,7 @@ struct Armoury {
              {"Rampart", "Reduce damage taken for one minute. Enhanced Rampart also guards nearby allies.", 2, 0, 120, 0, Able, Alone | Rampart, -1, 0, 0, 0},
              {"Aegis Boon", "For half a minute your shield catches most of what comes from the front.", 6, 0, 60, 0, BoonAct, Alone | Boon, -1, 0, 0, 0}},
             {{"Stone", "Strike a foe within 20 yalms with earth. Takes two seconds.", 1, 0, 6, 95, Slash, Sure, -1, 0, 60, 0, 75},
-             {"Cure", "Choose a party member with up or down. Confirm to cast. Range 20 yalms. Cast 2s.", 2, 0, 5, 0, Slash, Alone | Heal, -1, 0, 60, 0, 40},
+             {"Cure", "Confirm, choose a party member with the arrows and confirm again. Range 20 yalms. Cast 2s.", 2, 0, 5, 0, Slash, Alone | Heal, -1, 0, 60, 0, 40},
              {"Aero", "Strike a foe within 20 yalms with wind. Takes three seconds.", 4, 0, 6, 80, Thrust, Sure, -1, 0, 90, 0, 75},
              {"Protect", "For five minutes you and a nearby companion take less harm. Takes three seconds.", 6, 0, 30, 0, Thrust, Alone | Protect, -1, 0, 90, 0, 80},
              {"Cleric Stance", "Strengthen attack spells and weaken Cure. Use again to leave the stance.", 10, 0, 30, 0, Able, Alone | Cleric, -1, 0, 0, 0}}};

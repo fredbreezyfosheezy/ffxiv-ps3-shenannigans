@@ -40,26 +40,55 @@ void alphaLine(f32 x, f32 y, f32 width, Colour c = ~0u) {
     ui.part(x + curl, y, width - curl, p.h, p.x + curl, p.y, 8, p.h, c, c);
 }
 
-// Three steps climb round the ring from seven o'clock to twelve. Only the one on its way is pale.
-void alphaSteps(f32 x, f32 y, f32 radius, f32 effect, U::Sprite s) {
-    for (int i = 0; i < Stamina::Steps; ++i) {
-        const f32 much = effect - i, angle = (254 + 46 * i) * 3.1415927f / 180;
-        if (much > 0) ui.turned(s, x + sinf(angle) * (radius - 2), y - cosf(angle) * (radius - 2), angle, 1, faded(~0u, much));
+// A gauge beside the target, in the slim frame of the cast bar. The pictures have the orange and the blue one bare. Fred wanted them in it.
+struct Tint { Colour upper, lower, deep, deeper; }; // What is there, and behind it what is missing
+void alphaCased(f32 x, f32 y, f32 w, f32 h, f32 share, const Tint &t, Colour frame = ~0u) {
+    ui.framed(U::Slim, x, y, w, h, 9, 0, 9, 0, frame);
+    ui.fill(x + 7, y + .3f * h, w - 14, .4f * h, t.deep, t.deeper);
+    if (share > 0) ui.fill(x + 7, y + .3f * h, (w - 14) * fminf(1, share), .4f * h, t.upper, t.lower);
+}
+// What a hand has just done, so that one sees every slice come and go
+struct Beat {
+    int before = Stamina::Slices, from = 0; // from: the first of those that came last
+    f32 came = 9, gone = 9;
+    void follow(const Stamina::Hand &hand, f32 seconds) {
+        came += seconds, gone += seconds;
+        if (hand.slices > before) came = 0, gone = 9, from = before;
+        else if (hand.slices < before) gone = 0, came = 9;
+        before = hand.slices;
     }
+} mainBeat, shieldBeat;
+// The slices climb round the ring from seven o'clock to twelve, and the last one goes first. A new one jumps into its place, a spent
+// one drifts off and fades.
+void alphaSlices(f32 x, f32 y, f32 radius, int slices, U::Sprite s, const Beat &beat) {
+    const auto lay = [&](int i, f32 off, f32 much) {
+        const f32 angle = (254 + 46 * i) * 3.1415927f / 180;
+        ui.turned(s, x + sinf(angle) * (radius - 2 + off), y - cosf(angle) * (radius - 2 + off), angle, 1 + off / radius, faded(~0u, much));
+    };
+    for (int i = 0; i < slices; ++i) {
+        const f32 t = i >= beat.from ? fminf(1, beat.came / .2f) : 1;
+        lay(i, 9 * (1 - t) * (1 - t), t);
+    }
+    if (beat.gone < .35f && slices < Stamina::Slices) lay(slices, 7 * beat.gone / .35f, 1 - beat.gone / .35f);
+}
+// The gauge of one hand. It runs full, flashes, becomes a slice and begins again. Red: asked for much too early
+void alphaStamina(f32 x, f32 y, f32 w, f32 h, const Stamina::Hand &hand, const Tint &t, const Beat &beat) {
+    alphaCased(x, y, w, h, hand.gauge, t, refused_ < .3f && !hand.slices ? 0xff6a50ffu : ~0u);
+    if (beat.came < .25f) ui.fill(x + 7, y + .3f * h, w - 14, .4f * h, faded(~0u, .9f * (1 - beat.came / .25f)));
 }
 // Beside the target with the alpha's screen, and by themselves with the other one
 void staminaGauges() {
+    static const Tint warm = {0xffecd8ffu, 0xf09458ffu, 0x3c180cf0u, 0x5c2c1af0u}, cool = {0xe6f2ffffu, 0x5c98f0ffu, 0x0c1a3cf0u, 0x1a2e5cf0u}, pale = {0xf4f6ffffu, 0xa4b8e4ffu, 0x10163af0u, 0x1c2860f0u};
     const Stamina &stamina = battle.stamina;
     const f32 cast = battle.casting();
-    if (cast >= 0) { // The cast takes the place of the gauge.
-        ui.framed(U::Slim, 844, 462, 135, 15, 9, 0, 9, 0);
-        ui.fill(851, 466.5f, 121, 6, 0x10163af0u, 0x1c2860f0u);
-        ui.fill(851, 466.5f, 121 * cast, 6, 0xf4f6ffffu, 0xa4b8e4ffu);
-    } else alphaStrip(U::WarmBar, 847, 470, 130, 7.5f, settings.stamina ? stamina.main.gauge : alphaReady(slot));
-    if (battle.shieldOn) alphaStrip(U::CoolBar, 806, 480, 103, 5.5f, settings.stamina ? stamina.shield.gauge : battle.engaged >= 0 ? 1 - battle.swing / Battle::SwingInterval : 1);
+    // The cast takes the place of the gauge.
+    if (cast >= 0 || !settings.stamina) alphaCased(844, 462, 135, 15, cast >= 0 ? cast : alphaReady(slot), cast >= 0 ? pale : warm);
+    else alphaStamina(844, 462, 135, 15, stamina.main, warm, mainBeat);
+    if (battle.shieldOn && !settings.stamina) alphaCased(803, 474.5f, 109, 12.5f, battle.engaged >= 0 ? 1 - battle.swing / Battle::SwingInterval : 1, cool);
+    else if (battle.shieldOn) alphaStamina(803, 474.5f, 109, 12.5f, stamina.shield, cool, shieldBeat);
     if (!settings.stamina) return;
-    alphaSteps(861, 444, 35.5f, stamina.main.effect, U::WarmArc);
-    if (battle.shieldOn) alphaSteps(813.5f, 455, 26, stamina.shield.effect, U::CoolArc);
+    alphaSlices(861, 444, 35.5f, stamina.main.slices, U::WarmArc, mainBeat);
+    if (battle.shieldOn) alphaSlices(813.5f, 455, 26, stamina.shield.slices, U::CoolArc, shieldBeat);
 }
 
 void alphaVitals() {
@@ -88,7 +117,19 @@ Laid laid(u32 pos, bool plain) {
     return {sign, sign == U::AegisSign ? 0 : skill.mp ? 1 : skill.rules & Armoury::Alone ? 3 : 2, Stamina::shielded(skill)};
 }
 
+void alphaPoints() {
+    alphaGauge(416, 677.5f, 447, U::Tp, soft(full) * self.tp / self.mostTp);
+    for (int i = 1; i < 6; ++i) ui.fill(423 + 72 * i, 672.5f, 2, 10, 0xe6e0ccc0u);
+    alphaLabel(394, 682, "TP");
+    char text[16];
+    snprintf(text, sizeof text, "%u", self.tp);
+    ui.grown = 1.1f, ui.text(U::Middle, 867, 685, text, White, Slant, -1.4f), ui.grown = 1;
+}
+
+// Only while it is open. Once it stayed and just the chosen slot sank back, and nobody could tell that it had been closed.
 void alphaBar() {
+    if (raised < .01f) return;
+    ui.way.much = raised, ui.way.down = 16 * (1 - raised);
     ui.put(battle.drawn ? U::Drawn : U::Sheathed, 341, 636);
     ui.put(U::Links, 369, 636);
     ui.put(U::Bag, 865, 636), ui.put(U::Speech, 893, 636), ui.put(U::Menu, 923, 636);
@@ -96,12 +137,6 @@ void alphaBar() {
     const char number[] = {char('1' + row), 0};
     ui.put(U::Chevron, 397, 614, 19, 19, Brass), ui.put(U::Chevron, 397, 664, 19, -19, Brass);
     ui.centred(U::Small, 406, 642, number, Brass, Slant);
-    alphaGauge(416, 677.5f, 447, U::Tp, soft(full) * self.tp / self.mostTp);
-    for (int i = 1; i < 6; ++i) ui.fill(423 + 72 * i, 672.5f, 2, 10, 0xe6e0ccc0u);
-    alphaLabel(394, 682, "TP");
-    char text[16];
-    snprintf(text, sizeof text, "%u", self.tp);
-    ui.grown = 1.1f, ui.text(U::Middle, 867, 685, text, White, Slant, -1.4f), ui.grown = 1;
     for (int pass = 0; pass < 2; ++pass) for (u32 i = 0; i < 10; ++i) {
         const u32 at = row * 10 + i;
         // The chosen one rises out of its plate and lies over its neighbours.
@@ -112,7 +147,7 @@ void alphaBar() {
         const f32 x = 441 + 44 * i;
         if (has) {
             const Laid l = laid(pos, plain);
-            const f32 up = at == chosen ? fmaxf(0, 1 - fabsf(slide - i)) : 0, size = 1 + .22f * up, y = 643 - 4 * up;
+            const f32 up = at == chosen ? raised * fmaxf(0, 1 - fabsf(slide - i)) : 0, size = 1 + .22f * up, y = 643 - 4 * up;
             const Colour c = !plain && battle.lacks(action(pos)) ? 0x8c8c8ca0u : ~0u;
             const f32 w = 43 * size, h = 37 * size, s = 34 * size;
             ui.put(U::Sprite(U::OvalPlate + l.plate), x - w / 2, y - h / 2, w, h, c);
@@ -123,6 +158,7 @@ void alphaBar() {
         const char digit[] = {char('0' + (i + 1) % 10), 0};
         alphaLabel(x + 12, 658, digit, has ? White : Grey);
     }
+    ui.way = {};
 }
 
 // What he is about to do: the action in its ring, its name and the gauges
@@ -130,35 +166,24 @@ void alphaNext() {
     if (!basic && !bar().cells[slot]) return;
     const f32 x = 861, y = 444;
     if (battle.shieldOn) ui.disc(813.5f, 455, 19, 4, 0x0c0c0870u), ui.put(U::Band, 791.5f, 433, 44, 44);
+    if (wanted.left > 0) ui.disc(x, y, 31, 9, 0xffe8b0c0u); // It is as good as done.
     ui.disc(x, y, 28, 4, 0x0c0c08b0u), ui.put(U::Band, x - 32, y - 32);
     const Laid l = laid(slot, basic);
     const U::Sprite face = U::Sprite(U::OvalFace + l.plate);
     const f32 w = l.plate ? 42 : 46;
     ui.put(face, x - w / 2, y - 23.5f, w, 47);
     ui.put(l.sign, x - 17, y - 17, 34, 34);
-    ui.text(U::Small, 889, 448, basic ? "Attack" : battle.skill(action(slot)).name, White);
+    const bool heals = !basic && (battle.skill(action(slot)).rules & Armoury::Heal), hers = heals && curesHer();
+    const f32 end = ui.text(U::Small, 889, 448, basic ? "Attack" : battle.skill(action(slot)).name, White);
+    if (heals) ui.text(U::Small, end + 8, 448, hers ? Battle::Ally::first() : "Self", hers && !battle.canCureAlly() ? Colour(Red) : friendly(marker()) ? Colour(Gold) : Colour(Brass), Slant); // Whom it is for
     staminaGauges();
-}
-
-void alphaSaying(f32 x, const char *what) {
-    const f32 w = fmaxf(98, ui.wide(U::Small, what) + 40);
-    ui.framed(U::Saying, x - w / 2, 578, w, 26, 14, 0, 14, 0);
-    ui.centred(U::Small, x, 595, what, White);
 }
 
 void alphaActions() {
     if (battle.fallen) return;
-    const f32 there_ = 1 - aside_;
-    if (there_ <= 0) return;
-    ui.way.much = there_;
-    alphaBar();
-    const bool picking = targeting.focus != Targeting::Field;
-    if (battle.engaged >= 0 || picking) alphaNext();
-    const f32 x = 441 + 44 * slide;
-    if (targeting.focus == Targeting::Enemy) alphaSaying(x, "Choose enemy");
-    else if (picking && (battle.recipient != Battle::Automatic || battle.castingCure())) alphaSaying(x, battle.cureAlly() ? Battle::Ally::first() : "Self");
-    else if (!picking && !battle.drawn && there(target) && !beast(target) && away(target) <= Reach) alphaSaying(441, "Talk");
-    else if (picking && !basic && bar().cells[slot]) {
+    alphaBar(), alphaPoints();
+    if (battle.drawn) alphaNext();
+    if (onBar() && !basic && bar().cells[slot]) { // What it does, for a while after another one was chosen
         const f32 much = fminf(1, fminf(tip / .1f, (3.2f - tip) / .4f));
         if (much > 0) {
             const Battle::Skill &s = battle.skill(action(slot));
@@ -168,7 +193,7 @@ void alphaActions() {
             if (s.mp) snprintf(cost, sizeof cost, "MP Cost %u   Cast Time %.0f s   Recast %.0f s", s.mp, s.lands / 30, s.again);
             else if (s.tp) snprintf(cost, sizeof cost, "TP Cost %u   Recast %.0f s", s.tp, s.again);
             else snprintf(cost, sizeof cost, "Recast %.0f s", s.again);
-            ui.way.much = there_ * much;
+            ui.way.much = much;
             panel(470, top, 338, h);
             ui.text(U::Small, 482, top + 18, s.name, White), ui.text(U::Small, 482, top + 35, cost, Brass, Slant);
             for (size_t i = 0; i < all.size(); ++i) ui.text(U::Small, 482, top + 53 + 18 * i, all[i].c_str(), Pale);
@@ -177,41 +202,23 @@ void alphaActions() {
     ui.way = {};
 }
 
+// Whoever is the target, and while he goes through his party the one that is marked. Those of his party show their HP as a beast does.
 void alphaTarget() {
-    const bool foe = beast(target);
-    const char *what = targeting.focus == Targeting::Enemy ? "Confirm" : targeting.locked ? "Locked" : "Target";
+    const bool marked = targeting.member != Targeting::None;
+    const s32 who = marked ? targeting.member : target;
+    const bool foe = beast(who), mine = who == Targeting::Self, hers = !mine && part(who) == Crowd::Friend;
+    const char *what = marked ? "Confirm" : targeting.locked ? "Locked" : "Target";
     const f32 end = 966, from = end - .84f * ui.wide(U::Small, what);
     if (foe) ui.put(U::Orb, 811, 488, 18, 18), ui.disc(820, 497, 6, 5, 0xff7c70e0u);
-    ui.text(U::Small, foe ? 831 : 812, 502, called(target), White, Slant);
+    ui.text(U::Small, foe ? 831 : 812, 502, mine ? self.name : called(who), White, Slant);
     alphaLine(798, 505, from - 2 - 798, Brass);
     ui.fill(end + 1, 509.5f, 7, 1.5f, 0xb0a888ffu);
     if (foe) {
-        const Battle::Foe &f = battle.foes[Battle::of(target)];
+        const Battle::Foe &f = battle.foes[Battle::of(who)];
         alphaGauge(812, 520, 162, U::Hp, f32(f.hp) / f.most, enemy.high);
-    }
-    alphaLabel(from, 513, what);
+    } else if (mine || hers) alphaGauge(812, 520, 162, U::Hp, mine ? f32(self.hp) / self.mostHp : f32(battle.ally.hp) / battle.ally.most);
+    alphaLabel(from, 513, what, marked ? Colour(Gold) : Colour(Brass));
     ui.way = {};
-}
-
-// Round the enemy he has chosen: two orange circles in three pieces, a kite in each gap, and a point in the middle
-void alphaReticle(f32 x, f32 y, f32 size, f32 in) {
-    const f32 r = size * (1.25f - .25f * in);
-    const Colour hot = faded(0xff8a22ffu, in), cold = faded(0xc84c0800u, in), deep = faded(0x50200060u, in);
-    enum { Parts = 10 };
-    for (int third = 0; third < 3; ++third) {
-        const f32 middle = 3.1415927f + third * 2.0943951f;
-        for (int i = 0; i < Parts; ++i) {
-            const f32 a = middle + .15f + (2.0943951f - .3f) * i / Parts, b = a + (2.0943951f - .3f) / Parts;
-            const auto hoop = [&](f32 from, f32 to, Colour c, Colour d) {
-                ui.bent({{x + sinf(a) * from, y - cosf(a) * from}, {x + sinf(b) * from, y - cosf(b) * from},
-                         {x + sinf(a) * to, y - cosf(a) * to}, {x + sinf(b) * to, y - cosf(b) * to}}, {c, c, d, d});
-            };
-            hoop(r + 1.8f, r, cold, hot), hoop(r, r - 2, hot, deep), hoop(r - 2, r - 6, deep, deep);
-            hoop(r - 6, r - 7.5f, deep, hot), hoop(r - 7.5f, r - 9, hot, cold);
-        }
-        ui.turned(U::Dart, x + sinf(middle) * (r + 1), y - cosf(middle) * (r + 1), middle + 3.1415927f, .8f, faded(0xfff0b8ffu, in));
-    }
-    ui.disc(x, y, 3, 2, hot);
 }
 
 void alphaTab(f32 x, f32 w, const char *name, bool chosen) {

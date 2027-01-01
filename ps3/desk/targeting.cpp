@@ -37,19 +37,23 @@ int main() {
     assert(!controls.locked);
     controls.toggle(3);
     controls.browse(3, 7, true);
-    assert(controls.member == 7 && controls.mainTarget(3) == 3);
+    assert(controls.member == 7 && controls.locked);
     controls.toggle(7);
     assert(controls.locked);
     controls.browse(3, 7, true);
-    assert(controls.decide() == Targeting::Self && controls.member == Targeting::None);
-    controls.preview(3);
-    controls.toggle(2);
-    assert(controls.mainTarget(2) == 3 && controls.finish() == 3);
-    assert(controls.focus == Targeting::Bar && controls.locked);
-    controls.preview(Targeting::Self);
-    assert(controls.finish() == Targeting::Self);
-    controls.preview(-1);
-    assert(controls.finish() == -1);
+    assert(controls.decide() == Targeting::Self && controls.member == Targeting::None && controls.locked);
+
+    // He turns to his party and back to the enemy. The camera is free meanwhile and locks again on the same one only.
+    for (bool lock : {false, true}) for (int next : {3, 4}) {
+        Targeting t;
+        t.locked = lock;
+        t.leave(3);
+        assert(!t.locked && t.enemy == 3);
+        t.leave(Targeting::None); // From one of them to the other
+        assert(t.enemy == 3);
+        t.back(next);
+        assert(t.locked == (lock && next == 3) && t.enemy == Targeting::None && !t.held && !t.bar);
+    }
 
     const float start[] = {0, 2, -6};
     const LockedCamera::Point player{0, 1.5f, 0}, foe{0, 1.5f, 10};

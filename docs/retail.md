@@ -171,7 +171,7 @@ client/vfx/btl/0001 and 0002 are named shoot_at and belong to bows, though their
 | Rules | Costs, recasts, about a third of a thousand TP a hit | Damage, hit, critical, daze, experience, healing, automatic turning to the enemy |
 | Victory | The motion | That he cheers after every fight. Not seen at 361 or 378 s |
 | Level up, falling | Fall motion | Words on the screen, no effect or sound |
-| Target ring | Crescent and dart pictures | Its motion. mark_bt in client/vfx/lib/3109 and 3110 may be the real one, not looked at |
+| Target ring | Crescent and dart pictures | Its motion. mark_bt in client/vfx/lib/3109 and 3110 is not it: a glowing ring on the ground that the files name after the quest man406. system/ingame has forms for TargetCursor and LockonImage without pictures of their own |
 | Skill bar | Icons, order, plate, ring, places | Cooling rim, flash when ready, red and white flash on use |
 | Gauges | Pictures, places | Gold remainder after a loss. Level and hint under the target |
 | Menu | Sheet, cursor, letters, sound | Filled blue row (the recording has a thin frame), grey rows, button hints, speeds. Support Desk is a test menu |

@@ -133,7 +133,6 @@ def alpha(game):
     yield 'warmarc', arc(WARM, 35.5)
     yield 'coolarc', arc(COOL, 26.)
     yield 'band', band()
-    yield 'saying', saying()
     yield 'ovalrim', rim(trimmed(sign(game, TILTED[0][1])))
     yield 'hexrim', rim(trimmed(sign(game, TILTED[3][1])))
 
@@ -191,15 +190,6 @@ def band(side=64, radius=29.):
     hair = ~on & (np.abs(far - radius + 1.5) < .7)  # The rest of the circle is a hairline.
     out[hair] = 120, 116, 96, 90
     return smaller(out, 4)
-
-
-def saying(wide=40, high=26):
-    """The sign over the bar that says what the button does: blue in a rim of steel, round at both ends."""
-    im = Image.new('RGBA', (wide * 8, high * 8), (150, 154, 160, 0))
-    d = ImageDraw.Draw(im)
-    for n, c in ((0, (20, 20, 24, 150)), (8, (196, 199, 204, 255)), (18, (70, 72, 82, 255)), (25, (14, 12, 54, 250))):
-        d.rounded_rectangle((n, n, wide * 8 - 1 - n, high * 8 - 1 - n), (high * 4 - n) * .86, c)
-    return np.array(im.resize((wide, high), Image.LANCZOS))
 
 
 def rim(plate):

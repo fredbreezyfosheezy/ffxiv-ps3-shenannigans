@@ -32,20 +32,27 @@ struct Targeting {
         if (companion < 0 || current == companion) return Self;
         return current == Self || down ? companion : Self;
     }
-    enum Focus { Field, Bar, Enemy } focus = Field;
     // Browsing the party leaves the main cursor and its camera alone.
     int member = None;
     void browse(int current, int companion, bool down) {
         member = party(member == None ? current : member, companion, down);
     }
     int decide() { const int choice = member; member = None; return choice; }
-    int original = -1;
     bool locked = false;
-
     void toggle(int current) {
-        if (focus != Enemy && member == None) locked = current >= 0 && !locked;
+        if (member == None) locked = current >= 0 && !locked;
     }
-    void preview(int current) { original = current, focus = Enemy; }
-    int finish() { focus = Bar; return original; }
-    int mainTarget(int cursor) const { return focus == Enemy ? original : cursor; }
+    // Whether the action bar is open. Only then is it there to see, and left and right go along it.
+    bool bar = false;
+    // The enemy he had before he turned to his party, and whether the camera was locked on it
+    int enemy = None;
+    bool held = false;
+    void leave(int foe) { // foe: the target, if it is one
+        if (foe >= 0) enemy = foe, held = locked;
+        locked = false;
+    }
+    void back(int foe) { // foe: whom he returns to
+        locked = held && foe == enemy;
+        enemy = None, held = false;
+    }
 };

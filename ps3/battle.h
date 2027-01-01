@@ -98,7 +98,31 @@ struct Battle {
     f32 rampart = 0, boon = 0;    // How long these still last
     s32 link = -1;                // The skill that hit last, for one that is stronger after it
     f32 castLeft = 0;
-    int force = 0; // Steps of the effect gauge in the blow that is on its way
+    int force = 0; // How many slices of his stamina stayed behind the blow that is on its way
+    // With stamina the next action may begin soon after the last one has landed, and need not wait for the end of the motion. A skill
+    // lasts 110 frames, a blow 34 to 39, and both land long before. Ours, as is how early one can ask for the next.
+    static constexpr f32 Soon = .6f;
+    f32 rest = 0;                 // Seconds until his hands are free again
+    f32 touched = 9;              // Seconds since he last chose something on the bar
+    f32 recovery(u32 which) const { return (which == Skills ? 9 : skill(which).mp ? 8 : 10 + skill(which).late) / 30; }
+    // In which frame the blow lands that is on its way. The target schedule can begin later than the weapon reaches furthest.
+    int acting() const { return blow != Skills ? skill(blow).act : Body::Hit1 + int((turn + 2) % 3); }
+    f32 lands() const { return blow == Skills ? contact(hero, acting()) : skill(blow).lands > 0 ? skill(blow).lands : blow < Skills && arrival[blow] > 0 ? arrival[blow] : contact(hero, acting()); }
+    // Seconds until his hands and the gauge allow this one
+    f32 until(u32 which) {
+        const bool off = which != Skills && Stamina::shielded(skill(which)), casts = casting() >= 0;
+        f32 hands = rest, gauge = (off ? stamina.shield : stamina.main).until();
+        if (blow >= 0) {
+            const f32 left = blow > Skills && skill(blow).mp ? fmaxf(0, castLeft) : fmaxf(0, lands() - hero.into()) / 30;
+            hands = left + recovery(blow);
+            if (casts) gauge = left + (off ? stamina.shield.until() : stamina.main.until(2)); // The gauge stands still meanwhile, and then the spell takes its slice.
+        }
+        return fmaxf(hands, gauge);
+    }
+    bool free(bool off) const {
+        if (stamina.enabled) return blow < 0 && rest <= 0 && stamina.ready(off);
+        return !((hero.busy(Body::Thrust) || hero.busy(Body::Slash)) && !hero.act.recovered()) && !hero.busy(Body::Able) && !hero.busy(Body::Boon) && !hero.busy(Body::Draw) && blow < 0;
+    }
     f32 again[Skills + 1 + ActionBar::Count] = {};       // Until each can be used again
     f32 heal = 0, tire = 0;
     u32 turn = 0, dice = 88172645;
@@ -155,7 +179,7 @@ struct Battle {
     bool can() const { return armed && hero.body && hero.body->hand >= 0; } // Whether he has a weapon and knows how to use it
     Foe *foe() { return engaged >= 0 && engaged < s32(foes.size()) ? &foes[engaged] : nullptr; }
     static s32 of(s32 i) { return i >= 0 && i < s32(crowd.minds.size()) ? crowd.minds[i].foe : -1; } // Which one of them somebody of the crowd is
-    bool rooted() const { return fallen || ((blow > Skills && skill(blow).mp) || (work == A::Conjurer && blow >= 0 && blow < Skills)) || ((hero.busy(Body::Thrust) || hero.busy(Body::Slash)) && !hero.act.more); } // While he uses a skill he does not walk.
+    bool rooted() const { return fallen || ((blow > Skills && skill(blow).mp) || (work == A::Conjurer && blow >= 0 && blow < Skills)) || ((hero.busy(Body::Thrust) || hero.busy(Body::Slash)) && (stamina.enabled ? blow >= 0 || rest > 0 : !hero.act.more)); } // While he uses a skill he does not walk.
     bool fighting() const { for (const Foe &f : foes) if (f.state == Angry) return true; return false; }
     u32 most() const { u32 n = 0, count; const Home *h = homes(count); for (u32 i = 0; i < count; i++) n += !strcmp(h[i].map, here.c_str()); u32 goal = 0; for (u32 i = 0; i < Leve::Plates; i++) if (here == Leve::plate(i).map) goal = std::max(goal, Leve::plate(i).goal); return n + 2 + goal; } // And his companion, the levemete, and those of the largest guildleve here
 
@@ -452,7 +476,7 @@ struct Battle {
     }
     void draw(bool on) {
         if (!can() || on == drawn || fallen) return;
-        recipient = Automatic, drawn = on, idle = 0;
+        recipient = Automatic, drawn = on, idle = touched = 0, rest = on ? .6f : 0;
         hero.perform(on ? Body::Draw : Body::Sheathe), hero.become(on ? Body::Battle : Body::Peace);
         if (!on) engaged = blow = -1;
     }
@@ -466,10 +490,10 @@ struct Battle {
     // ---- What he does ----
 
     bool manualAttack(s32 selected) {
-        if (!stamina.enabled || !can() || !drawn || fallen || blow >= 0 || hero.act.which >= 0) return false;
+        if (!stamina.enabled || !can() || !drawn || fallen) return false;
         if (selected < 0 || selected >= s32(foes.size()) || foes[selected].state == Dead) return false;
         if (gap(foes[selected]) > Reach) { tell(Plain, "The target is too far away."); return false; }
-        if (!stamina.ready(false)) { tell(Plain, "Your action gauge is not full."); return false; }
+        if (!free(false)) return false; // The gauge says so itself.
         force = stamina.spend(false);
         engaged = selected, idle = 0;
         face(foes[selected]);
@@ -490,13 +514,12 @@ struct Battle {
         if (self.tp < s.tp) return "You have not enough TP.";
         if ((s.rules & A::Heal) && recipient == Companion && !canCureAlly()) return "Your companion is unavailable or too far away.";
         const bool alone = s.rules & A::Alone;
-        if (!stamina.ready(Stamina::shielded(s))) return Stamina::shielded(s) ? "Your shield gauge is not full." : "Your action gauge is not full.";
         if (s.rules & A::AfterMiss && missed <= 0) return "Only right after a miss.";
         if (s.rules & A::AfterBlock && blocked <= 0) return "Only right after a block.";
         if (!alone && (!f || f->state == Dead)) return "You have no target.";
         if (!alone && gap(*f) > (s.mp ? A::SpellRange : Reach + .6f)) return "The target is too far away.";
         if (s.rules & A::Blood && blood > 0) return "Your blood is up already.";
-        return ((hero.busy(Body::Thrust) || hero.busy(Body::Slash)) && !hero.act.recovered()) || hero.busy(Body::Able) || hero.busy(Body::Boon) || hero.busy(Body::Draw) || blow >= 0 ? "" : nullptr;
+        return free(Stamina::shielded(s)) ? nullptr : "";
     }
     const char *wrong(u32 i) { return wrong(i, engaged); }
     // Whether something of his own is missing for it, whatever the target and the gauges say.
@@ -512,7 +535,7 @@ struct Battle {
             return false;
         }
         const Skill &s = skill(i);
-        if (!s.mp) force = stamina.spend(Stamina::shielded(s)); // A spell keeps its gauge until it is cast.
+        if (!s.mp) force = stamina.spend(Stamina::shielded(s)); // A spell takes its slice when it is cast.
         // ui.ui has the lights of the lancer's skills only, and sound.h goes by them.
         const unsigned source = i > Skills ? ActionBar::owner(i - Skills) : work;
         const unsigned number = i > Skills ? ActionBar::index(i - Skills) : i;
@@ -528,6 +551,7 @@ struct Battle {
             return true;
         }
         if (s.rules & A::Alone) {
+            rest = .7f;
             if (s.rules & A::Cleric) {
                 cleric = !cleric;
                 shine(i, hero);
@@ -583,7 +607,7 @@ struct Battle {
     }
     void strike() { // His blow arrives.
         const u32 with = blow;
-        blow = -1;
+        blow = -1, rest = recovery(with);
         // A cancelled cast spends no MP. Cure and Protect have no victim.
         const bool spell = with != Skills && skill(with).mp;
         if (spell) {
@@ -627,9 +651,12 @@ struct Battle {
         much *= Stamina::power(force);
         if (!spell && trait(A::Lancer, 0)) much *= 1.08f;
         if (s) much *= 2.9f * s->power / 100 * (follows(with, s->after) ? 1.4f : 1) * (blood > 0 ? 1.5f : 1), blood = 0;
-        else self.tp = std::min(self.mostTp, self.tp + (trait(A::Lancer, 1) ? 350 : 333));
+        else {
+            const f32 light = stamina.enabled ? Stamina::Light : 1;
+            much *= light, self.tp = std::min(self.mostTp, self.tp + u32((trait(A::Lancer, 1) ? 350 : 333) * light));
+        }
         if (spell && cleric) much *= 1.25f;
-        if (critical) much *= 1.5f;
+        if (critical) much *= 1.5f, stamina.spur();
         link = plain ? -1 : s32(with), linked = A::Chance;
         const s32 n = std::max(1, s32(much));
         f.hp = std::max(0, f.hp - n), f.flash = 0, f.hurtBy[0] += n;
@@ -665,6 +692,7 @@ struct Battle {
         f.state = Dead, f.dead = 0, f.bite = -1, f.how = 0;
         body(f).perform(Body::Fall, true), body(f).ghost = true;
         if (engaged >= 0 && &foes[engaged] == &f) engaged = -1;
+        if (!hers) stamina.refill();
         if (hers) tell(Plain, "%s defeats the %s.", ally.first(), k.plain);
         else tell(Plain, "You defeat the %s.", k.plain);
         const u32 n = u32(k.exp * fmaxf(.2f, 1 + .12f * (s32(f.level) - s32(self.level))) * (.95f + .1f * chance()));
@@ -833,7 +861,8 @@ struct Battle {
         go(f, x, z, f.how, seconds);
     }
     void live(f32 seconds) {
-        if (casting() < 0) stamina.advance(seconds, drawn); // It stands still while he casts.
+        if (casting() < 0) stamina.advance(seconds); // It stands still while he casts.
+        rest = fmaxf(0, rest - seconds), touched += seconds;
         impact.age += seconds;
         for (Light &l : spells) if (l.frame < 300) l.frame += 30 * seconds;
         for (Light &l : light) if (l.frame < 300) l.frame += 30 * seconds;
@@ -860,17 +889,16 @@ struct Battle {
             if (!drawn) { tire += 90 * seconds; if (tire >= 1) self.tp -= std::min(self.tp, u32(tire)), tire -= floorf(tire); }
         }
         if (!drawn) return;
-        if (!busy && engaged < 0 && idle > 9 && hero.act.which < 0) return draw(false); // Nobody is left.
+        if (!busy && engaged < 0 && idle > 9 && touched > 9 && recipient == Automatic && hero.act.which < 0) return draw(false); // Nobody is left, and he is not choosing either.
         if (hero.busy(Body::Cheer) && hero.speed > .5f) hero.stop();
         if (blow > Skills && skill(blow).mp) {
             castLeft -= seconds;
             if (castLeft <= 0) strike();
         } else if (blow >= 0) {
-            const int act = blow != Skills ? skill(blow).act : Body::Hit1 + int((turn + 2) % 3);
+            const int act = acting();
             if (!hero.busy(act)) blow = -1;
             else {
-                // The target schedule can begin later than the weapon reaches furthest.
-                const float frame = hero.into(), lands = blow == Skills ? contact(hero, act) : skill(blow).lands > 0 ? skill(blow).lands : blow < Skills && arrival[blow] > 0 ? arrival[blow] : contact(hero, act);
+                const float frame = hero.into();
                 const bool sword = work == A::Gladiator;
                 if (blow != Skills && !sounded && frame >= skill(blow).sounds) {
                     sounded = true;
@@ -880,7 +908,7 @@ struct Battle {
                 if (blow == Skills && !voiced && frame >= timing(hero, act).voice) voiced = true, cues.character(act == Body::Hit1 ? 0 : 1);
                 if (blow == Skills && !swung && frame >= timing(hero, act).swing)
                     swung = true, cues.play(work == A::Conjurer ? int(Cues::CaneSwing) : (sword ? Cues::SwordSwing : Cues::Swing) + (act != Body::Hit1));
-                if (frame >= lands) strike();
+                if (frame >= lands()) strike();
             }
         }
         Foe *f = foe();

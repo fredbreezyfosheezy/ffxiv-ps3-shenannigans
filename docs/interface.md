@@ -6,18 +6,22 @@ What lies over the picture: `tools/ui.py` makes its pictures, `ps3/ui.h` puts th
 
 Start → Configuration → Alpha HUD. Press ✕ and close the menu. The choice is saved as `alphaHud` in settings.txt. Old settings and a reset leave it off. Use the matching EBOOT.BIN and ui.ui even with the option off.
 
-The layout in ps3/alpha.h was measured on the [early screenshots](retail.md#early-action-gauges) on a 1280 by 720 screen. The class and experience line and the map clock are hidden. The latency display at the lower left of the pictures is left out, because there is no server. The side icons are visual cues. The controls stay the same.
+The layout in ps3/alpha.h was measured on the [early screenshots](retail.md#early-action-gauges) on a 1280 by 720 screen. The class and experience line and the map clock are hidden. The latency display at the lower left of the pictures is left out, because there is no server. The side icons are visual cues. The controls are the same with either HUD. See [Selecting a target](battle.md#selecting-a-target).
 
-With [Stamina](battle.md#optional-stamina) on, the plain attack is the first slot and every action moves on by one. Beside the target stand the chosen action in its ring, orange for the action gauge, blue for the shield, and up to three pale steps round the ring for the effect gauge. A spell shows its cast in place of orange. The bar and this group fade away while he strikes (0.15 s out, 0.2 s in, as in the recording). The small strip under each slot is always that action's recast. With Stamina off, orange shows the recast of the chosen action and blue the auto-attack timer.
+Round the target turn the crescents of 1.23b, and the three darts stand there in a fight. Both are the game's own. The pictures have an orange circle in three pieces instead, and "Talk" in blue over the bar. Copies of both were here for a day. Fred did not want them, and neither was found in the install.
+
+The orange and blue gauges beside the target sit in the slim frame of the cast bar, with a dark ground for what is missing (`alphaCased`). With Stamina on each of them fills once for a slice (`alphaStamina`). It flashes white when it becomes one, and the frame turns red for a press that came much too early with no slice left. In the pictures both are bare strips. Fred liked the cast bar's look better. The small strips under the slots are still bare.
+
+With [Stamina](battle.md#optional-stamina) on, the plain attack is the first slot and every action moves on by one. While the weapon is drawn, beside the target stand the chosen action in its ring, for Cure with the one it is for, orange for the action gauge, blue for the shield, and round the ring up to three slices, one for every action he has in hand (`alphaSlices`). A new one jumps into its place, a spent one drifts off and fades. The bar itself, with its row and the signs on both sides, is there only while it is open (`alphaBar`). It fades and sinks 16 points in about a fifth of a second. TP stays (`alphaPoints`). One of his party stands where the enemy stands, with HP, and with Confirm in place of Target while only marked. A spell shows its cast in place of orange. In the recording the bar and this group fade away while he strikes. Here they stay, as one has to see the gauge to time the next press. The small strip under each slot is always that action's recast. With Stamina off, orange shows the recast of the chosen action and blue the auto-attack timer.
 
 | Piece | Where it is from |
 | --- | --- |
 | Plates, tilted under the slots and upright in the ring | The install, 1C590080 to 83 and 1C5900C2 to C5 |
 | Free-standing signs of the actions | The install, 1C5D0422 to 044C. Sword, shield and Rampart are those of the pictures. Which sign stands for which other skill is ours |
-| Gauge with brass ends, arrows, line with a curl, cast frame, kites | The install, client/sqwt/common/default.win32.gtex |
-| Orange and blue strips, steps of the effect gauge, ring, orange target circle, gold rim of the chosen plate, blue sign over the bar | Not found. Drawn by tools/ui.py and ps3/alpha.h after the pictures |
+| Gauge with brass ends, arrows, line with a curl, cast frame | The install, client/sqwt/common/default.win32.gtex |
+| Orange and blue strips, slices round the ring, ring, gold rim of the chosen plate | Not found. Drawn by tools/ui.py and ps3/alpha.h after the pictures |
 
-No screenshot pixels go into the pack. The sheet is 1024 by 896 points now, 512 KB more of video memory than before, with 895 rows used. The 39 new sprites follow Azure, so earlier sprite numbers and the effects are unchanged.
+No screenshot pixels go into the pack. The sheet is 1024 by 896 points now, 512 KB more of video memory than before, with 895 rows used. The 38 new sprites follow Azure, so earlier sprite numbers and the effects are unchanged.
 
 ## Scenery texture quality
 
@@ -50,7 +54,7 @@ Compare `as it is`, `scenery High` and `scenery Very High` under the same spot i
 
 Each file is a 256 by 256 DXT1 tile. Read across, then down. Tile 256 is `01/00.DAT`. The joins show the width of each sheet. Matching roads and walls to the walkable ground gives the scale and the place of world (0, 0) in the sheet. See `CHARTS` in `tools/ui.py`. The fields have one point per metre and the towns and mine have two. Both maps on the screen use the same 1024 square crop and the old bounds. A town shows one floor, even on the upper deck.
 
-To make one again, run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/lower-la-noscea.map work/lower-la-noscea.ground`. For the bar and markers run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/ui.ui`. The viewer and its 122 sprites go together. Thirty-one are effects of skills and hits. Their samples follow the sheet in ui.ui and stay in main memory. See battle.md.
+To make one again, run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/lower-la-noscea.map work/lower-la-noscea.ground`. For the bar and markers run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/ui.ui`. The viewer and its 160 sprites go together. Thirty-one are effects of skills and hits. Their samples follow the sheet in ui.ui and stay in main memory. See battle.md.
 
 ## The font
 
@@ -70,7 +74,7 @@ Chunks of a name, a size (little-endian) and their bytes. `GTEX` holds a picture
 - At 5:30.5 in Fred's recording three gold crescents turn around the chosen beast. At about 5:32.2 three points face inwards and stay through the fight. Both shapes are on the common sheet. `Play::aimedAt` spaces them 120 degrees apart. The spin of 4.2 radians a second and the time to close are estimates. Here the change follows engagement. Talking fades the ring.
 - The target panel uses the sheet's gauge, pink band and two small lights. Here green means within spear reach and red means further away. The level and short hints stay for the pad.
 - The one aimed at is drawn a second time by `glow.vcg` and `glow.fcg`, adding light: some all over, more at the edges, and once more 16 mm larger with only its back faces, which leaves a rim around him. It beats once in 0.9 s, about as in the recording.
-- With no target, Cross uses the [client facing and distance test](retail.md) and falls back to yourself. Up selects yourself directly. Look for the ring, your name and HP, and Self. Talking still requires 5 m. The glow fades within 0.22 s as a dialog opens.
+- With no target, Cross uses the [client facing and distance test](retail.md) and falls back to yourself. Up selects yourself directly. Look for the light, your name and HP, and Self. Talking still requires 5 m. The glow fades within 0.22 s as a dialog opens.
 
 ## Fighting
 
@@ -91,8 +95,8 @@ After the fight in Fred's recording (5:40 to 6:30), with letters a little larger
 - Gear and Inventory share the loaded weapons, shield and wardrobe. Inventory shows what is worn and what needs a different weapon. Cross goes to that item in Gear. A second Cross confirms. Circle leaves the item as it was.
 - Actions & Traits shows one class list beside three rows of ten. Left and right on the list change the source class. Up and down pass through the five actions and the bar rows. The gold numbers are row and position. Grey means unavailable. The two traits below the list always belong to the active class.
 - Cross picks an action and Cross places it. An action already on the bar swaps with the destination. Circle returns to the point of pickup. On the bar alone Cross moves a class action or removes a borrowed action. Class actions stay on the bar. Closing saves bar0 through bar2. A means empty and B through P follow icon order. Loading restores missing learned class actions to free places and clears invalid entries individually.
-- Up and down move a temporary ring through the party. Confirm on the party row means ✕ will select that member. Target marks the confirmed selection. ○ cancels browsing without losing the previous target. With Cure highlighted the ring shows the recipient instead. Red warns that K'rhesa cannot receive Cure.
-- Left and right cycle by screen position. Circle leaves the bar without stopping auto-attack. In the field Circle clears the target and lock together. R3 toggles lock on a confirmed character other than yourself. The right stick orbits and changes height. The camera looks between the two characters. See the [locked camera trace](retail.md).
+- Up and down move a temporary mark through the party, in a fight too. Confirm on the party row means ✕ will select that member, or on Cure cast on them. Target marks the confirmed selection. ○ cancels browsing without losing the previous target. With nobody of the party marked or chosen ✕ on Cure asks for the recipient, and all four arrows choose. Red warns that K'rhesa cannot receive Cure.
+- With the weapon drawn left and right go along the bar while it is open, and through the beasts by screen position while it is closed. Put away, they go through everybody. Circle closes the bar, and then clears the target, the lock and the fight together. See [Selecting a target](battle.md#selecting-a-target). R3 toggles lock on a confirmed character other than yourself. The right stick orbits and changes height. The camera looks between the two characters. See the [locked camera trace](retail.md).
 - Names, HP and MP of the party stand on the right below, away while a menu is open.
 
 ## Buttons
@@ -101,7 +105,7 @@ After the fight in Fred's recording (5:40 to 6:30), with letters a little larger
 
 The interactive viewer tries Limsa first. Start opens the menu. Teleport highlights the current map, so Lower La Noscea is one row down from Limsa in the five-map list. Go up one to come back.
 
-If the log says ui.ui is not for this viewer, rebuild that pack with this checkout's tools/ui.py and the local install. The XUI1 header alone is insufficient. This viewer expects 77 sprites, the effect samples, three font sizes and 224 character slots starting at 32. An incompatible pack also prevents the chart buffer from being allocated.
+If the log says ui.ui is not for this viewer, rebuild that pack with this checkout's tools/ui.py and the local install. The XUI1 header alone is insufficient. This viewer expects 160 sprites, the effect samples, three font sizes and 224 character slots starting at 32. An incompatible pack also prevents the chart buffer from being allocated.
 
 ## Battle feedback and interface audio
 

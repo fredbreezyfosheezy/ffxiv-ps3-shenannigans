@@ -15,22 +15,40 @@ What a monster can do, how much a blow hurts and who wins was never in the game'
 
 ## Optional stamina
 
-Start → Configuration → Stamina. This works with either HUD. Off gives the usual auto-attack. On gives manual normal attacks. With an enemy selected, press ✕ to draw and open the bar. Wait for the draw, step into reach and press ✕ for each blow. Attack sits just before the first equipped action. Use → to reach the skills, ← from the first to return. The extra command takes no saved slot. Allies and enemies keep their own timing.
+Start → Configuration → Stamina. This works with either HUD. Off gives the usual auto-attack. On gives manual normal attacks. With an enemy selected, press ✕ to draw. Wait for the draw, step into reach and press ✕ for each blow. Attack sits just before the first equipped action. Use → to reach the skills, ← from the first to return. The extra command takes no saved slot. Allies and enemies keep their own timing.
 
 [Patch 1.18](https://forum.square-enix.com/ffxiv/threads/17007) replaced stamina and manual normal attacks with auto-attack. A [2010 guide preserved on Lowyat](https://forum.lowyat.net/topic/1554742/%2B2000) describes independent weapon and shield gauges. [4Gamer’s beta report](https://document.4gamer.net/games/092/G009287/20100630075/) describes about two seconds between sword attacks and illustrates five slashes or eight stabs. [Gamer Escape at E3](https://gamerescape.com/2010/06/16/e3-wrap-up-day-1/) estimated a 30 second refill from empty and described a cost marker. These are early observations from different builds. They do not identify the exact version of the screenshots.
 
-The screenshots are from the alpha, which worked differently from the reports above. [4Gamer](https://www.4gamer.net/games/092/G009287/20100713064/) says the alpha had an action gauge and a separate effect gauge, which the beta made into one. [GAME Watch](https://game.watch.impress.co.jp/docs/news/360223.html) played it. ps3/stamina.h now follows the alpha. Times come from [a recording of it](https://www.youtube.com/watch?v=-6oiev4WTuc), read picture by picture on January 1, 2027.
+The screenshots are from the alpha, which worked differently from the reports above. [4Gamer](https://www.4gamer.net/games/092/G009287/20100713064/) says the alpha had an action gauge and a separate effect gauge, which the beta made into one. [GAME Watch](https://game.watch.impress.co.jp/docs/news/360223.html) played it. The alpha's times come from [a recording of it](https://www.youtube.com/watch?v=-6oiev4WTuc), read picture by picture on January 1, 2027. ps3/stamina.h began as a copy of that. Fred found it slow to play. Then the gauge held three actions and the steps were only a bonus, which grew while the gauge was full. In a fight it hardly ever is, so they stayed away, and two things in three pieces said different things. Now a piece is an action. The idea of the alpha stays: act fast, or hold back for a stronger action.
 
-| What | Here | From |
+| What | Here | In the alpha, and where that is from |
 | --- | --- | --- |
-| The action gauge must be full for an action and is then empty | the same | Recording and reports |
-| Time to fill | 4.25 s | Recording, two stretches. 7.2 s while weakened after a raise, which the viewer does not have |
-| Effect gauge | three steps of 2.4 s each, gone with the action | Recording. Some stretches with a full gauge show no step, and some show them during a held spell. We let it climb whenever the gauge is full and the weapon drawn |
-| What a step is worth | 15% more damage or healing, 4% more misses | Ours. The reports only say stronger and less accurate |
-| The shield's own gauge | same times, for Phalanx and Aegis Boon | It has its own strip and steps in the pictures. Times and the choice of actions are ours |
-| Spells | keep the gauge until they are cast, and then it is empty | The cast bar stands in the gauge's place there. In the alpha a finished spell waited for a second press. Here it goes off by itself |
+| The action gauge | fills by itself and becomes a slice when it is full, then begins again. With three slices it stays full | It had to be full and was empty after one action. Recording and reports |
+| Time to fill | 1.5 s | 4.25 s in the recording, two stretches. 7.2 s while weakened after a raise, which the viewer does not have |
+| The slices round the ring | actions in hand, three at most. Each action takes one off. What is on its way in the gauge stays | An effect gauge of three steps, 2.4 s each, gone with the action. Some stretches with a full gauge show no step, and some show them during a held spell. Fred's picture of Circle Slash has one dim step left beside a full gauge |
+| What holding back is worth | 15% more damage or healing and 4% more misses for every slice that stays behind. Three in a row from full get 30, 15 and 0% | Ours. The reports only say stronger and less accurate |
+| What a good fight gives back | a slice for a critical hit, all three for a beast that he fells himself | Ours |
+| A plain blow | two thirds of the damage and TP of one with Stamina off, as it comes more than twice as often | Ours |
+| The shield's own | same rules, for Phalanx and Aegis Boon | It has its own strip and steps in the pictures. Times and the choice of actions are ours |
+| Spells | take their slice when they are cast. Until then the gauge stands still | The cast bar stands in the gauge's place there. In the alpha a finished spell waited for a second press. Here it goes off by itself |
 
-A stopped spell costs nothing. Recast, TP, MP, range, animation and equipment checks still apply. Turning the weapon away loses the steps. The option is independent of Alpha HUD. The Mac check in ps3/desk/stamina.cpp covers the rules at 30, 60 and 120 Hz.
+**When the next action may begin.** The gauge was only half of why it felt slow. A skill's motion has 110 frames and a plain blow's 34 to 39. A plain blow waited for the end of either, and for the end of a hit that he took. Now, with Stamina on only, the next may begin 9 frames after a blow has landed, 10 and its delay after a skill, 8 after a spell, 0.7 s after a stance and 0.6 s after drawing (`Battle::recovery`). He may also walk then. The motions keep their speed, the next one takes over.
+
+**A moment too early** counts. Up to 0.6 s before it can go off a press is kept and the ring of the action glows (`Play::ask`, `due`). ○ takes it back. Earlier than that he hears that it is refused and nothing is kept. If it was for want of a slice the gauge's frame flashes red. What else is missing, such as TP or reach, he hears at once.
+
+Measured on the Mac with the whole of battle.h round a stand-in world (work/scratch/claude-slices/fights.cpp), a lancer of level 12 alone against a dodo of level 11, 400 fights each, pressing as soon as anything goes:
+
+| | One action every | Longest wait | The fight | HP it costs him |
+| --- | --- | --- | --- | --- |
+| Stamina off, his own blows and every skill | | | 16.0 s | 16% |
+| Full gauge for an action, 3.2 s | 3.8 s | 6.4 s | 23.0 s | 19% |
+| Three actions in the gauge, steps apart | 1.1 s | 1.5 s | 9.8 s | 15% |
+| Slices, pressing at once | 1.0 s | 1.4 s | 9.2 s | 15% |
+| Slices, always waiting for all three | 1.3 s | 3.5 s | 9.7 s | 15% |
+
+A gladiator needs 12 s instead of 29 and a conjurer 18 instead of 20, compared with Stamina off. Waiting for all three slices costs next to nothing now. With the steps apart it took 23 s. Nobody's thumb is as quick as the program's.
+
+A stopped spell costs nothing. Recast, TP, MP, range and equipment checks still apply. Putting the weapon away changes nothing. The option is independent of Alpha HUD. The Mac check in ps3/desk/stamina.cpp covers the rules at 30, 60 and 120 Hz.
 
 ## Equipment
 
@@ -101,15 +119,34 @@ Check: `c++ -std=gnu++17 -O2 ps3/desk/leve.cpp -o work/scratch/leve-check && wor
 
 ## Selecting a target
 
-The player is a field target even without Cure. From an empty selection press ↑ and ✕, or press ✕ alone if nobody else qualifies. Press ✕ again on yourself to open the bar with an equipped weapon. R3 cannot lock onto yourself. Browsing leaves the camera and auto-attack alone. Confirming another party member drops the previous lock. In the field ○ clears selection, camera lock and auto-attack together once browsing has ended.
+With the weapon put away, ✕ chooses whoever is near and in front, and a second ✕ talks, draws against a beast, or on himself just draws. ← and → go through the people in the order of the screen. ↑ and ↓ browse the party, ✕ confirms. R3 cannot lock onto himself. They do that whatever stands on the bar.
 
-The cursor can leave the auto-attack target. Confirming a different beast in the field moves auto-attack. Confirming one for a single action records that beast for impact and restores the original selection. A refused action keeps the choice open. Incoming hits and kills no longer engage another enemy automatically.
+With the weapon drawn the bar is open or closed. Closed it is gone, with either HUD, and so it is while the weapon is away. The gauges beside the target and TP stay. For an hour the closed bar stayed on the screen with no slot raised, as in the alpha's pictures of a fight. Fred pressed ○, saw nothing happen and took it for an old build. In the alpha's recording one can hear the bar being closed.
+
+| | Closed | Open |
+| --- | --- | --- |
+| ←, → | through the beasts, in the order of the screen | along the bar |
+| ↑, ↓ | mark one of the party | the same |
+| ✕ | open the bar on the one that is chosen. If none is, the one in front or else the nearest is marked | act, or make the marked one of the party the target |
+| ○ | let go of target, lock and fight, then put the weapon away | close the bar |
+
+- Choosing a beast and ✕ with the weapon away draws and opens the bar. So does R1 with somebody chosen.
+- Nothing is struck that was not marked before. In a fight the fight goes along when ✕ opens the bar on another beast.
+- **Healing her in a fight:** ↓, ✕, → to Cure, ✕. Once the spell begins he is back at the beast that he fights, and the camera locks again if it was locked. ↓, → to Cure, ✕ does it too, without leaving the beast at all: on Cure ✕ casts on whoever is marked.
+- With nobody of the party marked or chosen, Cure asks. ✕ marks whoever needs it more, with the turning crescents and the name in gold. Until ✕ casts it or ○ takes it back all four arrows go between the two, and none of them moves the bar. If he is alone, ✕ casts at once.
+- An attack while one of the party is the target goes to the beast that he fights, and he is back there. If he fights none, he is told so. Until January 1 it took the beast in front without a word.
+- One of the party stays the target when the camera does not see them. Until January 1 that was 1.5 s, as for a beast.
+- The weapon goes away by itself 9 s after the last fight, but not within 9 s of a press and never while Cure asks.
+- When the target falls, the nearest beast that is already after him comes next, and the bar stays open. Beasts that mind their own business are left alone. If there is none the bar closes.
+- ○ first takes back what is marked, asked or pressed too early. The place on the bar stays.
+
+With Stamina off ✕ on a beast begins his own blows, as before, and the next ones are the skill. This is ours. The original's order of windows is in [retail](retail.md).
 
 ## Moving around a target
 
 Engage a dodo, press R3 to lock on, then move the stick left, right or back. The stick still follows the camera. The lancer turns towards the opponent and picks a loop relative to it. Near diagonals the last direction wins until the new direction scores 0.1 higher. The nearest foot pose starts the new loop. Toe movement along its axis sets the stride rate. Side and back steps brake directly because the forward stop travels the wrong way. He never runs up to an enemy by himself. Walk into reach with the stick. Too far away, a skill says so and costs nothing. Older fight.chr packs fall back to forward travel.
 
-Thrust and slash allow movement in the second clip. After 15 frames of recovery, movement fades out the remaining pose or a ready skill can replace it. Standing still lets it finish. Contact, TP and cooldown checks still apply. See [the client observations](retail.md).
+With Stamina off thrust and slash allow movement in the second clip. After 15 frames of recovery, movement fades out the remaining pose or a ready skill can replace it. Standing still lets it finish. Contact, TP and cooldown checks still apply. See [the client observations](retail.md).
 
 ## Impacts and reactions
 
@@ -190,7 +227,7 @@ The [Weathered Cane](equipment.md) gives a 20 yalm spell range. MP is spent when
 
 Our rules give 157 MP, returning 6 a second in combat and 16 otherwise. Cure restores 8 HP per level. Cleric Stance halves that and adds a quarter to attack spell damage. Protect lasts five minutes and reaches companions within eight yalms. Changing class clears both effects.
 
-With Cure highlighted, press ✕ to choose a recipient. The first choice is yourself unless K'rhesa is targeted. Use ↑ or ↓ to cycle the party, then ✕ to cast or ○ to cancel. This also works for borrowed Cure. The automatic lower-HP rule remains for scripted calls. K'rhesa must be present, standing and within 20 yalms. If she becomes unavailable before release the cast fails without spending MP.
+For whom Cure is stands under [Selecting a target](#selecting-a-target). This also works for borrowed Cure. The automatic lower-HP rule remains for scripted calls. K'rhesa must be present, standing and within 20 yalms. If she becomes unavailable before release the cast fails without spending MP.
 
 The five spell sets follow the eight shared hits in VFX2. At release Stone and Aero stay at impact. Cure and Cleric Stance follow the recipient. Protect appears on the caster and on K'rhesa within the same 8 yalms as the damage reduction. Their clocks are separate from the lancer sounds.
 
