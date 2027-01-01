@@ -47,6 +47,10 @@ SIGNS = ('clock', 0x1c59006f, 22), ('gil', 0x1c5900e8, 22), ('leve', 0x1c590254,
 SIGNS += (('cane', 0x1c5d0500, 28), ('stone', 0x1c5d04b5, 44), ('cure', 0x1c5d04ac, 44), ('aero', 0x1c5d04b3, 44),
           ('protect', 0x1c5d04b1, 44), ('cleric', 0x1c5d04aa, 44))
 
+# Equipment follows the map markers so the effect indices in existing packs stay put.
+EQUIPMENT = (('harpoon', 70124), ('gladius', 70096), ('weathered', 70186),
+             ('hoplon', 70155), ('pothelm', 80588), ('survival', 81257))
+
 
 def sign(game, number):
     t = xiv1.texture(assets.resource(game, number))
@@ -71,6 +75,10 @@ def signs(game):
     # What a guildleve is after, on the maps: the red dot, and the ring that closes in on it.
     yield 'mark', np.asarray(markers.crop((500, 50, 510, 60)))
     yield 'ring', np.asarray(markers.crop((220, 20, 240, 40)))
+    for name, icon in EQUIPMENT:
+        group, index = divmod(icon, 10000)
+        item = sign(game, 0x1c590000 + group * 65536 + index)
+        yield name, np.asarray(item.resize((40, 40), Image.LANCZOS))
 
 
 class Font:

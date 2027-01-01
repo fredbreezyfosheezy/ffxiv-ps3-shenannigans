@@ -10,6 +10,60 @@ Write a line here before you change something, and take it out when you are done
 | --- | --- | --- | --- |
 | Nobody | | | |
 
+### January 1, 2027, party cursor and locked camera (Codex)
+
+Traced the party display states and TPS lock in the local executable. Party browsing and Cure move the marker independently of the main lock. The camera tracks two points and allows orbit input. See retail.md for the remaining assumptions. Mac targeting and camera checks passed at 30 and 60 Hz, plus travel, Actions, Gear, leve and isolated pad checks. Signed the console build with the existing unused waitRsx and toLocal warnings. Compared all 20 staged files. No packs changed. Docker offline. No desk render, RPCS3, transfer or console run. Check party cancel while locked, full orbit, close zoom and walls.
+
+### January 1, 2027, self and field targeting (Codex)
+
+Traced confirm, directional search, lock and clear in the installed Windows executable. See retail.md for addresses and remaining assumptions. Self has its own cursor, name and HP. Try ↑ with no Cure, R3 on yourself and an enemy, then ○ in the field. Mac targeting, Actions, Gear, leve, isolated pad and target search checks passed. Signed the real console build with existing unused waitRsx and toLocal warnings. Compared all 20 staged files including both selected maps. No pack changes. Docker offline. No desk render, emulator, transfer or console run.
+
+### January 1, 2027, Armoury and equipment inventory (Codex)
+
+Actions now has a class list, mandatory learned actions, additional actions and level 8 and 12 traits. See battle.md for local formulas. Inventory and Gear use the same packed equipment. The shield can come off. Six item icons require the new ui.ui. Kept old settings keys and repaired bars on load. During documentation I overwrote equipment.md, retail.md and sources.md and restored their prior changes from Git and the earlier edit records.
+
+Mac checks passed for Actions, Gear, targeting, travel and leves. Isolated menu checks covered save and reload, cancel, moving actions and changing class with and without the shield. Inspected the four menu layers separately. Built the mine in scratch and compared ui.ui. Built and signed the console viewer with existing unused waitRsx and toLocal warnings. Verified all 20 files staged for Lower La Noscea and Central Thanalan. Docker offline. No full desk picture, RPCS3, transfer or console run. Try Cure and Fast Blade on a lancer, confirm the target and check the shield after returning to gladiator.
+
+### January 1, 2027, field and action targets (Codex)
+
+Separated the field cursor, bar, temporary action target and auto-attack. Added party cycling and R3 lock. See retail.md for assumptions. Mac targeting, Actions, Gear, leve and isolated pad checks passed. Signed the real console build with the existing unused waitRsx and toLocal warnings. Compared all 19 staged files for Lower La Noscea and Central Thanalan. No pack change. Docker offline, no picture, RPCS3, transfer or console run. Check R3 movement, Circle out of the bar, and a second enemy or borrowed Cure while engaged.
+
+### January 1, 2027, manual Cure selection (Codex)
+
+On Cure, ↑ chooses self and ↓ chooses K'rhesa. Circle clears the choice first. Other actions keep enemy cycling. Mac Actions tests and isolated pad and recipient checks passed. Signed the console build and compared EBOOT and 18 unchanged packs for Lower La Noscea and Central Thanalan. No desk picture, emulator, transfer or console run. Check the party label and borrowed Cure while engaged.
+
+### January 1, 2027, standard console build (Codex)
+
+Confirmed the shared source retains the isolated Gear layout, comparisons and navigation alongside Actions. Rebuilt Viewer.elf and signed the matching EBOOT in work/console. Verified 19 staged files, including both selected maps. Gear, navigation and Actions checks passed on the Mac. Existing unused waitRsx and toLocal warnings. No emulator, transfer or console run. Use the regular Send command for both menus.
+
+### January 1, 2027, Actions & Traits (Codex)
+
+Added three saved rows per class and four shareable actions. Passive traits remain pending. Mac bar tests and a settings round trip passed. The combined Gear and Actions console build signed with two existing unused function warnings. Compared staged EBOOT, ui.ui, fight.chr, hero.chr and effects.pcm. No pack changes. Docker unavailable. No desk picture, RPCS3 or console run. Check Cure on row two with a spear, then switch classes and back. The separate Gear build remains untouched.
+
+### January 1, 2027, separate Gear layout build (Codex)
+
+Adapted the supplied layout with a field view and a separate camera fallback. Fred asked for Gear alone while Actions was in progress. Built in work/scratch/gear-only with the pre-Actions battle.h. Verified signed EBOOT and 19 matching files in work/gear-console/pkg/USRDIR. The regular Send command rebuilds from the shared tree. Do not use it to select this snapshot. Isolated navigation, bounds and gear stats checks passed. Existing unused function warnings. Docker offline. No desk picture, RPCS3 or console run. Check the slot spacing and camera near walls.
+
+### January 1, 2027, clothing candidates (Codex)
+
+Matched six model and texture choices against the local catalog by slot and category. See equipment.md for 22 candidates. Checked 20 installed icon headers including the weapons and shield. No artwork copied or viewer changes this pass. No build or run. The four ambiguous slots need item evidence beyond dye and appearance.
+
+
+### January 1, 2027, Gear comparisons (Codex)
+
+Added catalog details for three weapons and the shield, plus Defense comparisons for six clothing slots. Verified four installed icon headers. Slot symbols remain. See retail.md. The Mac gear check passed. Built and signed the console viewer with the existing two unused function warnings. Compared staged EBOOT, ui.ui, fight.chr and hero.chr. No desk picture, RPCS3 or console run. Check the picker against the opposite panel and cancel before confirming.
+
+
+### January 1, 2027, central Gear preview (Codex)
+
+Added a rotating view of the equipped hero between two columns of slots. Checked the isolated navigation code for all eight places and the camera maths for five heights with both lenses. Console build and signing passed with unused waitRsx and toLocal warnings. Compared staged EBOOT, hero.chr, fight.chr and ui.ui. Docker offline. No desk picture, RPCS3 or console run. Check framing, lighting, the shield, changing clothes and the view on leaving Gear.
+
+
+### January 1, 2027, Gear and action details (Codex)
+
+Gear now has an item list. Actions has a separate detail window. See retail.md for the installed widget sizes and client reference. No measured layout, inventory, character preview or passive traits. Built the console ELF, signed and compared the staged EBOOT and checked ui.ui, hero.chr and fight.chr against work. Existing unused waitRsx and toLocal warnings. Docker offline. No desk picture, RPCS3 or console run. Check cancel, class changes, the paired shield and long descriptions.
+
+
 ### December 31, 2026, iris and eye whites (Codex)
 
 Packed the original iris green channel, softened the extra reflection and took skin dye off the whites. See characters.md for the measurements and remaining differences. Compared Johnny and a Hyur with the old and new compressed pictures on the Mac. Inspected Johnny from three angles. All 21 bodies kept the same geometry, joints and motions. hero.chr grew by 11,392 bytes. Rebuilt and verified the console ELF, EBOOT.BIN and hero.chr locally. Map selection unchanged.

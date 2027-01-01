@@ -21,7 +21,7 @@ struct Ui {
     enum Sprite { Blue, Ornate, Weave, Row, Button, Pressed, Star, Line, Strip, Soft, Edge, Swoosh, Gauge, Point0, Point1, Point2, Point3, Hp, Mp, Tp, HpFlow, MpFlow, TpFlow, More, Checked, Unchecked,
                   Horn, Dart, Select, Weapon, Hostile, Ready, Distant, White, Dot, Me, Cross, Circle, Triangle, Square, Sun, Moon, Close, Flare, Lance, True, Vorpal, Feint, Blood, Heavy, Pierce, Spiral, VorpalHit, Fire, FeintHit, HeavyHit, BloodAura, TrueGlow, VorpalGlow, FeintGlow, FeintCore, HeavyGlow, HitGlow, HitCore, HitRing, CriticalRing,
                   Rock, Dust, RockHit, RockGlow, CureGlow, CureVeil, Wind, WindCore, WindFlash, WindRing, Ward, WardRing, StanceGlow, StanceAura, StanceRing,
-                  Plate, Plaque, Area, Clock, Gil, Leve, Hat, Coat, Belt, Legs, Limbs, Shield, Sword, FastBlade, SavageBlade, Phalanx, Rampart, Aegis, Cane, Stone, Cure, Aero, Protect, Cleric, Mark, Ring, Sprites };
+                  Plate, Plaque, Area, Clock, Gil, Leve, Hat, Coat, Belt, Legs, Limbs, Shield, Sword, FastBlade, SavageBlade, Phalanx, Rampart, Aegis, Cane, Stone, Cure, Aero, Protect, Cleric, Mark, Ring, Harpoon, Gladius, Weathered, Hoplon, PotHelm, Survival, Sprites };
     enum Size { Large, Middle, Small, Sizes };
     enum { Room = 4096, Turns = 4, First = 32, Letters = 224 }; // Room: squares in one picture
     struct Head { char magic[4]; u32 width, height, sprites, sizes, first, letters, spriteAt, sizeAt, pointsAt; } head;

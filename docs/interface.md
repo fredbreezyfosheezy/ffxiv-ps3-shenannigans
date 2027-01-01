@@ -53,13 +53,13 @@ Chunks of a name, a size (little-endian) and their bytes. `GTEX` holds a picture
 - At 5:30.5 in Fred's recording three gold crescents turn around the chosen beast. At about 5:32.2 three points face inwards and stay through the fight. Both shapes are on the common sheet. `Play::aimedAt` spaces them 120 degrees apart. The spin of 4.2 radians a second and the time to close are estimates. Here the change follows engagement. Talking fades the ring.
 - The target panel uses the sheet's gauge, pink band and two small lights. Here green means within spear reach and red means further away. The level and short hints stay for the pad.
 - The one aimed at is drawn a second time by `glow.vcg` and `glow.fcg`, adding light: some all over, more at the edges, and once more 16 mm larger with only its back faces, which leaves a rim around him. It beats once in 0.9 s, about as in the recording.
-- As soon as a dialog opens, the glow fades within 0.22 s, and when it closes he is let go of. Nobody is aimed at by himself. ✕ aims at whoever is within 4 m and in front, the nearest one, counted further the more he would have to turn. Once more ✕ talks. Whoever is 7 m away is let go of. Fred's idea, and what one expects with a pad in the hand.
+- With no target, Cross uses the [client facing and distance test](retail.md) and falls back to yourself. Up selects yourself directly. Look for the ring, your name and HP, and Self. Talking still requires 5 m. The glow fades within 0.22 s as a dialog opens.
 
 ## Fighting
 
 After the fight in Fred's recording (5:40 to 6:30), with letters a little larger:
 
-- With the spear in the hand there is a bar of ten places over the gauges. The first five hold the skills, each with its TP to the left below and its number to the right. The five pictures come from the installed action textures. The order follows the recording. See [the resource IDs](retail.md). What cannot be used now is dim, and one that has to rest counts down.
+- Drawing the weapon or confirming a beast opens a bar of ten places over the gauges. The first five hold the skills, each with its TP to the left below and its number to the right. The five pictures come from the installed action textures. The order follows the recording. See [the resource IDs](retail.md). What cannot be used now is dim, and one that has to rest counts down.
 - For three seconds after another one was chosen a window above the bar says what it does.
 - At 5:48.2 and 5:58.7 the whole hit appears large, shrinks and hops left digit first. The viewer delays each hop by 85 ms. At 720p the first hop is 17 pixels over 0.28 s, the rebound 3 over 0.15 s. The digits rest together until 0.78 s and lift away by 1 s. Colours: white for a plain blow, gold for a skill or a critical one, red for him, grey for a miss. Experience floats up beside him as in the game.
 - Names of beasts are yellow, and orange when they are angry, with what is left of their HP below. The window of the one aimed at has a gauge.
@@ -71,7 +71,11 @@ After the fight in Fred's recording (5:40 to 6:30), with letters a little larger
 - Plate, frame and signs come from the game's icons (`SIGNS` in `tools/ui.py`, in the order of the last sprites in `ui.h`). The yellow light on the large map is `mapMarker`.
 - While it runs: plate, title, clock and count on the left above, as in the recording. A sign before the names of those who take part. Both maps show a yellow circle of 30 m where the dodos are (`Play::zone`), from the moment the plate is taken. On the round map it is cut off at the rim, and while he is further away a sign on the rim points there. The recording tints the whole round map instead; the circle is Fred's wish.
 - The column of light where it began and ended is squares of our own, not the game's effect. That one has not been looked for yet.
-- Gear is a list. The game shows him in the middle with the places around him, and a list of what he owns. That waits for an inventory. The names of the pieces are descriptions of ours, as their item numbers are not known.
+- Gear and Inventory share the loaded weapons, shield and wardrobe. Inventory shows what is worn and what needs a different weapon. Cross goes to that item in Gear. A second Cross confirms. Circle leaves the item as it was.
+- Actions & Traits shows one class list beside three rows of ten. Left and right on the list change the source class. Up and down pass through the five actions and the bar rows. The gold numbers are row and position. Grey means unavailable. The two traits below the list always belong to the active class.
+- Cross picks an action and Cross places it. An action already on the bar swaps with the destination. Circle returns to the point of pickup. On the bar alone Cross moves a class action or removes a borrowed action. Class actions stay on the bar. Closing saves bar0 through bar2. A means empty and B through P follow icon order. Loading restores missing learned class actions to free places and clears invalid entries individually.
+- Up and down move a temporary ring through the party. Confirm on the party row means ✕ will select that member. Target marks the confirmed selection. ○ cancels browsing without losing the previous target. With Cure highlighted the ring shows the recipient instead. Red warns that K'rhesa cannot receive Cure.
+- Left and right cycle by screen position. Circle leaves the bar without stopping auto-attack. In the field Circle clears the target and lock together. R3 toggles lock on a confirmed character other than yourself. The right stick orbits and changes height. The camera looks between the two characters. See the [locked camera trace](retail.md).
 - Names, HP and MP of the party stand on the right below, away while a menu is open.
 
 ## Buttons
@@ -98,6 +102,16 @@ Living marked targets have the leve sign beside their name, as in the recording.
 
 Configuration → Controller vibration is on by default. Its key is `vibration` after `sound`. Hits give a short tap, skills and criticals a firmer one. Incoming damage runs the large motor longer. Blood for Blood pulses on use. Misses and the companion’s own blows do not shake the pad. Only interactive play drives port zero.
 
+## Gear preview
+
+The supplied screenshot guides the layout. General Attributes and the log sit on the left. Head and feet join two columns of three slots around the character. The arrows move between slots. The right stick rotates the view. The right panel lists what is worn. Cross opens compatible choices and Circle cancels. The viewer has no repair or capacity rules. The three weapons, shield, head and belt use item icons. Four clothing slots still use slot symbols.
+
+On foot the camera tries to fit a standing body in 264 of 720 lines. The world stays in view. If a wall cuts the distance by roughly a tenth, or while flying, the separate preview draws the hero and carried items alone. Both paths restore the travel camera. No extra picture in video memory.
+
+## Equipment details
+
+The panel below the item list shows the highlighted choice. Green means higher damage or Defense, or a shorter delay. Red means the reverse. Empty hands have no delay. Circle leaves the equipment unchanged. Clothing uses Battle::guard and the current total. Weapon damage and delay are catalog information only. The local fight rules are unchanged.
+
 ## Main Hand
 
-Cross on Main Hand goes from one weapon to the next and then to none, and with it the class. Off Hand goes with it. `level` and `exp` in the settings are those of the lancer, `gladiatorLevel` and `gladiatorExp` those of the gladiator. The conjurer uses `conjurerLevel` and `conjurerExp`. The bar shows spell costs in MP and the name of the person Cure will heal.
+Cross on Main Hand opens the weapon list. Cross again equips the selection or removes the weapon. Only confirming a different weapon changes class. A sword permits a shield. Off Hand remembers the choice in `shield`, on by default for old saves. `level` and `exp` in the settings are those of the lancer, `gladiatorLevel` and `gladiatorExp` those of the gladiator. The conjurer uses `conjurerLevel` and `conjurerExp`. The bar shows spell costs in MP and the name of the person Cure will heal.

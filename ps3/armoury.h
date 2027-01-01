@@ -59,14 +59,25 @@ struct Armoury {
             {{"Fast Blade", "A quick cut. Savage Blade is stronger right after it.", 1, 1000, 10, 105, Slash, 0, -1, 0, 30, 1},
              {"Savage Blade", "A savage cut, stronger right after Fast Blade.", 10, 1000, 30, 105, Slash, 0, 0, 20, 34, 0},
              {"Phalanx", "Never misses, but can only be used right after your shield has caught a blow.", 4, 250, 5, 92, Slash, Sure | AfterBlock, -1, 27, 30, 2},
-             {"Rampart", "For a minute you take a quarter less harm, and so does a companion who stands near.", 2, 0, 120, 0, Able, Alone | Rampart, -1, 0, 0, 0},
+             {"Rampart", "Reduce damage taken for one minute. Enhanced Rampart also guards nearby allies.", 2, 0, 120, 0, Able, Alone | Rampart, -1, 0, 0, 0},
              {"Aegis Boon", "For half a minute your shield catches most of what comes from the front.", 6, 0, 60, 0, BoonAct, Alone | Boon, -1, 0, 0, 0}},
             {{"Stone", "Strike a foe within 20 yalms with earth. Takes two seconds.", 1, 0, 6, 95, Slash, Sure, -1, 0, 60, 0, 75},
-             {"Cure", "Heal whoever has the lower share of HP within 20 yalms. Takes two seconds.", 2, 0, 5, 0, Slash, Alone | Heal, -1, 0, 60, 0, 40},
+             {"Cure", "Choose a party member with up or down. Confirm to cast. Range 20 yalms. Cast 2s.", 2, 0, 5, 0, Slash, Alone | Heal, -1, 0, 60, 0, 40},
              {"Aero", "Strike a foe within 20 yalms with wind. Takes three seconds.", 4, 0, 6, 80, Thrust, Sure, -1, 0, 90, 0, 75},
              {"Protect", "For five minutes you and a nearby companion take less harm. Takes three seconds.", 6, 0, 30, 0, Thrust, Alone | Protect, -1, 0, 90, 0, 80},
              {"Cleric Stance", "Strengthen attack spells and weaken Cure. Use again to leave the stance.", 10, 0, 30, 0, Able, Alone | Cleric, -1, 0, 0, 0}}};
         return all[w < Works ? w : 0][i < Skills ? i : 0];
+    }
+    struct Trait { const char *name, *effect; unsigned level; };
+    static const Trait &trait(unsigned work, unsigned row) {
+        static const Trait all[Works][2] = {
+            {{"Enhanced Physical Attack Power", "Attack +8", 8}, {"Store TP", "TP gain +5%", 12}},
+            {{"Enhanced Physical Defense", "Defense +8", 8}, {"Enhanced Rampart", "Party effect", 12}},
+            {{"Greater Healing", "Healing +8", 8}, {"Greater Enhancing Magic", "Enhancing +8", 12}}};
+        return all[work][row];
+    }
+    static bool learned(unsigned work, unsigned level, unsigned kind, unsigned row) {
+        return work == kind && level >= trait(kind, row).level;
     }
     // How often a shield catches a blow from the front, how much still comes through, and what Rampart leaves of it. Ours.
     // A tie goes to the caster. Compare shares so that different maximum HP do not bias the choice.

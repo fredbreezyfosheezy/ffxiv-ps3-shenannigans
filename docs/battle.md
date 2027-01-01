@@ -80,9 +80,15 @@ Eggs for Cedarwood was played on the Mac with the real maps and bodies, by a pro
 
 Check: `c++ -std=gnu++17 -O2 ps3/desk/leve.cpp -o work/scratch/leve-check && work/scratch/leve-check`. The self test in the viewer plays every plate in Lower La Noscea; look for `a guildleve:` in the log.
 
+## Selecting a target
+
+The player is a field target even without Cure. From an empty selection press ↑ and ✕, or press ✕ alone if nobody else qualifies. Press ✕ again on yourself to open the bar with an equipped weapon. R3 cannot lock onto yourself. Browsing leaves the camera and auto-attack alone. Confirming another party member drops the previous lock. In the field ○ clears selection, camera lock and auto-attack together once browsing has ended.
+
+The cursor can leave the auto-attack target. Confirming a different beast in the field moves auto-attack. Confirming one for a single action records that beast for impact and restores the original selection. A refused action keeps the choice open. Incoming hits and kills no longer engage another enemy automatically.
+
 ## Moving around a target
 
-Engage a dodo, then move the stick left, right or back. The stick still follows the camera. The lancer turns towards the opponent and picks a loop relative to it. Near diagonals the last direction wins until the new direction scores 0.1 higher. The nearest foot pose starts the new loop. Toe movement along its axis sets the stride rate. Side and back steps brake directly because the forward stop travels the wrong way. He never runs up to an enemy by himself. Walk into reach with the stick. Too far away, a skill says so and costs nothing. Older fight.chr packs fall back to forward travel.
+Engage a dodo, press R3 to lock on, then move the stick left, right or back. The stick still follows the camera. The lancer turns towards the opponent and picks a loop relative to it. Near diagonals the last direction wins until the new direction scores 0.1 higher. The nearest foot pose starts the new loop. Toe movement along its axis sets the stride rate. Side and back steps brake directly because the forward stop travels the wrong way. He never runs up to an enemy by himself. Walk into reach with the stick. Too far away, a skill says so and costs nothing. Older fight.chr packs fall back to forward travel.
 
 Thrust and slash allow movement in the second clip. After 15 frames of recovery, movement fades out the remaining pose or a ready skill can replace it. Standing still lets it finish. Contact, TP and cooldown checks still apply. See [the client observations](retail.md).
 
@@ -163,10 +169,16 @@ For the first three seconds the marked beasts leave Johnny alone unless attacked
 
 The [Weathered Cane](equipment.md) gives a 20 yalm spell range. MP is spent when the cast finishes. Putting the cane away interrupts a cast. The cooldown starts on pressing the button. The cane still strikes at close range.
 
-Our rules give 157 MP, returning 6 a second in combat and 16 otherwise. Cure restores 8 HP per level. Cleric Stance halves that and adds a quarter to attack spell damage. Protect uses Rampart’s quarter reduction and companion range for five minutes. Changing class clears both effects.
+Our rules give 157 MP, returning 6 a second in combat and 16 otherwise. Cure restores 8 HP per level. Cleric Stance halves that and adds a quarter to attack spell damage. Protect lasts five minutes and reaches companions within eight yalms. Changing class clears both effects.
 
-Cure chooses the lower HP percentage when ✕ is pressed. A tie goes to the player. K'rhesa must be present, standing and within 20 yalms. If she falls, leaves or moves beyond reach before release the cast fails without spending MP. Changing HP during the cast does not change the recipient. This is our rule for a single companion. It leaves the current enemy selected.
+With Cure highlighted, press ✕ to choose a recipient. The first choice is yourself unless K'rhesa is targeted. Use ↑ or ↓ to cycle the party, then ✕ to cast or ○ to cancel. This also works for borrowed Cure. The automatic lower-HP rule remains for scripted calls. K'rhesa must be present, standing and within 20 yalms. If she becomes unavailable before release the cast fails without spending MP.
 
 The five spell sets follow the eight shared hits in VFX2. At release Stone and Aero stay at impact. Cure and Cleric Stance follow the recipient. Protect appears on the caster and on K'rhesa within the same 8 yalms as the damage reduction. Their clocks are separate from the lancer sounds.
 
 The Mac projects 14 textured meshes to front views and takes one smoke picture directly. The viewer plays 22 layers with the file's colour and size curves. The projection, depth and placement are ours. Mesh movement, changing UVs, generated debris and distortion are still missing. The sheet uses 767 of 768 rows, 256 KiB more video memory than the first cane build.
+
+## Additional actions
+
+The first place opens at level 1, the second at 10 and one more every five levels to 50. Learn a skill on its own class first. Phalanx, Aegis Boon and Cleric Stance stay on their classes. The two fighting classes can share their other weapon skills. All three can use Blood for Blood, Rampart, Stone, Cure, Aero and Protect. A borrowed spell uses its own timer, MP, sound and light without a cane motion. A borrowed weapon skill uses the held weapon’s motions. Moving a skill keeps its recast.
+
+The level 8 and 12 traits work only on their own class. These effects are our interpretation of the earlier tables. Lancer gets 8% more physical damage and then 350 TP instead of 333 per ordinary hit. Gladiator gets 8 Defense and then shares Rampart within eight yalms. Conjurer gains 8 HP per Cure before stance adjustments and then Protect reduces damage by 33% instead of 25%. Protect and Rampart have separate clocks and do not stack. Removing the shield disables blocks, Phalanx and Aegis Boon.

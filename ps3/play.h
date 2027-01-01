@@ -4,9 +4,12 @@
 // FANTASY XIV 1.23b that Fred made. The files that say so in the game are locked, and were left so.
 
 #include "folk.h"
+#include "gearstats.h"
 
 // Kept in settings.txt beside the program, one a line.
 struct Settings {
+    ActionBar bars[Armoury::Works];
+    Settings() { for (unsigned w = 0; w < Armoury::Works; ++w) bars[w].reset(w); }
     u32 scenery = 0;
     u32 shade = 2; // Shadows: none, light or deep
     bool creases = false, blur = false, motion = true, swing = true, names = true, log = true, chart = true, people = true, rate = false, half = false, sound = true, vibration = true;
@@ -15,6 +18,7 @@ struct Settings {
     u32 level = 11, exp = 4859; // What he has reached by fighting
     u32 caneLevel = 10, caneExp = 0;
     u32 work = 0, swordLevel = 10, swordExp = 0; // What he is, and how far he is as a gladiator.
+    u32 shield = 1; // Old saves paired the shield with the sword.
     u32 worn = 127;             // What he has on: one bit for each Slot in hero.h, and one more for the weapon
     u32 gil = 19010, leve = 0, leves = 0, party = 1; // His gil as in the recording. Which guildleve he carries, counted from 1, or 0, how many he has done, and whether his companion walks with him
     // What belongs to him and not to the program. "As it was at first" leaves it alone.
@@ -22,7 +26,7 @@ struct Settings {
     struct Grown { u32 &level, &exp; };
     Grown grown(u32 work) { return work == Armoury::Conjurer ? Grown{caneLevel, caneExp} : work == Armoury::Gladiator ? Grown{swordLevel, swordExp} : Grown{level, exp}; } // How far he is in a class
     static const His *his(u32 &count) {
-        static const His all[] = {{"me", &Settings::me}, {"level", &Settings::level}, {"exp", &Settings::exp}, {"class", &Settings::work}, {"gladiatorLevel", &Settings::swordLevel}, {"gladiatorExp", &Settings::swordExp}, {"conjurerLevel", &Settings::caneLevel}, {"conjurerExp", &Settings::caneExp}, {"worn", &Settings::worn}, {"gil", &Settings::gil}, {"leve", &Settings::leve}, {"leves", &Settings::leves}, {"party", &Settings::party}};
+        static const His all[] = {{"me", &Settings::me}, {"level", &Settings::level}, {"exp", &Settings::exp}, {"class", &Settings::work}, {"gladiatorLevel", &Settings::swordLevel}, {"gladiatorExp", &Settings::swordExp}, {"conjurerLevel", &Settings::caneLevel}, {"conjurerExp", &Settings::caneExp}, {"worn", &Settings::worn}, {"shield", &Settings::shield}, {"gil", &Settings::gil}, {"leve", &Settings::leve}, {"leves", &Settings::leves}, {"party", &Settings::party}};
         count = sizeof all / sizeof *all;
         return all;
     }
@@ -42,6 +46,12 @@ struct Settings {
         bool swapped = false, savedVoice = false;
         bool older = true; // Kept before the blur in the distance was off at first. Then its line only says what nobody chose.
         while (fgets(line, sizeof line, f)) {
+            unsigned w;
+            char layout[31];
+            if (sscanf(line, "bar%u %30[A-P]", &w, layout) == 2 && w < Armoury::Works && strlen(layout) == ActionBar::Size) {
+                for (unsigned j = 0; j < ActionBar::Size; ++j) bars[w].cells[j] = layout[j] - 'A';
+                continue;
+            }
             if (sscanf(line, "%31s %u", name, &value) != 2) continue;
             if (!strcmp(name, "half")) older = false;
             for (u32 i = 0; i < n; i++) if (!strcmp(name, all[i].name)) this->*all[i].what = value;
@@ -53,6 +63,12 @@ struct Settings {
             if (!strcmp(name, "shade")) shade = std::min(2u, value);
         }
         fclose(f);
+        for (unsigned w = 0; w < Armoury::Works; ++w) {
+            u32 &rank = grown(w).level;
+            rank = std::max(1u, std::min(50u, rank));
+        }
+        const unsigned levels[] = {level, swordLevel, caneLevel};
+        for (unsigned w = 0; w < Armoury::Works; ++w) bars[w].restore(w, levels);
         if (savedVoice && !swapped) voice ^= 1;
         if (older) blur = false;
     }
@@ -67,18 +83,24 @@ struct Settings {
         fprintf(f, "shade %u\n", shade);
         const His *mine = his(n);
         for (u32 i = 0; i < n; i++) fprintf(f, "%s %u\n", mine[i].name, this->*mine[i].what);
+        for (unsigned w = 0; w < Armoury::Works; ++w) {
+            fprintf(f, "bar%u ", w);
+            for (unsigned id : bars[w].cells) fputc('A' + id, f);
+            fputc('\n', f);
+        }
         return !fclose(f);
     }
 };
 
+#include "targeting.h"
+
 struct Play {
     typedef Ui U;
     // Buttons, one bit each
-    enum Key { Up = 1, Down = 2, Left = 4, Right = 8, Yes = 16, No = 32, Menu = 64, Hide = 128, Chart = 256, Fly = 512, Arm = 1024, Arrows = 4 };
-    enum Page { Main, Attributes, Actions, Teleport, Places, Return, Config, Support, Quit, Map, Asking, Gear, Journal, Party, Leves, Offer, Hard, Reward, Pages };
+    enum Key { Up = 1, Down = 2, Left = 4, Right = 8, Yes = 16, No = 32, Menu = 64, Hide = 128, Chart = 256, Fly = 512, Arm = 1024, Lock = 2048, Arrows = 4 };
+    enum Page { Main, Attributes, Actions, Teleport, Places, Return, Config, Support, Quit, Map, Asking, Gear, Journal, Party, Leves, Offer, Hard, Reward, Items, Inventory, Pages };
     enum : Colour { White = 0xf6f5f0ffu, Gold = 0xf0e8b8ffu, Pale = 0xc9c6b6ffu, Grey = 0x85858cffu, Told = 0x8f8cffffu, Hello = 0xa06ee6ffu, Said = 0xe6e4dcffu, Green = 0x74f084ffu, Red = 0xf08c84ffu, Beast = 0xf2d878ffu, Foul = 0xf8a070ffu, Did = 0xeee6a0ffu, Suffered = 0xf07c88ffu };
-    static constexpr f32 Slant = .2f, Reach = 5, Sight = 24, Near = 4, Leave = 7, Far = 16, Lost = 34; // Far and Lost are the same as Near and Leave, for beasts.
-    // Metres: how near one has to be to talk, how far names are seen, how near somebody has to be to be aimed at, and from where on he is let go of
+    static constexpr f32 Slant = .2f, Reach = 5, Sight = 24;
     // What the program has to do for it, between two pictures
     struct Wish { enum What { Nothing, Travel, Go, Back, Land, Body, End } what = Nothing; u32 n = 0; } wish;
     struct Opened { Page page; s32 at; f32 age = 0; }; // age: seconds since it was opened, or closed
@@ -90,13 +112,19 @@ struct Play {
     u32 offered = 0; // Which guildleve the levemete shows
     Battle::Self &self = battle.self;
     DamageGauge health, enemy;
-    float ready[Battle::Skills] = {}, cooldown[Battle::Skills] = {};
+    float ready[ActionBar::Size] = {}, cooldown[ActionBar::Size] = {};
     float response = 1;
     u32 used = 0;
     bool accepted = false;
-    // The bar goes by the order of his class.
-    static u32 action(u32 position) { return Armoury::work(battle.work).order[position]; }
-    static U::Sprite icon(u32 position) { return U::Sprite((battle.work == Armoury::Conjurer ? U::Stone : battle.work == Armoury::Gladiator ? U::FastBlade : U::True) + position); }
+    ActionBar &bar() { return settings.bars[battle.work]; }
+    u32 action(u32 position) {
+        unsigned id = bar().cells[position];
+        return ActionBar::owner(id) == battle.work ? ActionBar::index(id) : Battle::Skills + id;
+    }
+    static U::Sprite icon(unsigned id) {
+        unsigned w = ActionBar::owner(id);
+        return U::Sprite((w == Armoury::Conjurer ? U::Stone : w == Armoury::Gladiator ? U::FastBlade : U::True) + ActionBar::place(id));
+    }
     static U::Sprite badge(u32 work) { return work == Armoury::Conjurer ? U::Cane : work == Armoury::Gladiator ? U::Sword : U::Lance; }
     u32 slot = 0;                 // Which skill is chosen
     f32 slide = 0, said_ = 0, tip = 9; // Where its frame is on its way there, how long there has been a tip, and since it changed
@@ -108,7 +136,15 @@ struct Play {
     void keep() { if (keeps && !settings.save(settingsPath.c_str())) printf("VIEW settings cannot be written\n"); }
     f32 clock = 0, arrived = 1e9f, held[Arrows] = {}, rate = 0;
     u32 last = 0, spot = 0;
-    s32 target = -1;              // Only ever chosen with a button, and only somebody he stands next to: as Fred wants it
+    Targeting targeting;
+    s32 target = -1;
+    bool selected(int i) const { return i == Targeting::Self ? walking && hero.body : there(i); }
+    s32 marker() const {
+        if (battle.recipient == Battle::Myself) return Targeting::Self;
+        if (battle.recipient == Battle::Companion) return battle.ally.who;
+        return targeting.member == Targeting::None ? target : targeting.member;
+    }
+    s32 primary() const { return targeting.mainTarget(target); }
     f32 lost = 0, aimed_ = 9, striking = 0;     // For how long the target has been out of sight, and for how long it is the one
     f32 step = 0, full = 0, rolled = 0, flash = 1, asking = 0; // Seconds of this picture; how full the gauges are, how far the log has rolled; since a row was chosen, and since a question was asked
     f32 glide[Pages] = {};        // Where the highlight is on its way from one row to the next
@@ -117,6 +153,7 @@ struct Play {
     struct { f32 x = 0, z = 0, scale = .8f; } view; // Of the large map: what is in the middle, and metres of a point
 
     bool talking() const { return talk.who >= 0; }
+    bool gearOpen() const { return !opened.empty() && (opened.back().page == Gear || opened.back().page == Items); }
     bool charting() const { return !opened.empty() && opened.back().page == Map; }
     bool still() const { return talking() || charting(); } // He does not walk then.
     __attribute__((format(printf, 1, 2))) static std::string print(const char *how, ...) {
@@ -142,9 +179,9 @@ struct Play {
 
     // On another map, or somewhere else on this one.
     void arrive(const std::string &map, bool other) {
-        end(), target = -1, plate.clear(), opened.clear();
+        end(), letGo(), plate.clear(), opened.clear();
         health = {}, enemy = {}, response = 1, said_ = 0;
-        for (int i = 0; i < Battle::Skills; i++) ready[i] = cooldown[i] = 0;
+        for (int i = 0; i < ActionBar::Size; i++) ready[i] = cooldown[i] = 0;
         key = map, spots.clear(), arrived = other ? 0 : 1e9f;
         if (other) full = 0;
         for (u32 i = 0; i < ::map.head.spots; i++) { const f32 *s = ::map.head.spot[i]; f32 y; if (ground.at(s[0], s[2], y) && fabsf(y + 1.6f - s[1]) < 1) spots.push_back(i); }
@@ -165,27 +202,80 @@ struct Play {
 
     // The page Gear: where something is worn, which bit of Settings::worn that is, its sign, and what he has there. The names are ours.
     enum { Pieces = Slots + 2, OffHand = Slots + 1 }; // The hands come first. What is in the other one goes with the weapon.
+    u32 changing = 0;
     struct Piece { const char *place; u32 bit; U::Sprite sign; const char *name; };
+    static U::Sprite weaponIcon(u32 work) {
+        if (work >= gear.sets.size()) return badge(work);
+        const char *name = gear.sets[work].name;
+        if (!strcmp(name, "Bone Harpoon")) return U::Harpoon;
+        if (!strcmp(name, "Bronze Gladius")) return U::Gladius;
+        if (!strcmp(name, "Weathered Cane")) return U::Weathered;
+        return badge(work);
+    }
+    static U::Sprite itemIcon(u32 index, bool worn) {
+        const Piece p = piece(index);
+        if (!worn) return p.sign;
+        if (p.bit == Slots) return weaponIcon(battle.work);
+        if (p.bit == OffHand && !strcmp(p.name, "Bronze Hoplon")) return U::Hoplon;
+        if (p.bit == Cap) return U::PotHelm;
+        if (p.bit == Belt) return U::Survival;
+        return p.sign;
+    }
     static Piece piece(u32 i) {
-        const Equipment &held = gear.sets[battle.work < gear.sets.size() ? battle.work : 0];
+        static const Equipment empty{};
+        const Equipment &held = battle.work < gear.sets.size() ? gear.sets[battle.work] : empty;
         const Piece all[Pieces] = {{"Main Hand", Slots, badge(battle.work), held.name}, {"Off Hand", OffHand, U::Shield, held.count == 2 && held.other[0] ? held.other : "Empty"}, {"Head", Cap, U::Hat, "Wayfarer's Cap"}, {"Body", Coat, U::Coat, "Wayfarer's Coat"}, {"Hands", Gloves, U::Limbs, "Leather Gloves"},
                                           {"Waist", Belt, U::Belt, "Leather Belt"}, {"Legs", Trousers, U::Legs, "Cotton Trousers"}, {"Feet", Boots, U::Limbs, "Wayfarer's Boots"}};
         return all[i];
+    }
+    // The packed weapons and wardrobe are the items he owns today. A shield stays in the bag even while he carries a spear.
+    struct Owned { unsigned slot, work; const char *name; bool worn, fits; };
+    struct Bag { Owned items[Armoury::Works * 2 + Slots]; unsigned count = 0; };
+    Bag inventory() const {
+        Bag bag{};
+        for (unsigned w = 0; w < Armoury::Works && w < gear.sets.size(); ++w) {
+            const Equipment &set = gear.sets[w];
+            const bool active = battle.armed && battle.work == w;
+            bag.items[bag.count++] = {0, w, set.name, active, true};
+            if (set.count == 2 && set.other[0]) bag.items[bag.count++] = {1, w, set.other, active && battle.shieldOn, active};
+        }
+        if (hero.body) for (unsigned i = 2; i < Pieces; ++i) {
+            const Piece p = piece(i);
+            if (hero.body->wardrobe >> p.bit & 1) bag.items[bag.count++] = {i, 0, p.name, bool(settings.worn >> p.bit & 1), true};
+        }
+        return bag;
     }
     std::vector<Row> rows(Page page) const {
         static const char *const soon = "is not available yet.";
         const Settings &s = settings;
         switch (page) {
-        case Main: return {{"Attributes", "", nullptr, -1}, {"Gear", "", nullptr, -1}, {"Actions & Traits", "", nullptr, -1}, {"Point Allotment", "", soon, -1}, {"Inventory", "", soon, -1}, {"Journal", "", nullptr, -1}, {"Party", "", nullptr, -1}, {"Map", "", ui.chart.at ? nullptr : "is not here for this place.", -1},
+        case Main: return {{"Attributes", "", nullptr, -1}, {"Gear", "", nullptr, -1}, {"Actions & Traits", "", nullptr, -1}, {"Point Allotment", "", soon, -1}, {"Inventory", "", nullptr, -1}, {"Journal", "", nullptr, -1}, {"Party", "", nullptr, -1}, {"Map", "", ui.chart.at ? nullptr : "is not here for this place.", -1},
                            {"Teleport", "", nullptr, -1}, {"Return", "", nullptr, -1}, {"Support Desk", "", nullptr, -1}, {"Configuration", "", nullptr, -1}, {"Exit Game", "", nullptr, -1}};
         case Teleport: { std::vector<Row> r; for (const std::string &n : names) r.push_back({placeName(n), n == key ? "You are here" : "", nullptr, -1}); return r; }
-        case Actions: { std::vector<Row> r; for (u32 i = 0; i < Battle::Skills; i++) r.push_back({battle.skill(action(i)).name, print("Level %u", battle.skill(action(i)).level), nullptr, -1}); return r; }
+        case Actions: return {};
         case Places: { std::vector<Row> r; for (u32 i : spots) r.push_back({placed(i), square(::map.head.spot[i][0], ::map.head.spot[i][2]), nullptr, -1}); return r; }
+        case Inventory:
+        case Items: {
+            const Bag bag = inventory();
+            std::vector<Row> r;
+            for (unsigned i = 0; i < bag.count; ++i) {
+                const Owned &item = bag.items[i];
+                if (page == Items && (item.slot != changing || !item.fits)) continue;
+                r.push_back({item.name, !item.slot ? Armoury::work(item.work).name : page == Inventory ? piece(item.slot).place : "",
+                    item.fits ? nullptr : "requires a one-handed weapon.", item.worn});
+            }
+            if (page == Items) r.push_back({"Remove", "", nullptr, -1});
+            return r;
+        }
         case Gear: {
             std::vector<Row> r;
             for (u32 i = 0; i < Pieces; i++) {
                 const Piece p = piece(i);
-                if (p.bit == OffHand) { const bool on = s.worn >> Slots & 1 && gear.sets[battle.work < gear.sets.size() ? battle.work : 0].count == 2; r.push_back({p.place, on ? p.name : "Empty", "goes with the weapon in the other one.", on}); continue; }
+                if (p.bit == OffHand) {
+                    const bool can = battle.armed && battle.work < gear.sets.size() && gear.sets[battle.work].count == 2 && gear.sets[battle.work].other[0];
+                    r.push_back({p.place, battle.shieldOn ? p.name : "Empty", can ? nullptr : "requires a one-handed weapon.", battle.shieldOn});
+                    continue;
+                }
                 const bool on = s.worn >> p.bit & 1, can = p.bit == Slots || (hero.body && hero.body->wardrobe >> p.bit & 1);
                 r.push_back({p.place, !can ? "" : on ? p.name : "Empty", can ? nullptr : "can only be changed by Johnny Carbuncle.", !can || on});
             }
@@ -230,35 +320,39 @@ struct Play {
         closed.push_back(opened.back()), closed.back().age = 0;
         opened.pop_back();
         if (p == Reward) battle.leve.paid();
-        if ((p == Config || p == Support || p == Gear || p == Party) && changed) changed = false, keep();
+        if ((p == Config || p == Support || p == Gear || p == Actions || p == Party) && changed) changed = false, keep();
     }
-    // Another weapon makes him something else: one after the other, and then none. Each class has its own level.
-    void arm() {
-        const u32 all = std::min(u32(Armoury::Works), u32(gear.sets.size())), was = battle.work;
-        const bool on = settings.worn >> Slots & 1;
+    void arm(u32 work, bool wear) {
+        const u32 was = battle.work;
         remember();
-        if (!on) settings.worn |= 1u << Slots, settings.work = 0;
-        else if (settings.work + 1 < all) settings.work++;
+        if (wear) settings.worn |= 1u << Slots, settings.work = work;
         else settings.worn &= ~(1u << Slots);
         if (settings.work != was) classed();
         apply();
         if (battle.work != was) say(print("You are now a %s of level %u.", Armoury::work(battle.work).plain, self.level), Told);
     }
-    void remember() { const Settings::Grown mine = settings.grown(battle.work); mine.level = self.level, mine.exp = self.exp; }
+    void remember() { bar().learn(battle.work, self.level); const Settings::Grown mine = settings.grown(battle.work); mine.level = self.level, mine.exp = self.exp; }
     void classed() { // Makes him what the settings say, as far as fight.chr allows it.
         if (settings.work >= Armoury::Works || settings.work >= gear.sets.size()) settings.work = Armoury::Lancer;
         const Settings::Grown mine = settings.grown(settings.work);
         if (!battle.become(settings.work, mine.level, mine.exp)) battle.grow(mine.level, mine.exp);
-        slot = 0, slide = 0;
-        for (int i = 0; i < Battle::Skills; i++) ready[i] = cooldown[i] = 0;
+        battle.recipient = Battle::Automatic;
+        offHand();
+        slot = bar().next(ActionBar::Size - 1, true), slide = slot % 10;
+        for (int i = 0; i < ActionBar::Size; i++) ready[i] = cooldown[i] = 0;
     }
     void closeAll() { while (!opened.empty()) close(); }
+    void offHand() {
+        battle.shieldOn = settings.shield && battle.armed && battle.work < gear.sets.size() && gear.sets[battle.work].count == 2;
+        if (!battle.shieldOn) battle.blocked = battle.boon = 0;
+    }
     void apply() {
         cues.enabled = settings.sound, cues.second = settings.voice == 1;
         sceneryQuality = settings.scenery, eachFor = settings.half ? 2 : 1;
         if (shadows.deep != (settings.shade > 1)) shadows.deep = settings.shade > 1, shadows.forget();
         shadows.on = settings.shade > 0, creases.turn(settings.creases), focus.on = settings.blur, focus.moves = settings.motion, swinging = settings.swing;
         hero.worn = settings.worn & Dressed, battle.armed = settings.worn >> Slots & 1, battle.ally.with = settings.party;
+        offHand();
         if (!battle.armed && battle.drawn) battle.put(), letGo();
         if (people.away == settings.people) end(), letGo();
         people.away = !settings.people;
@@ -273,10 +367,11 @@ struct Play {
         case Main: {
             const std::string &t = all[at].text;
             if (t == "Attributes") open(Attributes);
-            else if (t == "Gear") open(Gear);
+            else if (t == "Inventory") open(Inventory);
+            else if (t == "Gear") gearAngle = 0, open(Gear);
             else if (t == "Journal") open(Journal);
             else if (t == "Party") open(Party);
-            else if (t == "Actions & Traits") open(Actions, slot);
+            else if (t == "Actions & Traits") category = battle.work, section = column = carrying = 0, notice = nullptr, open(Actions);
             else if (t == "Map") { const f32 *p = walking ? hero.at : camera.eye; view.x = p[0], view.z = p[2], view.scale = .5f, open(Map); }
             else if (t == "Teleport") { s32 n = 0; for (u32 i = 0; i < names.size(); i++) if (names[i] == key) n = i; open(Teleport, n); }
             else if (t == "Return") open(Return, 1);
@@ -289,13 +384,34 @@ struct Play {
             if (names[at] == key) { if (!spots.empty()) open(Places); }
             else say("Teleporting to " + all[at].text + "...", Told), wish = {Wish::Travel, u32(at)};
             break;
-        case Actions: slot = at, close(); break;
-        case Gear:
-            if (piece(at).bit == Slots && (battle.fighting() || battle.engaged >= 0 || battle.blow >= 0 || battle.fallen)) return say("Not in the middle of a fight.", Told);
-            changed = true;
-            if (piece(at).bit == Slots) { arm(); break; }
-            settings.worn ^= 1u << piece(at).bit, apply();
+        case Actions: break;
+        case Inventory: {
+            const Owned item = inventory().items[at];
+            if (item.slot < 2 && (battle.fighting() || battle.engaged >= 0 || battle.blow >= 0 || battle.fallen)) return say("Not in the middle of a fight.", Told);
+            changing = item.slot, gearAngle = 0;
+            open(Gear, changing);
+            open(Items, changing ? 0 : item.work);
             break;
+        }
+        case Gear:
+            if (piece(at).bit >= Slots && (battle.fighting() || battle.engaged >= 0 || battle.blow >= 0 || battle.fallen)) return say("Not in the middle of a fight.", Told);
+            changing = at;
+            open(Items, all[at].on ? (changing ? 0 : battle.work) : rows(Items).size() - 1);
+            break;
+        case Items: {
+            const u32 bit = piece(changing).bit;
+            const bool wear = u32(at) + 1 < all.size();
+            if (bit >= Slots && (battle.fighting() || battle.engaged >= 0 || battle.blow >= 0 || battle.fallen)) return say("Not in the middle of a fight.", Told);
+            if (bit == OffHand) {
+                if (wear != battle.shieldOn) settings.shield = wear, changed = true, offHand();
+            } else if (wear != bool(settings.worn >> bit & 1) || (wear && bit == Slots && u32(at) != battle.work)) {
+                changed = true;
+                if (bit == Slots) arm(at, wear);
+                else settings.worn ^= 1u << bit, apply();
+            }
+            close();
+            break;
+        }
         case Party:
             settings.party ^= 1, changed = true, apply();
             say(std::string(Battle::Ally::first()) + (settings.party ? " walks with you." : " stays behind."), Told);
@@ -320,7 +436,7 @@ struct Play {
         case Quit: close(); if (at == 0) wish = {Wish::End}; break;
         case Config:
             if (at < 2) { change(page, at, 1); break; }
-            if (at == 14) { const Settings old = settings; settings = Settings(); u32 n; const Settings::His *mine = Settings::his(n); for (u32 i = 0; i < n; i++) settings.*mine[i].what = old.*mine[i].what; }
+            if (at == 14) { const Settings old = settings; settings = Settings(); for (unsigned w = 0; w < Armoury::Works; ++w) settings.bars[w] = old.bars[w]; u32 n; const Settings::His *mine = Settings::his(n); for (u32 i = 0; i < n; i++) settings.*mine[i].what = old.*mine[i].what; }
             else { u32 n; bool &is = settings.*Settings::entries(n)[at - 2].what; is = !is; } // They stand in the same order.
             changed = true, apply();
             break;
@@ -333,7 +449,7 @@ struct Play {
             u32 &value = at == 0 ? settings.shade : settings.scenery;
             value = (value + 3 + by) % 3, changed = true, flash = 0, apply();
         } else if (page == Config && at < 14) choose(page, at);
-        if (page == Gear || page == Party) return choose(page, at);
+        if (page == Party) return choose(page, at);
         if (page != Support) return;
         if (at == 0) wish = {Wish::Land};
         if (at == 1 && sky) sky.turn(by * .25f);
@@ -389,33 +505,186 @@ struct Play {
         lost = 0;
         if (i != target) {
             target = i, aimed_ = striking = 0, enemy = {};
-            if (i >= 0) cues.play(Cues::Target);
+            if (i == Targeting::Self) targeting.locked = false;
+            if (i != Targeting::None) cues.play(Cues::Target);
         }
     }
-    void letGo() { aimAt(-1), battle.engaged = -1; }
-    f32 aside(s32 i) const { const Person &p = crowd.people[i]; return fabsf(Person::wrap(atan2f(p.at[0] - hero.at[0], p.at[2] - hero.at[2]) - hero.yaw)); } // How far he would have to turn
-    // Among those he stands next to: whoever is nearest in front of him, or with by the next one to the left or the right on the screen.
-    void aim(int by) {
-        f32 now = 640, best = 1e9f, x, y, z;
-        if (by && there(target) && onScreen(crowd.people[target], x, y, z)) now = x;
-        s32 to = -1;
-        for (const Seen &s : seen) {
-            const s32 i = s.p - crowd.people.data();
-            if (s.p == &hero || s.p->holder || !there(i) || dead(i) || i == (by ? target : -1) || away(i) > (beast(i) ? (battle.work == Armoury::Conjurer ? Armoury::SpellRange : Far) : by ? Reach : Near) || (battle.drawn && !beast(i)) || (!by && aside(i) > 2) || !onScreen(*s.p, x, y, z)) continue;
-            const f32 d = by ? (x - now) * by : away(i) * (1 + .5f * aside(i)) - (beast(i) && battle.foes[Battle::of(i)].state == Battle::Angry ? 6 : 0);
-            if (d < 0 || d >= best) continue;
-            best = d, to = i;
+    void letGo() { targeting = {}, battle.recipient = Battle::Automatic, aimAt(-1), battle.engaged = -1; }
+    void restore() {
+        targeting.member = Targeting::None;
+        if (targeting.focus == Targeting::Enemy) {
+            const int old = targeting.finish();
+            aimAt(selected(old) && !dead(old) ? old : -1);
+            if (target < 0) targeting.locked = false;
         }
-        if (to >= 0) aimAt(to);
+        battle.recipient = Battle::Automatic;
+    }
+    void aim(int by) {
+        float now = 640, x, y, z;
+        if (by && onScreen(there(target) ? crowd.people[target] : hero, x, y, z)) now = x;
+        TargetOrder order{by, by ? target : Targeting::None, now};
+        TargetOrder fallback{0, Targeting::None, now};
+        for (const Seen &s : seen) {
+            if (s.p == &hero || s.p->holder) continue;
+            const s32 i = s.p - crowd.people.data();
+            if (!there(i) || dead(i) || !onScreen(*s.p, x, y, z)) continue;
+            if (targeting.focus == Targeting::Enemy && !beast(i)) continue;
+            if (part(i) == Crowd::Friend && !battle.helped()) continue;
+            const float distance = away(i), height = s.p->at[1] - hero.at[1];
+            if (distance * distance + height * height > TargetOrder::range * TargetOrder::range) continue;
+            if (by) {
+                order.consider(i, x);
+                if (target == Targeting::None) fallback.confirm(i, distance, 1);
+            } else {
+                const float forward = (s.p->at[0] - hero.at[0]) * sinf(hero.yaw) + (s.p->at[2] - hero.at[2]) * cosf(hero.yaw);
+                order.confirm(i, distance, distance > 0 ? forward / distance : 1);
+            }
+        }
+        if (order.choice >= 0 && !(order.wrapped && target == Targeting::None)) aimAt(order.choice);
+        else if (targeting.focus == Targeting::Field)
+            aimAt(fallback.choice >= 0 ? fallback.choice : Targeting::Self);
     }
     static void chest(const Person &p, f32 *to) { to[0] = p.at[0], to[1] = p.at[1] + p.body->tall * p.size * .56f, to[2] = p.at[2]; }
 
     void useSkill() {
-        used = slot, response = 0, accepted = battle.use(action(slot));
+        used = slot, response = 0, accepted = battle.use(action(slot), Battle::of(target));
         if (!accepted) cues.play(Cues::Refused);
     }
 
-    // The buttons that are down. Those with arrows go on by themselves when they are held.
+    // The list remembers its class and row while the cursor is on the bar.
+    unsigned category = 0, section = 0, column = 0, carrying = 0, origin = 0, originalColumn = 0;
+    const char *notice = nullptr;
+    static unsigned library(unsigned work, unsigned row) {
+        // The icon order in a save differs from the order in which a gladiator learns.
+        static const unsigned order[] = {0, 3, 2, 4, 1};
+        return work * Armoury::Skills + (work == Armoury::Gladiator ? order[row] : row) + 1;
+    }
+    bool available(unsigned id) {
+        const unsigned w = ActionBar::owner(id);
+        return ActionBar::compatible(battle.work, id) &&
+            (w == battle.work ? self.level : settings.grown(w).level) >= ActionBar::skill(id).level;
+    }
+    void editActions(unsigned fresh) {
+        notice = nullptr;
+        if (fresh & No) {
+            if (!carrying) return close();
+            section = origin, column = originalColumn, carrying = 0;
+            return;
+        }
+        if (fresh & (Up | Down)) {
+            const unsigned first = carrying ? 5 : 0, count = 8 - first;
+            section = first + (section - first + (fresh & Down ? 1 : count - 1)) % count;
+        }
+        if (fresh & (Left | Right)) {
+            if (section < 5) category = (category + (fresh & Right ? 1 : Armoury::Works - 1)) % Armoury::Works;
+            else column = (column + (fresh & Right ? 1 : 9)) % 10;
+        }
+        if (!(fresh & Yes)) return;
+        if (battle.fighting() || battle.engaged >= 0 || battle.blow >= 0) {
+            notice = "Finish the fight before changing actions.";
+            return;
+        }
+        if (section < 5) {
+            const unsigned id = library(category, section);
+            if (!available(id)) { notice = "This action is unavailable."; return; }
+            carrying = id, origin = section, originalColumn = column;
+            unsigned pos = bar().find(id);
+            if (pos == ActionBar::Size) pos = bar().find(0);
+            section = 5 + pos / 10, column = pos % 10;
+            return;
+        }
+        const unsigned pos = (section - 5) * 10 + column;
+        const unsigned here = bar().cells[pos];
+        if (!carrying && !here) return;
+        if (!carrying && ActionBar::owner(here) == battle.work) {
+            carrying = here, origin = section, originalColumn = column;
+            return;
+        }
+        if (!bar().put(battle.work, self.level, carrying, pos)) {
+            notice = here && ActionBar::owner(here) == battle.work ? "Class actions may only be moved." : "Replace an additional action first.";
+            return;
+        }
+        battle.recipient = Battle::Automatic;
+        slot = carrying ? pos : bar().next(pos, true);
+        slide = slot % 10, tip = 0, changed = true;
+        for (int i = 0; i < ActionBar::Size; ++i) ready[i] = cooldown[i] = 0;
+        notice = carrying ? "Action set." : "Action removed.";
+        carrying = 0;
+    }
+    void drawActions() {
+        window(110, 84, 1060, 560, "Actions & Traits");
+        auto label = [&](int x, int y, const char *text) {
+            ui.put(U::Star, x, y - 15);
+            ui.text(U::Small, x + 24, y, text, Gold, Slant);
+            ui.across(x, y + 9, 486, 1, 0xf0e8b890u, 0xf0e8b830u);
+        };
+        ui.put(badge(battle.work), 132, 94, 36, 36);
+        ui.text(U::Small, 180, 119, print("%s   Level %u", self.work, self.level).c_str(), White);
+        ui.right(U::Small, 1144, 119, print("Additional Actions    %u / %u", bar().extras(battle.work), ActionBar::limit(self.level)).c_str(), Gold);
+        panel(132, 142, 486, 42);
+        ui.put(badge(category), 149, 147, 30, 30);
+        ui.centred(U::Small, 375, 170, print("<   %s   Lv. %u   >", Armoury::work(category).name,
+            category == battle.work ? self.level : settings.grown(category).level).c_str(), Gold);
+        for (unsigned i = 0; i < 5; ++i) {
+            const unsigned id = library(category, i), at = bar().find(id);
+            const auto &a = ActionBar::skill(id);
+            const int y = 194 + 48 * i;
+            if (!(i % 2)) ui.fill(132, y, 486, 46, 0xbfc6ff19u);
+            if (section == i) {
+                ui.framed(U::Row, 129, y - 1, 492, 48, 10, 10, 10, 10);
+                cursor(135, y + 22);
+            }
+            const bool can = available(id);
+            ui.put(icon(id), 152, y + 3, 40, 40, can ? ~0u : 0x707080ffu);
+            ui.text(U::Small, 207, y + 30, a.name, can ? White : Grey);
+            ui.right(U::Small, 501, y + 30, print("Lv. %u", a.level).c_str(), Pale);
+            if (at < ActionBar::Size) ui.right(U::Small, 604, y + 30, print("%u - %u", at / 10 + 1, at % 10 + 1).c_str(), Gold);
+        }
+        label(132, 466, "Traits");
+        for (unsigned i = 0; i < 2; ++i) {
+            const auto &t = Armoury::trait(battle.work, i);
+            const int y = 504 + i * 36;
+            ui.text(U::Small, 144, y, print("%u", t.level).c_str(), Gold);
+            ui.text(U::Small, 180, y, t.name, self.level >= t.level ? White : Grey);
+            ui.right(U::Small, 610, y, t.effect, self.level >= t.level ? Green : Grey);
+        }
+        label(660, 164, "Action Bar Layout");
+        unsigned selected = carrying ? carrying : section < 5 ? library(category, section) : 0;
+        for (unsigned r = 0; r < 3; ++r) {
+            const int y = 188 + 50 * r;
+            ui.right(U::Small, 679, y + 29, print("%u", r + 1).c_str(), Gold);
+            for (unsigned c = 0; c < 10; ++c) {
+                const int x = 688 + c * 46;
+                const unsigned id = bar().cells[r * 10 + c];
+                panel(x, y, 44, 44);
+                if (id) ui.put(icon(id), x, y, 44, 44);
+                if (r + 5 == section && c == column) {
+                    ui.put(U::Select, x - 6, y - 8, 56, 60);
+                    if (!carrying) selected = id;
+                }
+            }
+        }
+        panel(660, 350, 486, 222);
+        if (selected) {
+            const auto &a = ActionBar::skill(selected);
+            const unsigned w = ActionBar::owner(selected);
+            ui.put(icon(selected), 676, 364, 48, 48);
+            ui.text(U::Small, 740, 384, a.name, White);
+            ui.text(U::Small, 740, 409, print("%s   Level %u", Armoury::work(w).name, a.level).c_str(), Gold);
+            ui.text(U::Small, 678, 443, print("Cast %.0fs     Recast %.0fs     %u TP     %u MP", a.mp ? a.lands / 30 : 0.f, a.again, a.tp, a.mp).c_str(), Gold);
+            int y = 475;
+            for (const auto &line : ui.lines(U::Small, a.what, 444)) ui.text(U::Small, 678, y, line.c_str(), Pale), y += 20;
+            const char *status = !ActionBar::compatible(battle.work, selected) ? "Incompatible with current class" :
+                !available(selected) ? "Not yet learned" : w == battle.work ? "Class action" : "Additional action";
+            ui.text(U::Small, 678, 556, status, available(selected) ? Gold : Red);
+        } else ui.text(U::Small, 678, 391, "Empty slot", Grey);
+        ui.text(U::Small, 142, 590, notice ? notice : carrying ? "Choose a destination on the bar." : "Traits apply to your current class.", Gold);
+        ui.put(U::Cross, 142, 605, 22, 22);
+        ui.text(U::Small, 172, 622, carrying ? "Place or swap" : section < 5 ? "Choose action" : !selected ? "Empty" : ActionBar::owner(selected) == battle.work ? "Move action" : "Remove additional", White);
+        ui.put(U::Circle, 390, 605, 22, 22);
+        ui.text(U::Small, 420, 622, carrying ? "Cancel" : "Back", White);
+        ui.text(U::Small, 678, 622, section < 5 ? "Left / Right   Change class list" : "Left / Right   Choose slot", Pale);
+    }
     void press(u32 down, f32 seconds) {
         u32 fresh = down & ~last;
         for (int i = 0; i < Arrows; i++) {
@@ -430,14 +699,14 @@ struct Play {
         }
         const bool preview = !opened.empty() && opened.back().page == Support && opened.back().at >= 4 && (fresh & (Left | Right | Yes));
         if (fresh & No) {
-            if (!opened.empty() || talking() || there(target) || battle.drawn)
+            if (!opened.empty() || talking() || selected(marker()) || battle.drawn || battle.recipient != Battle::Automatic)
                 cues.play(!opened.empty() && opened.back().page == Main ? Cues::closing(settings.closeSound) : Cues::Back);
         }
         else if ((fresh & Menu) && !talking()) cues.play(opened.empty() ? Cues::Menu : Cues::closing(settings.closeSound));
         else if (preview) { /* The selected sound plays alone in change(). */ }
         else if (fresh & Chart) cues.play(charting() ? Cues::Back : Cues::Accept);
-        else if ((fresh & Yes) && (talking() || !opened.empty() || (there(target) && battle.engaged < 0))) cues.play(Cues::Accept);
-        else if ((fresh & (Up | Down | Left | Right)) && (!opened.empty() || (talking() && choosing()) || (battle.drawn && (fresh & (Left | Right))))) cues.play(Cues::Move);
+        else if ((fresh & Yes) && (talking() || !opened.empty() || (selected(target) && battle.engaged < 0))) cues.play(Cues::Accept);
+        else if ((fresh & (Up | Down | Left | Right)) && (!opened.empty() || (talking() && choosing()) || (targeting.focus == Targeting::Bar && (fresh & (Left | Right))))) cues.play(Cues::Move);
         if (talking()) {
             const bool all = talk.shown >= letters();
             if (choosing()) {
@@ -457,39 +726,112 @@ struct Play {
         if (!opened.empty()) {
             const Page page = opened.back().page;
             if (fresh & Menu) { closeAll(); return; }
+            if (page == Actions) return editActions(fresh);
             if (fresh & No) return close();
             if (page == Attributes || page == Map) { if (fresh & (Yes | (page == Map ? u32(Chart) : 0u))) close(); return; }
             const s32 n = rows(page).size(), extra = page == Main && there(target) && walking ? 1 : 0; // The first one is what can be done with the target.
             s32 &at = opened.back().at;
             if (!n) return;
             at = std::max(-extra, std::min(at, n - 1));
+            if (page == Gear) {
+                // Head and feet join the two columns at the top and bottom.
+                static const int across[Pieces] = {1, 0, 2, 4, 3, 6, 5, 7};
+                static const int above[Pieces] = {2, 2, 7, 0, 1, 3, 4, 5};
+                static const int below[Pieces] = {3, 4, 0, 5, 6, 7, 7, 2};
+                if (fresh & (Left | Right)) at = at == 2 ? (fresh & Left ? 0 : 1) : at == 7 ? (fresh & Left ? 5 : 6) : across[at];
+                if (fresh & Up) at = above[at];
+                if (fresh & Down) at = below[at];
+                if (fresh & Yes) choose(page, at);
+                return;
+            }
             if (fresh & Up) at = at <= -extra ? n - 1 : at - 1;
             if (fresh & Down) at = at >= n - 1 ? -extra : at + 1;
             if (fresh & Yes) { if (at < 0) meet(); else choose(page, at); }
             else if (fresh & (Left | Right)) change(page, at, fresh & Right ? 1 : -1);
             return;
         }
+        if (fresh & (Menu | Chart | Fly)) restore();
         if (fresh & Menu) return hidden = false, open(Main, there(target) && walking ? -1 : 0);
         if (fresh & Chart && ui.chart.at) return hidden = false, choose(Main, 7);
-        if (fresh & Fly) wish = {Wish::Land};
-        if (fresh & No) { if (battle.engaged >= 0) battle.engaged = -1; else if (target >= 0) letGo(); else if (battle.drawn && !battle.fighting()) battle.draw(false); }
+        if (fresh & Fly) { wish = {Wish::Land}; return; }
         if (!walking) { if (fresh & Yes && ::map.head.spots) spot = (spot + 1) % ::map.head.spots, wish = {Wish::Go, spot}; return; }
-        if (fresh & Arm) { if (!battle.can()) say(battle.armed ? "You have no weapon." : "You carry no weapon. Put one on under Gear.", Told); else { battle.draw(!battle.drawn); if (battle.drawn && there(target) && !beast(target)) letGo(); } }
-        if (battle.drawn) { // Left and right go through the skills then, and up and down through the enemies.
-            if (fresh & (Left | Right)) slot = (slot + (fresh & Right ? 1 : Battle::Skills - 1)) % Battle::Skills, tip = 0;
-            if (fresh & (Up | Down)) { if (there(target)) aim(fresh & Up ? 1 : -1); else aim(0); if (battle.engaged >= 0 && beast(target)) battle.engage(Battle::of(target)); }
-        } else if (fresh & (Left | Right) && there(target)) aim(fresh & Right ? 1 : -1);
-        if (fresh & Yes) {
-            if (battle.drawn && (battle.engaged >= 0 || (battle.skill(action(slot)).rules & Armoury::Heal))) { useSkill(); }
-            else if (there(target)) meet();
-            else { aim(0); if (battle.drawn && target < 0) useSkill(); }
+        if (fresh & No) {
+            if (targeting.member != Targeting::None || targeting.focus == Targeting::Enemy || battle.recipient != Battle::Automatic) restore();
+            else if (targeting.focus == Targeting::Bar) targeting.focus = Targeting::Field;
+            else if (selected(target) || battle.foe()) letGo();
+            else if (battle.drawn && !battle.fighting()) battle.draw(false);
+            return;
         }
+        if (fresh & Lock) {
+            if (battle.recipient == Battle::Automatic && selected(target)) targeting.toggle(target);
+            return;
+        }
+        if (fresh & Arm) {
+            if (!battle.can()) return say(battle.armed ? "You have no weapon." : "You carry no weapon. Put one on under Gear.", Told);
+            restore();
+            battle.draw(!battle.drawn);
+            targeting.focus = battle.drawn ? Targeting::Bar : Targeting::Field;
+            return;
+        }
+        if (targeting.focus == Targeting::Enemy) {
+            if (fresh & (Left | Right)) aim(fresh & Right ? 1 : -1);
+            else if (fresh & Yes) { useSkill(); if (accepted) restore(); }
+            return;
+        }
+        if (fresh & (Up | Down)) {
+            const int mate = battle.ally.with && battle.friend_() ? battle.ally.who : Targeting::None;
+            if (targeting.focus == Targeting::Bar && (battle.skill(action(slot)).rules & Armoury::Heal)) {
+                if (battle.castingCure()) return;
+                const int current = battle.recipient == Battle::Automatic ? Targeting::None :
+                                    battle.recipient == Battle::Myself ? Targeting::Self : mate;
+                battle.recipient = Targeting::party(current, mate, fresh & Down) == Targeting::Self ? Battle::Myself : Battle::Companion;
+                cues.play(Cues::Target);
+            } else {
+                targeting.browse(target, mate, fresh & Down);
+                cues.play(Cues::Target);
+            }
+            return;
+        }
+        if (fresh & (Left | Right)) {
+            targeting.member = Targeting::None;
+            battle.recipient = Battle::Automatic;
+            if (targeting.focus == Targeting::Bar) slot = bar().next(slot, fresh & Right), tip = 0;
+            else aim(fresh & Right ? 1 : -1);
+            return;
+        }
+        if (!(fresh & Yes)) return;
+        if (targeting.member != Targeting::None) {
+            const int member = targeting.decide();
+            if (member == Targeting::Self || (there(member) && member == battle.ally.who && battle.ally.with)) {
+                if (member != target) targeting.locked = false;
+                aimAt(member);
+            }
+            return;
+        }
+        if (battle.recipient != Battle::Automatic) return useSkill();
+        if (targeting.focus == Targeting::Bar) {
+            const auto rules = battle.skill(action(slot)).rules;
+            if (rules & Armoury::Heal) {
+                if (!battle.castingCure()) battle.recipient = target == battle.ally.who && target >= 0 ? Battle::Companion : Battle::Myself;
+            } else if (rules & Armoury::Alone) useSkill();
+            else {
+                targeting.preview(target);
+                if (!beast(target) || dead(target)) aimAt(-1), aim(0);
+                if (target < 0) restore(), say("You have no target.", Told);
+            }
+        } else if (target == Targeting::Self) {
+            if (!battle.drawn) battle.draw(true);
+            if (battle.drawn) targeting.focus = Targeting::Bar;
+        } else if (there(target)) meet();
+        else aim(0);
     }
     void meet() {
         if (beast(target)) {
             if (!battle.can()) return say(battle.armed ? "You have no weapon." : "You carry no weapon. Put one on under Gear.", Told);
             closeAll();
-            return battle.engage(Battle::of(target));
+            battle.engage(Battle::of(target));
+            if (battle.foe()) targeting.focus = Targeting::Bar;
+            return;
         }
         if (away(target) > Reach) return say(std::string(called(target)) + " is too far away.", Told);
         begin(target);
@@ -538,7 +880,7 @@ struct Play {
             const Seen &s = seen[k];
             const bool him = s.p == &hero;
             if (s.p->holder) continue; // That is a weapon.
-            const s32 i = him ? -1 : s32(s.p - crowd.people.data());
+            const s32 i = him ? Targeting::Self : s32(s.p - crowd.people.data());
             const bool wild = !him && beast(i);
             if (wild && dead(i)) continue;
             f32 x, y, z;
@@ -555,7 +897,7 @@ struct Play {
                 }
                 ui.deepness = 0;
             }
-            if (!settings.names && (him || i != target)) continue;
+            if (!settings.names && i != marker() && i != target) continue;
             if (!him) there_[i] = true, plate[i] = fminf(1, plate[i] + step / .3f); // They come and go softly.
             const f32 much = fminf(1, (Sight + 6 - far) / 6) * (i == target || !talking() ? 1 : .35f) * (him ? 1 : plate[i]);
             const char *name = him ? self.name : called(i);
@@ -565,7 +907,7 @@ struct Play {
             ui.deepness = i == target ? 0 : z, ui.grown = fmaxf(.62f, fminf(1, 1.12f - far * .022f));
             const U::Size size = ui.grown > .92f ? U::Middle : U::Small;
             ui.grown = size == U::Middle ? 1 : fminf(1, ui.grown * 1.19f);
-            if (i == target && i >= 0) ui.grown *= 1 + .22f * (1 - soft(aimed_ / .25f)); // It jumps when he is aimed at.
+            if (i == target) ui.grown *= 1 + .22f * (1 - soft(aimed_ / .25f)); // It jumps when he is aimed at.
             x = floorf(x + .5f), y = floorf(y);
             ui.centred(size, x, y - (him ? 7 : 0), name, faded(i == target && !him && !wild ? 0xb4ffc4ffu : own, much), Slant, 1);
             if (signed_) { const f32 s = 17 * ui.grown; ui.put(U::Leve, x - ui.wide(size, name, 1) * .5f - s - 5, y - (him ? 7 : 0) - s + 3, s, s, faded(~0u, much)); }
@@ -579,8 +921,9 @@ struct Play {
 
     void aimedAt() {
         shine.who = nullptr;
-        if (!there(target)) return;
-        const Person &p = crowd.people[target];
+        const int who = marker();
+        if (!selected(who)) return;
+        const Person &p = who == Targeting::Self ? hero : crowd.people[who];
         shine.who = &p;
         const f32 beat = .5f + .5f * sinf(clock * 7), first = expf(-fabsf(aimed_ - .2f) * 6);
         const f32 calm = talking() ? 1 - soft(talk.age / .22f) : 1;
@@ -595,7 +938,7 @@ struct Play {
         const f32 in = soft(aimed_ / .16f) * calm;
         for (int i = 0; i < 3; i++) {
             const f32 angle = 3.1415927f + i * 2.0943951f;
-            if (striking == 0) {
+            if (striking == 0 || who != target) {
                 const f32 a = angle + 4.2f * aimed_, d = size * (1.6f - .6f * in);
                 const f32 x = sx + sinf(a) * d, y = sy - cosf(a) * d;
                 ui.turned(U::Horn, x, y, a - 3.1415927f, d / 22, faded(~0u, in));
@@ -701,11 +1044,23 @@ struct Play {
     }
     void mates() { // Those who walk together, on the right below
         const Person *p = battle.friend_();
-        if (!p || !battle.ally.with || !walking || people.away) return;
+        if (!walking || people.away) return;
+        if (!p || !battle.ally.with) {
+            if (targeting.member == Targeting::Self) ui.right(U::Small, 1240, 576, "Self", Gold, Slant);
+            else if (battle.recipient != Battle::Automatic)
+                ui.right(U::Small, 1240, 576, battle.recipient == Battle::Myself ? "Self" : "Unavailable", battle.recipient == Battle::Myself ? Gold : Red, Slant);
+            return;
+        }
         const struct { const char *name; s32 hp, most, mp; bool down; } all[] = {{self.name, self.hp, self.mostHp, self.mp, battle.fallen}, {Battle::Ally::name(), battle.ally.hp, battle.ally.most, battle.ally.mp, battle.ally.fallen}};
         ui.across(996, 556, 258, 90, 0x08080c20u, 0x08080ca0u);
         for (int i = 0; i < 2; i++) {
             const f32 b = 576 + 42 * i;
+            if (battle.recipient != Battle::Automatic || battle.castingCure()) {
+                if (i == int(battle.cureAlly())) ui.right(U::Small, 1240, b, "Cure", i && !battle.canCureAlly() ? Red : Gold, Slant);
+            } else if (targeting.member == (i ? battle.ally.who : Targeting::Self))
+                ui.right(U::Small, 1240, b, "Confirm", Gold, Slant);
+            else if (target == (i ? battle.ally.who : Targeting::Self))
+                ui.right(U::Small, 1240, b, "Target", Gold, Slant);
             ui.text(U::Small, 1010, b, all[i].name, all[i].down ? Red : White, Slant, 1);
             thin(1010, b + 8, 120, f32(all[i].hp) / all[i].most, 0xf0a4acffu), thin(1144, b + 8, 96, 1, 0x9cc4f4ffu);
             ui.right(U::Small, 1130, b + 25, print("%d", all[i].hp).c_str(), Pale, Slant), ui.right(U::Small, 1240, b + 25, print("%d", all[i].mp).c_str(), Pale, Slant);
@@ -773,6 +1128,20 @@ struct Play {
         ui.text(U::Small, 1206, 61, print("%02d:%02d", int(sky.hour), int(sky.hour * 60) % 60).c_str(), White, Slant, 1);
     }
     void aimed() {
+        if (targeting.member != Targeting::None) {
+            const bool myself = targeting.member == Targeting::Self;
+            ui.put(U::Swoosh, 1052, 456, 226, 18);
+            ui.text(U::Middle, 1080, 450, myself ? self.name : Battle::Ally::name(), Green, Slant, 1);
+            ui.text(U::Small, 1080, 474, "Confirm", Gold, Slant);
+            return;
+        }
+        if (target == Targeting::Self && selected(target)) {
+            ui.put(U::Swoosh, 1052, 456, 226, 18);
+            ui.text(U::Middle, 1080, 450, self.name, Green, Slant, 1);
+            thin(1080, 458, 174, f32(self.hp) / self.mostHp, 0xf0a4acffu, 1);
+            ui.text(U::Small, 1080, 480, "Self", Pale, Slant);
+            return;
+        }
         if (!there(target)) return;
         const f32 in = soft(aimed_ / .25f);
         ui.way.much = in, ui.way.right = 70 * (1 - in);
@@ -791,7 +1160,7 @@ struct Play {
                 ui.put(near ? U::Ready : U::Distant, 953, 450, 25, 11);
                 ui.put(U::Weapon, 1228, 418, 27, 23);
             }
-            ui.right(U::Small, 1254, 454, "Target", Pale, Slant);
+            ui.right(U::Small, 1254, 454, targeting.focus == Targeting::Enemy ? "Confirm" : targeting.locked ? "Locked" : "Target", Pale, Slant);
             if (f.flash < .25f) ui.fill(981, 451, 212 * full_, 6, faded(~0u, 1 - f.flash / .25f));
             if (walking) {
                 const char *what = f.dazed > 0 ? "Dazed" : striking > 0 ? near ? "Fighting" : "Go nearer" : "Attack";
@@ -828,16 +1197,20 @@ struct Play {
         if (battle.fresh || carries != settings.leve) battle.fresh = false, settings.leve = carries, remember(), keep();
         if (l.state == Leve::Lost && l.since > 4) cues.play(Cues::Back), battle.leve.again();
         if (l.state == Leve::Won && l.since > 4 && !talking() && opened.empty() && !battle.fallen) open(Reward);
-        if (const Battle::Foe *f = battle.foe()) aimAt(f->who);
+        if ((!battle.drawn || battle.fallen) && targeting.focus != Targeting::Field) restore(), targeting.focus = Targeting::Field;
+        if (battle.fallen) letGo();
+        if (targeting.focus == Targeting::Enemy && targeting.original >= 0 && (!there(targeting.original) || dead(targeting.original)))
+            targeting.original = -1, targeting.locked = false;
         tip += step, response += step;
-        slide += (slot - slide) * (1 - expf(-26 * step));
-        said_ = fmaxf(0, fminf(.22f, said_ + (battle.drawn ? step : -1.4f * step)));
+        slide += (slot % 10 - slide) * (1 - expf(-26 * step));
+        said_ = fmaxf(0, fminf(.22f, said_ + (battle.drawn && targeting.focus != Targeting::Field ? step : -1.4f * step)));
         health.update(float(self.hp) / self.mostHp, step);
         if (there(target) && beast(target)) {
             const Battle::Foe &f = battle.foes[Battle::of(target)];
             enemy.update(float(f.hp) / f.most, step);
         }
-        for (u32 i = 0; i < Battle::Skills; i++) {
+        for (u32 i = 0; i < ActionBar::Size; i++) {
+            if (!bar().cells[i]) continue;
             ready[i] = fmaxf(0, ready[i] - step);
             if (cooldown[i] > 0 && battle.again[action(i)] <= 0 && battle.drawn) {
                 ready[i] = .38f;
@@ -877,11 +1250,11 @@ struct Play {
         };
         for (const Hits::Layer &layer : ui.layers) {
             if (layer.set < Battle::Skills) show(layer, battle.light[layer.set], layer.where ? nullptr : &hero);
-            if (layer.set < Hits::Spell || battle.work != Armoury::Conjurer) continue;
+            if (layer.set < Hits::Spell) continue;
             const u32 i = layer.set - Hits::Spell;
             const Battle::Light &light = battle.spells[i];
             if (!light.landed || light.frame >= 64) continue;
-            const u32 rules = battle.skill(i).rules;
+            const u32 rules = Armoury::skill(Armoury::Conjurer, i).rules;
             // Offensive spells stay where they landed. A ward or a cure moves with its recipient.
             if ((rules & Armoury::Heal) && battle.curingAlly) {
                 if (battle.helped()) show(layer, light, battle.friend_());
@@ -962,16 +1335,17 @@ struct Play {
         ui.across(486, 636, 446, 1, 0xf0e8b8a0u, 0xf0e8b820u);
         for (int i = 9; i >= 0; i--) {
             const f32 cx = x + gap * i;
-            const bool has = i < Battle::Skills;
+            const int pos = slot / 10 * 10 + i;
+            const bool has = bar().cells[pos] != 0;
             ui.disc(cx, y, 21, 3, 0x100e14a0u);
             ui.grown = .8f;
             if (has) {
-                const Battle::Skill &s = battle.skill(action(i));
-                const char *wrong = battle.wrong(action(i));
+                const Battle::Skill &s = battle.skill(action(pos));
+                const char *wrong = battle.wrong(action(pos), Battle::of(target));
                 const Colour tint = !wrong || !*wrong ? ~0u : 0x727980ffu;
-                ui.put(icon(i), cx - 22, y - 22, tint);
-                if (battle.again[action(i)] > 0) {
-                    const float progress = 1 - battle.again[action(i)] / s.again;
+                ui.put(icon(bar().cells[pos]), cx - 22, y - 22, tint);
+                if (battle.again[action(pos)] > 0) {
+                    const float progress = 1 - battle.again[action(pos)] / s.again;
                     ui.disc(cx, y, 17, 3, 0x000000a8u);
                     // Sweep a narrow rim clockwise from twelve. Keep the seconds legible in the centre.
                     float dx = 0, dy = -1;
@@ -983,13 +1357,13 @@ struct Play {
                                 {0x82c8ef90u, 0xffedbaffu, 0x82c8ef90u, 0xffedbaffu});
                         dx = nx, dy = ny;
                     }
-                    ui.grown = 1, ui.centred(U::Small, cx, y + 5, print("%.0f", ceilf(battle.again[action(i)])).c_str(), White), ui.grown = .8f;
+                    ui.grown = 1, ui.centred(U::Small, cx, y + 5, print("%.0f", ceilf(battle.again[action(pos)])).c_str(), White), ui.grown = .8f;
                 }
-                if (ready[i] > 0) {
-                    const float t = ready[i] / .38f;
+                if (ready[pos] > 0) {
+                    const float t = ready[pos] / .38f;
                     ui.disc(cx, y, 27 - 10 * t, 10, faded(0xffefacffu, .6f * t * t));
                 }
-                if (i == int(used) && response < .24f)
+                if (pos == int(used) && response < .24f)
                     ui.disc(cx, y, 17 + 9 * soft(response / .24f), 8, faded(accepted ? 0xffffdaffu : 0xf04430ffu, .8f * (1 - response / .24f)));
                 if (s.mp) ui.right(U::Small, cx + 9, y + 24, print("%u", s.mp).c_str(), self.mp >= s32(s.mp) ? 0x9ae4f4ffu : 0x7c8c94ffu, Slant);
                 else if (s.tp) ui.right(U::Small, cx + 9, y + 24, print("%u", s.tp).c_str(), self.tp >= s.tp ? 0x9ae4f4ffu : 0x7c8c94ffu, Slant);
@@ -999,12 +1373,14 @@ struct Play {
         }
         const f32 sx = x + gap * slide, beat = .7f + .3f * sinf(clock * 6);
         ui.put(U::Weapon, 442, y - 17);
+        ui.right(U::Small, 436, y + 6, print("%u", slot / 10 + 1).c_str(), Gold);
         ui.put(U::Select, sx - 28, y - 30, 56, 60, faded(~0u, beat));
-        if (battle.skill(action(slot)).rules & Armoury::Heal)
-            ui.centred(U::Small, sx, y - 35, battle.cureAlly() ? Battle::Ally::first() : "Self", Gold, Slant);
+        if (targeting.focus == Targeting::Enemy) ui.centred(U::Small, sx, y - 35, "Choose enemy", Gold, Slant);
+        else if (battle.recipient != Battle::Automatic || battle.castingCure())
+            ui.centred(U::Small, sx, y - 35, battle.cureAlly() ? Battle::Ally::first() : "Self", battle.cureAlly() && !battle.canCureAlly() ? Red : Gold, Slant);
         // What it is, for a while after another one was chosen
         const f32 much = fminf(1, fminf(tip / .1f, (3.2f - tip) / .4f));
-        if (much > 0) {
+        if (much > 0 && targeting.focus == Targeting::Bar && battle.recipient == Battle::Automatic) {
             const Battle::Skill &s = battle.skill(action(slot));
             const std::vector<std::string> all = ui.lines(U::Small, s.what, 400);
             const f32 h = 44 + 18 * all.size(), t = 571 - h;
@@ -1060,9 +1436,8 @@ struct Play {
         for (s32 i = 0; i < s32(all.size()); i++) {
             const Row &r = all[i];
             const f32 b = y + i * gap;
-            if (page == Actions) ui.put(icon(i), x + 6, b - 18, 24, 24);
             if (page == Gear) ui.put(piece(i).sign, x + 8, b - 15, 20, 20, r.on ? ~0u : 0xffffff60u), ui.text(U::Small, x + 148, b, r.value.c_str(), r.on ? White : Grey);
-            ui.text(U::Small, x + (page == Actions || page == Gear ? 36 : 8), b, r.text.c_str(), r.later ? Grey : White);
+            ui.text(U::Small, x + (page == Gear ? 36 : 8), b, r.text.c_str(), r.later ? Grey : White);
             if (r.on >= 0) ui.middle(r.on ? U::Checked : U::Unchecked, x + w - 18, b - 5);
             else if (!r.value.empty()) ui.right(U::Small, x + w - 10, b, r.value.c_str(), i == at ? White : Pale);
         }
@@ -1103,7 +1478,7 @@ struct Play {
         ui.text(U::Middle, x + 18, y + 32, self.name, White, 0, 1);
         const f32 *me = walking ? hero.at : camera.eye;
         const struct { const char *what; std::string is; } all[] = {{"People", hero.body ? Folk::people(settings.me) : "-"}, {"Class", print("%s, level %u", self.work, self.level)}, {"Experience", print("%u of %u", self.exp, self.next)}, {"HP", print("%d / %d", self.hp, self.mostHp)}, {"MP", print("%d / %d", self.mp, int(Battle::MaxMp))},
-                                                                    {"TP", print("%u / %u", self.tp, self.mostTp)}, {"Defense", hero.body ? print("%u", Battle::defense(hero)) : "-"}, {"Gil", print("%u", settings.gil)}, {"Where", title() + (ui.chart.at ? " " + square(me[0], me[2]) : std::string())}};
+                                                                    {"TP", print("%u / %u", self.tp, self.mostTp)}, {"Defense", hero.body ? print("%u", battle.defense()) : "-"}, {"Gil", print("%u", settings.gil)}, {"Where", title() + (ui.chart.at ? " " + square(me[0], me[2]) : std::string())}};
         ui.put(U::Line, x + 14, y + 40, w - 24, 14);
         f32 b = y + 74;
         for (const auto &r : all) ui.text(U::Small, x + 20, b, r.what, Gold, Slant), ui.text(U::Small, x + 140, b, r.is.c_str(), White), b += 26;
@@ -1227,13 +1602,142 @@ struct Play {
         ui.centred(U::Small, 640, 404, says, Grey, Slant);
     }
 
+    void bagList(const std::vector<Row> &all, int at, bool front) {
+        const Bag bag = inventory();
+        window(138, 82, 740, 548, "Inventory");
+        ui.put(U::Star, 156, 101);
+        ui.text(U::Small, 180, 117, print("Equipment   %u", bag.count).c_str(), Gold, Slant);
+        ui.put(U::Gil, 734, 100);
+        ui.right(U::Small, 849, 117, print("%u", settings.gil).c_str(), White);
+        ui.put(U::Line, 151, 126, 712, 10);
+        if (bag.count) chosen(Inventory, at, 171, 167, 676, 36, front);
+        for (unsigned i = 0; i < bag.count; ++i) {
+            const Owned &item = bag.items[i];
+            const float y = 167 + 36 * i;
+            const auto sign = !item.slot ? weaponIcon(item.work) : item.slot == 1 ? (!strcmp(item.name, "Bronze Hoplon") ? U::Hoplon : U::Shield) : itemIcon(item.slot, true);
+            ui.put(sign, 181, y - 22, 28, 28);
+            ui.text(U::Small, 225, y, item.name, item.fits ? White : Grey);
+            ui.text(U::Small, 504, y, all[i].value.c_str(), Pale);
+            if (item.worn) ui.right(U::Small, 836, y, "Equipped", Green);
+            else if (!item.fits) ui.right(U::Small, 836, y, "Incompatible", Grey);
+        }
+        ui.put(U::Line, 151, 574, 712, 10);
+        const char *help = !bag.count ? "No equipment." : !bag.items[at].fits ? "Equip a one-handed weapon first." : "Choose an item to open Gear.";
+        ui.text(U::Small, 173, 608, help, Gold);
+    }
+    void gearAttributes() {
+        window(48, 58, 354, 340, "Gear");
+        ui.put(U::Star, 57, 68);
+        ui.text(U::Middle, 80, 86, "General Attributes", Gold, Slant);
+        ui.put(U::Line, 54, 92, 342, 10);
+        ui.text(U::Middle, 62, 126, self.name, White, Slant);
+        ui.put(badge(battle.work), 62, 140, 34, 34);
+        ui.text(U::Small, 106, 162, print("%s Level: %u", self.work, self.level).c_str(), White);
+        const struct { const char *label; int value; Colour tint; } bars[] = {
+            {"HP", self.hp, 0xb25d79a0u}, {"MP", self.mp, 0x599377a0u}, {"TP", int(self.tp), 0x599ab9a0u}};
+        for (int i = 0; i < 3; ++i) {
+            const float x = 55 + i * 114;
+            ui.across(x, 188, 111, 24, bars[i].tint, 0xffffff10u);
+            ui.text(U::Small, x + 5, 206, bars[i].label, White);
+            ui.right(U::Small, x + 105, 206, print("%d", bars[i].value).c_str(), White);
+        }
+        auto row = [&](int i, const char *label, const std::string &value) {
+            float y = 242 + i * 34;
+            if (!(i % 2)) ui.fill(55, y - 20, 340, 29, 0xbfc6ff19u);
+            ui.text(U::Small, 63, y, label, Pale);
+            ui.right(U::Small, 386, y, value.c_str(), White);
+        };
+        row(0, "Experience", print("%u / %u", self.exp, self.next));
+        row(1, "Defense", hero.body ? print("%u", battle.defense()) : "-");
+        row(2, "Main Hand", battle.armed ? piece(0).name : "Empty");
+        row(3, "Off Hand", battle.shieldOn ? piece(1).name : "Empty");
+        row(4, "Gil", print("%u", settings.gil));
+    }
+    void gearList(u32 index, const std::vector<Row> &items, int at, bool selecting) {
+        const Piece p = piece(index);
+        window(810, 58, 418, 530, p.place);
+        ui.put(p.sign, 827, 66, 28, 28);
+        ui.text(U::Small, 864, 86, selecting ? "Select an item" : "Equipped", Gold, Slant);
+        ui.put(U::Gil, 1080, 68);
+        ui.right(U::Small, 1206, 86, print("%u", settings.gil).c_str(), White);
+        ui.fill(822, 106, 394, 184, 0x050719a0u);
+        if (selecting) chosen(Items, at, 837, 142, 362, 40, true);
+        for (int i = 0; i < int(items.size()); ++i) {
+            const Row &r = items[i];
+            if (!selecting) {
+                const float y = 126 + 22 * i;
+                if (i == at) ui.framed(U::Row, 825, y - 19, 388, 28, 10, 10, 10, 10);
+                ui.put(itemIcon(i, r.on && !r.value.empty()), 835, y - 16, 19, 19, r.on ? White : Grey);
+                ui.text(U::Small, 863, y, r.value.empty() ? "Fixed outfit" : r.value.c_str(), i == at ? White : Pale);
+                ui.right(U::Small, 1200, y, r.text.c_str(), i == at ? Gold : Grey);
+                continue;
+            }
+            const float y = 142 + 40 * i;
+            if (i + 1 < int(items.size())) ui.put(!index ? weaponIcon(i) : itemIcon(index, true), 844, y - 20, 26, 26);
+            ui.text(U::Small, 880, y, r.text.c_str(), at == i ? White : Pale);
+            const bool worn = r.on == 1;
+            ui.right(U::Small, 1200, y, worn ? "Equipped" : r.value.c_str(), worn ? Green : Gold);
+        }
+        details(index, selecting ? at : -1, selecting && at + 1 == int(items.size()));
+        ui.put(U::Line, 822, 526, 394, 10);
+        ui.text(U::Small, 834, 562, selecting ? "Cross confirms. Circle cancels." : "Use the arrows to select a slot.", Pale, Slant);
+    }
+    void details(u32 slotIndex, int choice, bool remove) {
+        const Piece p = piece(slotIndex);
+        const bool comparing = choice >= 0, main = p.bit == Slots;
+        const bool armed = settings.worn >> Slots & 1;
+        const bool on = p.bit == OffHand ? battle.shieldOn : bool(settings.worn >> p.bit & 1);
+        const float x = 822;
+        ui.put(U::Line, x, 296, 394, 12);
+        ui.text(U::Small, x + 10, 330, comparing ? "Equipment Comparison" : "Equipment Details", Gold, Slant);
+        ui.fill(x, 342, 394, 174, 0x07091e99u);
+        for (int i = 0; i < 5; i += 2) ui.fill(x, 344 + i * 34, 394, 32, 0xa6b1e71cu);
+        auto line = [&](int row, const char *label, const std::string &value, Colour colour = White) {
+            ui.text(U::Small, x + 12, 366 + row * 34, label, Pale);
+            ui.right(U::Small, x + 382, 366 + row * 34, value.c_str(), colour);
+        };
+        auto stat = [&](int row, const char *label, int before, int after, bool delay = false) {
+            const int change = after - before;
+            const Colour colour = !change ? White : (change > 0) != delay ? Green : Red;
+            if (delay) line(row, label, change ? print("%.1f to %.1fs (%+.1f)", before * .1, after * .1, change * .1) : print("%.1fs", after * .1), colour);
+            else line(row, label, change ? print("%d to %d (%+d)", before, after, change) : print("%d", after), colour);
+        };
+        const char *name = remove || (!comparing && !on) ? "Empty" : main && comparing ? gear.sets[choice].name : p.name;
+        if (p.bit >= Slots && battle.work >= gear.sets.size()) return line(0, p.place, "Unavailable");
+        if (p.bit < Slots && (!hero.body || !(hero.body->wardrobe >> p.bit & 1))) return line(0, p.place, "Fixed outfit");
+        line(0, p.place, name, Gold);
+        if (p.bit < Slots) {
+            const int guard = Battle::guard(p.bit), total = battle.defense();
+            const bool wear = comparing ? !remove : on;
+            stat(1, "Slot Defense", on ? guard : 0, wear ? guard : 0);
+            stat(2, "Total Defense", total, GearStats::defense(total, guard, on, wear));
+            return;
+        }
+        const auto *next = GearStats::find(name);
+        if (next) line(1, "Level", print("%d", next->level));
+        if (!main) {
+            line(2, "Main Hand", armed ? gear.sets[battle.work].name : "Empty");
+            line(3, "Shield block", next ? "Enabled" : "Unavailable", next ? Green : Grey);
+            return;
+        }
+        const auto *old = armed ? GearStats::find(p.name) : nullptr;
+        if ((!old && armed) || (!next && !remove && (on || comparing))) return line(2, "Catalog", "Unknown");
+        if (!old && !next) return;
+        stat(2, "Damage", old ? old->damage : 0, next ? next->damage : 0);
+        if (old && next) stat(3, "Delay", old->tenths, next->tenths, true);
+        else line(3, "Delay", next ? print("%.1fs", next->tenths * .1) : "None");
+        if (next) {
+            const Equipment &set = gear.sets[comparing ? u32(choice) : battle.work];
+            line(4, "Off Hand", set.count == 2 && settings.shield ? set.other : "Empty");
+        } else line(4, "Off Hand", "Empty");
+    }
     // Windows grow out of their middle when they open, and fade when they close.
     void opening(f32 age, f32 x, f32 y) { const f32 k = soft(age / .16f); ui.way = {}, ui.way.much = k, ui.way.zoom = .93f + .07f * k, ui.way.x = x, ui.way.y = y; }
     void page(const Opened &o, bool front, bool chart, bool closing) {
         const std::vector<Row> all = rows(o.page);
         const f32 tall = 40 + 26 * all.size();
         if (closing) { const f32 k = 1 - o.age / .14f; ui.way = {}, ui.way.much = k, ui.way.zoom = .97f + .03f * k, ui.way.x = 640, ui.way.y = 300; }
-        else opening(o.age, o.page == Attributes || o.page == Actions || o.page == Config || o.page == Support || o.page == Gear || o.page == Party || o.page == Journal || o.page == Leves || o.page == Offer ? 270 : 640, 250);
+        else opening(o.age, o.page == Attributes || o.page == Config || o.page == Support || o.page == Party || o.page == Journal || o.page == Leves || o.page == Offer ? 270 : 640, 250);
         switch (o.page) {
         case Main:
             ui.way = {};
@@ -1243,19 +1747,37 @@ struct Play {
             break;
         case Attributes: attributes(); break;
         case Map: ui.way.zoom = 1, large(); break;
-        case Actions: {
-            const Battle::Skill &a = battle.skill(action(o.at));
-            window(90, 92, 400, tall + 84, "Actions"), list(o.page, all, o.at, 102, 120, 376, 26, front);
-            f32 b = 128 + 26 * all.size();
-            ui.text(U::Small, 112, b, (a.mp ? print("%u MP, ready again after %.0f seconds", a.mp, a.again) : a.tp ? print("%u TP, ready again after %.0f seconds", a.tp, a.again) : print("No TP, ready again after %.0f seconds", a.again)).c_str(), Gold, Slant), b += 22;
-            for (const std::string &l : ui.lines(U::Small, a.what, 366)) ui.text(U::Small, 112, b, l.c_str(), Pale), b += 19;
+        case Actions: drawActions(); break;
+        case Inventory: bagList(all, o.at, front); break;
+        case Items:
+            gearList(changing, all, o.at, true);
+            break;
+        case Gear: {
+            gearAttributes();
+            if (front) gearList(o.at, all, o.at, false);
+            static const float centres[Pieces][2] = {{474, 224}, {770, 224}, {632, 148}, {474, 306}, {770, 306}, {474, 388}, {770, 388}, {632, 588}};
+            for (int i = 0; i < Pieces; ++i) {
+                const float x = centres[i][0], y = centres[i][1];
+                const bool selected = o.at == i;
+                if (selected) ui.fill(x - 30, y - 30, 60, 60, Gold);
+                ui.fill(x - 27, y - 27, 54, 54, 0x382913ffu);
+                ui.fill(x - 25, y - 25, 50, 50, selected ? 0xffe7aaffu : 0xcab585eeu, 0x948363eeu);
+                ui.put(itemIcon(i, all[i].on && !all[i].value.empty()), x - 20, y - 20, 40, 40, all[i].on && !all[i].value.empty() ? White : 0x463a2880u);
+                if (selected && front) cursor(x - 25, y);
+            }
+            panel(494, 53, 276, 46);
+            ui.centred(U::Middle, 632, 83, piece(o.at).place, Gold, Slant);
+            ui.centred(U::Small, 640, 216, self.name, White, Slant);
+            thin(596, 226, 88, float(self.hp) / self.mostHp, 0xf0a4acffu);
+            const char *hint = "Right stick rotates the view.";
+            if (piece(o.at).bit == OffHand && all[o.at].later) hint = "Requires a one-handed weapon.";
+            else if (all[o.at].later) hint = "This outfit is fixed.";
+            else if (o.at < 2 && (battle.fighting() || battle.engaged >= 0 || battle.blow >= 0 || battle.fallen)) hint = "Cannot change weapons now.";
+            if (!front) hint = "Choose equipment.";
+            panel(461, 625, 342, 40);
+            ui.centred(U::Small, 632, 651, hint, Pale);
             break;
         }
-        case Gear:
-            window(90, 92, 400, tall + 70, "Gear"), list(o.page, all, o.at, 102, 120, 376, 26, front);
-            if (hero.body) ui.text(U::Small, 112, 128 + 26 * all.size(), print("Defense %u", Battle::defense(hero)).c_str(), Gold, Slant, 1);
-            ui.text(U::Small, 112, 150 + 26 * all.size(), "Cross puts it on or takes it off.", Grey, Slant), ui.text(U::Small, 112, 170 + 26 * all.size(), "The main hand decides the class.", Grey, Slant);
-            break;
         case Party: {
             window(90, 92, 400, tall + 90, "Party"), list(o.page, all, o.at, 102, 120, 376, 26, front);
             f32 b = 132 + 26 * all.size();
@@ -1289,19 +1811,37 @@ struct Play {
             else talk.shown += 48 * seconds, asking = choosing() ? asking + seconds : 0;
         }
         fought();
+        if (targeting.member >= 0 && (!battle.ally.with || !there(targeting.member) || targeting.member != battle.ally.who))
+            targeting.member = Targeting::None;
+        if (target >= 0 && part(target) == Crowd::Friend && !battle.ally.with) letGo();
         striking = battle.foe() && s32(battle.foe()->who) == target ? striking + seconds : 0;
         if (there(target)) {
-            bool now = talking() || battle.engaged >= 0;
+            bool now = gearOpen() || talking() || (battle.foe() && s32(battle.foe()->who) == target);
             for (const Seen &s : seen) now = now || s.p == &crowd.people[target];
             lost = now ? 0 : lost + seconds;
-            if (lost > 1.5f || dead(target) || (!talking() && walking && away(target) > (beast(target) ? Lost : Leave))) letGo();
-        } else target = -1;
+            if (lost > 1.5f || dead(target) || (!talking() && walking && away(target) > TargetOrder::range)) {
+                if (targeting.focus == Targeting::Enemy) restore();
+                else if (targeting.focus == Targeting::Bar && battle.recipient != Battle::Automatic)
+                    aimAt(-1), targeting.locked = false;
+                else if (battle.foe() && s32(battle.foe()->who) != target) aimAt(battle.foe()->who);
+                else letGo();
+            }
+        } else if (target != Targeting::None && !selected(target)) letGo();
         for (Opened &o : opened) o.age += seconds;
         for (Opened &o : closed) o.age += seconds;
         closed.erase(std::remove_if(closed.begin(), closed.end(), [](const Opened &o) { return o.age >= .14f; }), closed.end());
         ui.begin();
         shine.who = nullptr;
         if (!ui) return;
+        if (!opened.empty() && opened.back().page == Actions) {
+            page(opened.back(), true, false, false);
+            return;
+        }
+        if (gearOpen()) {
+            if (settings.log) written();
+            for (const Opened &o : opened) if (o.page == Gear || o.page == Items) page(o, &o == &opened.back(), false, false);
+            return;
+        }
         flames(), lights(), light();
         const bool chart = charting();
         if (!hidden && !chart) aimedAt();
@@ -1319,7 +1859,7 @@ struct Play {
         }
         if (settings.rate) ui.text(U::Middle, 40, battle.leve.state == Leve::Running ? 146 : 52, print("%.0f", rate).c_str(), rate > (settings.half ? 28.5f : 57) ? Green : rate > (settings.half ? 24 : 29) ? Gold : Red);
         for (size_t i = 0; i < opened.size(); i++) page(opened[i], i + 1 == opened.size(), chart && i + 1 < opened.size(), false);
-        for (const Opened &o : closed) page(o, false, false, true);
+        for (const Opened &o : closed) if (o.page != Gear && o.page != Items) page(o, false, false, true);
     }
     // The large map moves with the stick and grows with the triggers.
     void look(f32 x, f32 z, f32 nearer, f32 seconds) {

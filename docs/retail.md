@@ -19,7 +19,7 @@ Its [scripted input](https://github.com/ff-on-anything/xiv-on-anything/blob/main
 | Starting out | `ps3/play.h` starts at lancer 11 with 4,859 EXP. Support Desk changes bodies. `ps3/folk.h` supplies invented people and conversations. | Keep quick start for tests. Give the player a local character, a guild contact and a reason to go to camp. |
 | Guildleves | Journal is disabled in `Play`. Aetherytes are missing. Dodos already live in Lower La Noscea. | Offer one regional leve, show it in Journal, start at camp, select difficulty, mark the area, show time and progress, resolve success or failure and return. |
 | Party | Party is disabled. `ps3/battle.h` takes damage from one hero's HP pool. Crowd animation alone cannot take a hit for him. | Give one ally HP, a target and enmity. Show both party rows. Test a change of enemy target, healing, defeat and regrouping. AI decisions are our addition. |
-| Progress | Level and EXP survive in settings. Gear, Inventory and Point Allotment are disabled. HP grows by 26 per level. | Store character, gear, leve and reward state together. Reload after payout and verify the reward arrives once. Keep display choices separate and migrate existing progress. |
+| Progress | Level and EXP survive in settings. Gear has a slot picker. Inventory and Point Allotment are disabled. HP grows by 26 per level. | Store character, gear, leve and reward state together. Reload after payout and verify the reward arrives once. Keep display choices separate and migrate existing progress. |
 | Travel | Five playable maps. Teleport also jumps to viewpoints. `docs/collision.md` and the worklog describe unfinished access in Limsa. | Walk the guild-to-camp route without flight or viewpoint jumps. Check zone transitions, obstacles, map markers and return location. Leave shortcuts in test controls. |
 | Interface | `docs/interface.md` describes a reconstruction. Fonts are enlarged for TV, maps derived from terrain and skill icons substitutes. | Compare target selection, cancel order, action readiness, log timing and leve windows at equal scale. Keep TV legibility as an option. |
 | Movement and appearance | Original motion data, custom blending and spear placement. Four weather choices, custom lighting and shadows. See `motion.md`, `battle.md` and `sky.md`. | Compare stops, turns, slopes and weapon contact before adjusting lighting. Match camera, hour and weather first. No measured visual error yet. |
@@ -242,3 +242,60 @@ Measured against the local 1.23b install from project revision eac3721. The `2st
 ## Conjurer effects, December 31, 2026
 
 Local 1.23b packs, project base eac3721. The target schedules for Stone, Cure, Aero, Protect and Cleric Stance start at 0 and last 32, 64, 39, 35 and 60 frames. The Stone root list has four entries. Its order table has eight besides the root, including the hit and glow at 6.5 frames. For the selected meshes the vertex block is 11, with 20 or 24 bytes per vertex, followed by block 12 with 16-bit triangle indices. The 2D projection is a viewer approximation. No retail playback comparison.
+
+January 1, 2027. The installed client/sqwt/widget has EquipWidget.form (89,421 bytes), EquipItemListWidget.tpl, ActionEquipWidget.form (33,340 bytes), ActionEquipListWidget.form (5,108 bytes) and ActionEquipDetailWidget.form (3,408 bytes). Layouts stayed locked. Reviewed [scripted input at 77f6df6](https://github.com/ff-on-anything/xiv-on-anything/blob/77f6df69552804abb7ba2bc88f68b64971fb2435/docs/scripted-input.md). It supports frame capture and pad input. No retail frames measured. Window positions and controls are our choices.
+
+The central Gear view uses our own spacing, light and right stick rotation. The eight available places follow the local equipment model. No retail dimensions measured.
+
+## Gear catalog, January 1, 2027
+
+The local Bahamut catalog gives these item IDs, icon IDs, levels, damage and intervals. The installed data/1C/60/00 GTEX headers confirm four 64 by 64 DXT1 resources with one 2,048 byte mip. The lookup follows the 77f6df6 client trace above. These measurements do not verify combat formulas. The viewer still uses slot symbols. See [clothing candidates](equipment.md#johnnys-clothing-ids).
+
+| Piece | Item | Icon | Level | Damage | Seconds |
+| --- | --- | --- | --- | --- | --- |
+| Bone Harpoon | 4080005 | 70124 | 5 | 13 | 3.3 |
+| Bronze Gladius | 4030001 | 70096 | 7 | 10 | 2.5 |
+| Bronze Hoplon | 4100709 | 70155 | 8 | — | — |
+| Weathered Cane | 5030101 | 70186 | 1 | 4 | 4.0 |
+
+January 1, 2027. Checked the six model sampler names and the sorted texture filenames selected by tools/chara.py. Joined the catalog by equipment point and checked against item categories. Treating the clothing texture number as variant gave 22 rows and 16 distinct icons. The four hand equipment icons and all 16 clothing icons have GTEX format 0x18, 64 × 64 pixels and 2,080 bytes each. The action reader expects 44 × 44 DXT5. The general sign reader already supports DXT1. No artwork added.
+
+Gear layout, January 1. The supplied 2388 × 1254 screenshot shows general attributes on the left, slots over the field and a list above details on the right. The 1280 × 720 spacing and eight-slot navigation are our adaptation. No repair, elemental values or inventory counts inferred.
+
+## Target controls, January 1, 2027
+
+Base 2fd9740 with local Gear, Actions and Cure changes. Square Enix notes for [1.16a](https://forum.square-enix.com/ffxiv/threads/4823), [1.17b](https://forum.square-enix.com/ffxiv/threads/11466) and [1.21](https://forum.square-enix.com/ffxiv/threads/39024) describe party and field cycling in mode A, the default mode and the separate action target enabled by default. See dev1035, dev1083 and dev1302. No new executable trace or frame measurements.
+
+We model mode A with action subtargets enabled. The other filter modes and settings are absent. Screen wrap, tie order, distance limits, priority for attackers, party shortcuts to Cure, R3 lock, camera response and the order of cancel steps are local choices. Check these against 1.23b play. The earlier targeting notes describe the artwork.
+
+## Armoury comparison, January 1, 2027
+
+Project base 2fd9740 with the local targeting changes. Windows 1.23b executable, XIV on Anything index 77f6df6. References to the action list and class selector at 0x52444f and 0x5244da, casting and compatibility fields at 0x523f0a and 0x524010. Gear references include main hand at 0xf0841f, condition warning at 0xf083a0, neck at 0xf091b8 and backpack at 0xf09de7. These establish controls, not the active layout. Forms remain locked.
+
+The [1.20 class tables](https://forum.square-enix.com/ffxiv/threads/32606) guide assignment, cross-class restrictions, caps and the first two traits. These are an earlier baseline. Kept the recorded 250 TP for Feint. [1.21](https://forum.square-enix.com/ffxiv/threads/threads/39024-patch1.21-Patch-1.21-Notes?mode=hybrid) describes five accessory positions and the conditional soul crystal slot. Those remain open. See battle.md for our combat assumptions.
+
+An isolated Mac check used the actual drawing methods and rebuilt sheet at 1280 × 720. With a lancer and borrowed Cure it counted 868 squares in Actions, 701 in Gear, 655 in the picker and 529 in Inventory. These omit the field, log, character and surrounding menus. No retail pixel or input timing comparison.
+
+## Field targeting in the installed client, January 1, 2027
+
+Base 2fd9740 with the local Armoury changes. Static inspection of game.ver 2012.09.19.0001. The executable SHA-256 matched the [XIV on Anything 77f6df6 index](https://github.com/ff-on-anything/xiv-on-anything/tree/77f6df69552804abb7ba2bc88f68b64971fb2435). Addresses are Windows virtual addresses. This supersedes the earlier targeting estimates.
+
+- The handler at 0x565e10 treats input 9 as confirm. With a character it goes to 0x562c60. With none it calls 0x5655f0 with the facing check enabled, then sets the cursor at 0x562d30. If the search fails, 0x565660 uses the local character from 0x4d72e0. The same pointer anchors directional search and cannot take a lock.
+- The cursor starts with range 50 at 0x566aa3. The accessor at 0x569870 reads the current value, which scripts can change. 0x5346d0 checks visible bounds, 3D range and a separate validity callback. It measures horizontal distance at 0x534a5e. Beyond 2 the forward dot must reach 0.5. The near path skips that test. 0x569890 returns 0.75. The comparison at 0x534ad2 favours the highest sum of 0.75 times remaining range and 0.25 times 90 times forward dot. We use 1 for nearby characters.
+- 0x5639b0 tries directions 0 or 1, then 2 or 3 when already targeting. 0x534bd0 compares projected horizontal positions. We use the head position and crowd order to break ties. The client uses projected bounds. When starting without a target and the requested side has no match, 0x565ffc calls the search without the facing test. We then take the nearest eligible character, or self if none qualifies.
+- LockTarget at 0x565e6c inverts the current flag. 0x561bb0 rejects the local character and requires the first cursor for a new lock. Unlock clears the stored ID and squared distance at 0x561d32. Input 10 at 0x565e94 passes a null candidate through a validity check and calls 0x562d30 for the active cursor. 0x55e7ed writes the empty ID. There is no separate unlock step in that branch.
+- Confirm and cancel names follow the observed branches. The script filters, active range overrides, physical buttons, party starting order, bar transitions, auto-attack stop and camera smoothing have not been established by this trace. Those remain viewer choices. No Windows execution or encrypted layout inspection.
+
+## Party cursor and locked third-person camera, January 1, 2027
+
+Local Windows 1.23b executable and XIV on Anything 77f6df6, same hash as the field targeting trace. Project base 2fd9740 plus the shared Armoury and targeting changes. Static inspection only.
+
+The table at 0x56226c routes display states 6 and 7 to DisplayPartyTarget and DisplayPartyTargetDecided at 0x56217e and 0x5621d2. The first uses the control at offset 0x84. The decided state shares offset 0x78 with the main and enemy decided displays. The script binding at 0x739607 leads through 0x6e52e0 and 0x75f060 to 0x777f50, which selects a cursor by index. The setter at 0x75b6c0 supplies an index and character separately. These establish distinct displays and cursors. The first row, cycling order and exact confirmation rules remain unverified. We use ↑ for self and ↓ for the companion initially. Browsing preserves the primary target. Confirm changes it, cancel keeps it, and Cure uses the temporary recipient.
+
+The CameraActorContextTPS_Lock table at 0xff110c points to update 0x7f7260. This is the locked counterpart of the ordinary TPS camera we use. The client also contains other camera contexts.
+
+- Entry 0x7f1bd0 or 0x7f4ce0 starts at zero horizontal offset and steps the camera 30 times. One path retains eye height relative to the old focus, the other sets 0.5. We use 0.5.
+- At 0x7f6759 the focus moves from the target towards the player by 0.3 plus 0.6 times the absolute orbit angle divided by 120 degrees. Straight on, this puts it 70 percent of the way from the player to the target.
+- At unit sensitivity, full horizontal input changes the angle by 0.04 rad per 30 Hz tick with a 110 degree limit each way. It also moves the eye sideways by 1.5 divided by one plus half the eye-to-focus distance per tick. The neutral branch near 0x7f6a32 returns the angle by the smaller of 0.03 and one tenth of the remaining magnitude at one tick. Height changes by 0.15 per tick, bounded at −5 and 8 before clearance.
+- 0x7f4b20, 0x7f6330 and 0x7f63f0 give the preferred eye, radius and permitted displacement. The horizontal allowance blends from the smaller of 4 and zoom minus 0.3 towards 1.5 over 15 units. Eye and focus each move halfway to their goal per tick, scaled linearly with elapsed ticks up to a full step at 0x7f7353.
+- The viewer uses the player's existing pivot and the target's chest in place of the client attachment transforms at 0x663f80 and 0x663ce0. It keeps the PS3 wall and terrain checks. Test full horizontal travel, close zoom, slopes and tall opponents. The eye can retain a sideways offset after release. At close zoom and large separation a character can leave the frame. No Windows or PS3 comparison in motion yet.

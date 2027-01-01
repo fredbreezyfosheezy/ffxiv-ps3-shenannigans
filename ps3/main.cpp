@@ -19,7 +19,7 @@
 //   walking       left stick walks, or runs when pushed all the way   right stick looks around him   R2, L2 nearer, further
 //                 L1 looks where he looks
 //                 cross     aims at whoever he stands next to, and once more talks to him     circle   lets go of him
-//                 left, right (the cross of arrows) aim at the next one who stands as near
+//                 left/right cycle targets or actions, up/down choose party, R3 toggles lock
 //   flying        left stick flies    right stick looks    R2, L2 up, down    R1 faster    cross   next spot
 //   start         the menu: arrows, cross and circle. It also holds the ways to other places, the time of day, the weather and
 //                 who one is, under Support Desk, and what of all this is drawn, under Configuration
@@ -397,6 +397,8 @@ static void setPicture(u8 unit, s32 number, u32 quality = 0) {
     if (number < 0) setPicture(unit, nullptr, 0);
     else setPicture(unit, &map.textures[number], map.pixels(map.textures[number]), 0, quality);
 }
+
+#include "lock.h"
 
 struct Camera {
     float eye[3] = {}, yaw = 0, pitch = 0;
@@ -964,6 +966,9 @@ static void solid(u32 flags, u32 limit) {
 // Who is in view, from near to far, and a new pose for everybody whose turn it is. Who is further away than some 12 m has a
 // turn every second picture and beyond 28 m every fourth, and not all in the same one. Where they are changes with every
 // picture. After the camera is where it belongs, and before the drawing.
+static bool dressing();
+static float gearAngle;
+static bool gearInWorld;
 static void pose() {
     camera.aim();
     seen.clear();
@@ -992,6 +997,7 @@ static void pose() {
         for (u32 i = 0; i < equipment.count; ++i) {
             Person &item = set.item[i];
             if (!item.body) continue;
+            if (i == 1 && &who == &hero && !battle.shieldOn) { poses.drop(item); continue; }
             const Equipment::Item &part = equipment.items[i];
             item.holds = part.mount(inHand >> i & 1);
             if (item.holds == Equipment::Hidden) { poses.drop(item); continue; }
@@ -1001,6 +1007,13 @@ static void pose() {
             if (item.level >= 0) seen.push_back({&item, away});
         }
     };
+    if (dressing()) {
+        // A wall can hide him from the world camera even while his gear is on screen.
+        poses.renew(hero, 0);
+        if (hero.level >= 0) seen.push_back({&hero, 0});
+        carry(weapons, hero, battle.inHand, battle.can());
+        return;
+    }
     if (walking) look(hero, 0, true);
     carry(weapons, hero, battle.inHand, walking && battle.can());
     // His companion always has the finest body. Only that one knows how to fight.
@@ -1156,6 +1169,7 @@ static void drawPeople(Counts &count) {
             }
         }
     }
+    if (dressing()) return;
     static const PackTexture shadow = {8, 1, 32, 32, 0, 0, 0};
     const Programs::Fragment *f = begin(Programs::Far);
     rsxSetDepthWriteEnable(context, GCM_FALSE);
@@ -1296,6 +1310,32 @@ static void drawSky(Counts &count) {
 static void drawOver();
 static Counts draw() {
     Counts count = {};
+    if (dressing()) {
+        const Camera world = camera;
+        const float height = hero.body->tall * hero.size;
+        camera.yaw = hero.yaw + gearAngle, camera.pitch = 0;
+        camera.aim();
+        // Fit a standing body in 264 of the 720 interface lines, whatever his height.
+        for (int k = 0; k < 3; ++k) camera.eye[k] = hero.at[k] - camera.forward[k] * (height * camera.tall * 360 / 264);
+        camera.eye[1] += height * .68f;
+        camera.aim();
+        const bool shaded = programs.shaded, lit = programs.lit;
+        programs.shaded = programs.lit = false;
+        Light light = {};
+        for (int k = 0; k < 3; ++k) {
+            light.toSun[k] = -.8f * camera.forward[k] - .36f * camera.right[k] + .48f * camera.up[k];
+            light.sunlight[k] = .64f, light.below[k] = .38f, light.rise[k] = .32f;
+        }
+        light.shape[1] = 1 / 1600.f, light.shape[2] = 2, light.shape[3] = .85f;
+        ambientLight(light);
+        handOver(), setRenderTarget(curr_fb), environment();
+        rsxSetClearColor(context, 0xff152335);
+        rsxSetClearDepthStencil(context, 0xffffff00);
+        rsxClearSurface(context, GCM_CLEAR_R | GCM_CLEAR_G | GCM_CLEAR_B | GCM_CLEAR_A | GCM_CLEAR_S | GCM_CLEAR_Z);
+        drawPeople(count), drawOver();
+        camera = world, programs.shaded = shaded, programs.lit = lit;
+        return count;
+    }
     const float reach = 1600;
     camera.aim();
     lightUp();
@@ -1507,6 +1547,7 @@ static std::vector<std::string> names;
 #include "sound.h"
 #endif
 static Play play;
+static bool dressing() { return hero.body && play.gearOpen() && !gearInWorld; }
 
 // What play.h has put together, on the screen. The depth of the world is still there, so a name can be behind a house.
 static void drawOver() {
@@ -2074,9 +2115,9 @@ int main() {
     padData now = {};
     Meant meant;
     Orbit orbit;
+    LockedCamera lock;
     Center center;
     Autorun autorun;
-    f32 left = 0; // For how long the view has been left to itself
     u32 pictures = 0, beside = 0;
     s64 bending = 0, making = 0, slowest = 0, over = 0;
     u32 made = 0, inView = 0;
@@ -2092,35 +2133,35 @@ int main() {
         if (pictures) slowest = std::max(slowest, time - before);
         before = time;
         if (++beside, time - counted > 500000) play.rate = beside * 1e6f / (time - counted), beside = 0, counted = time;
+        float lockAcross = 0, lockVertical = 0;
         if (now.len) {
             const struct { u32 is, key; } keys[] = {{now.BTN_UP, Play::Up}, {now.BTN_DOWN, Play::Down}, {now.BTN_LEFT, Play::Left}, {now.BTN_RIGHT, Play::Right}, {now.BTN_CROSS, Play::Yes}, {now.BTN_CIRCLE, Play::No},
-                                                    {now.BTN_START, Play::Menu}, {now.BTN_SELECT, Play::Hide}, {now.BTN_TRIANGLE, Play::Chart}, {now.BTN_SQUARE, Play::Fly}, {walking ? now.BTN_R1 : 0u, Play::Arm}};
+                                                    {now.BTN_START, Play::Menu}, {now.BTN_SELECT, Play::Hide}, {now.BTN_TRIANGLE, Play::Chart}, {now.BTN_SQUARE, Play::Fly}, {walking ? now.BTN_R1 : 0u, Play::Arm}, {walking ? now.BTN_R3 : 0u, Play::Lock}};
             u32 down = 0;
             for (const auto &k : keys) if (k.is) down |= k.key;
             play.press(down, seconds);
             auto stick = [](u32 v) { const float s = (int(v) - 128) / 127.f; return fabsf(s) < .2f ? 0 : fmaxf(-1, s); };
             float x = stick(now.ANA_L_H), z = -stick(now.ANA_L_V);
             const float y = int(now.BTN_R2) - int(now.BTN_L2);
-            if (play.charting()) play.look(x, z, y, seconds);
+            if (play.gearOpen()) gearAngle = Person::wrap(gearAngle + stick(now.ANA_R_H) * seconds * 2.4f);
+            else if (play.charting()) play.look(x, z, y, seconds);
             else {
                 if (walking) {
                     const float across = stick(now.ANA_R_H), up = stick(now.ANA_R_V);
                     if (now.BTN_L2) far = zoomed(far, up, nearestDistance, furthestDistance, seconds); // As in A Realm Reborn: held, the right stick goes nearer and further.
-                    if (across || (up && !now.BTN_L2)) center.on = false;
-                    else if (now.BTN_R2) center.begin();
-                    orbit.turn(camera.yaw, across, now.BTN_L2 ? 0 : up, seconds);
-                    center.live(camera.yaw, orbit.height, hero.yaw, now.BTN_R2, seconds);
-                    camera.pitch = orbit.pitch(far);
+                    if (play.targeting.locked && play.there(play.primary())) {
+                        center.on = false;
+                        lockAcross = across, lockVertical = now.BTN_L2 ? 0 : up;
+                    } else {
+                        if (across || (up && !now.BTN_L2)) center.on = false;
+                        else if (now.BTN_R2) center.begin();
+                        orbit.turn(camera.yaw, across, now.BTN_L2 ? 0 : up, seconds);
+                        center.live(camera.yaw, orbit.height, hero.yaw, now.BTN_R2, seconds);
+                        camera.pitch = orbit.pitch(far);
+                    }
                 } else {
                     camera.yaw -= stick(now.ANA_R_H) * 2.2f * seconds;
                     camera.pitch = fmaxf(-1.4f, fminf(1.4f, camera.pitch - stick(now.ANA_R_V) * 1.6f * seconds));
-                }
-                // Whom he fights stays in view, unless somebody looks elsewhere just now.
-                left = stick(now.ANA_R_H) || stick(now.ANA_R_V) || center.on || !battle.foe() ? 0 : left + seconds;
-                if (left > .8f) {
-                    const Person &p = battle.body(*battle.foe());
-                    const f32 off = Person::wrap(atan2f(p.at[0] - hero.at[0], p.at[2] - hero.at[2]) - camera.yaw), much = fmaxf(0, fabsf(off) - .55f);
-                    camera.yaw += (off > 0 ? much : -much) * fminf(1, 2.2f * seconds);
                 }
             }
             camera.aim();
@@ -2130,8 +2171,7 @@ int main() {
                 if (!play.still()) autorun.hear(x, z);
                 const float push = play.still() || battle.rooted() ? 0 : sqrtf(x * x + z * z), s = sinf(camera.yaw), c = cosf(camera.yaw);
                 meant.hear(s * z - c * x, c * z + s * x, push, seconds);
-                const Battle::Foe *target = battle.foe();
-                const Person *opponent = target && battle.drawn && !battle.fallen && !people.away ? &battle.body(*target) : nullptr;
+                const Person *opponent = play.targeting.locked && play.there(play.primary()) ? &crowd.people[play.primary()] : nullptr;
                 hero.step(ground, meant.x, meant.z, meant.how, seconds, people.away ? nullptr : &crowd.people, opponent);
             } else if (!play.still()) {
                 const float speed = (now.BTN_R1 ? 45 : 11) * seconds;
@@ -2175,7 +2215,36 @@ int main() {
         if (!people.away) battle.live(seconds);
         motors(play.settings.vibration && walking && !people.away);
         if (!people.away && walking) crowd.along(ground, hero, [](float x, float y, float z) { const float ball[4] = {x, y + 1, z, 2}; return !camera.sees(ball, 400); });
-        if (walking) camera.follow(hero.at, orbit.range(far), hero.body->tall * hero.size * .96f, seconds);
+        if (walking && play.targeting.locked && play.there(play.primary()) && !battle.fallen) {
+            const Person &p = crowd.people[play.primary()];
+            const float high = hero.body->tall * hero.size * .96f;
+            const LockedCamera::Point player{hero.at[0], hero.at[1] + high, hero.at[2]};
+            const LockedCamera::Point other{p.at[0], p.at[1] + p.body->tall * p.size * .56f, p.at[2]};
+            lock.update(play.primary(), player, other, hero.at[1], far, lockAcross, lockVertical, seconds, camera.eye);
+            // Check the wall from the player, even when the point in focus lies far beyond it.
+            const auto back = lock.eye - player;
+            if (back.flat() > .001f) camera.yaw = atan2f(-back.x, -back.z);
+            camera.pitch = -atan2f(back.y, fmaxf(.001f, back.flat()));
+            camera.follow(hero.at, fmaxf(.45f, back.length()), high, seconds);
+            const auto view = lock.focus - LockedCamera::Point{camera.eye[0], camera.eye[1], camera.eye[2]};
+            if (view.flat() > .001f) camera.yaw = atan2f(view.x, view.z);
+            camera.pitch = atan2f(view.y, fmaxf(.001f, view.flat()));
+            orbit.height = fmaxf(-5, fminf(8, -far * tanf(camera.pitch)));
+        } else {
+            lock.who = -1;
+            if (walking) camera.follow(hero.at, orbit.range(far), hero.body->tall * hero.size * .96f, seconds);
+        }
+        const Camera travelCamera = camera;
+        gearInWorld = walking && hero.body && play.gearOpen();
+        if (gearInWorld) {
+            // Keep the field behind the slots. Fall back to the separate view in tight corners.
+            const float height = hero.body->tall * hero.size;
+            camera.yaw = hero.yaw + gearAngle, camera.pitch = -.10f;
+            const float distance = height * camera.tall * 360 / 264;
+            camera.follow(hero.at, distance, height * .68f);
+            const float dx = camera.eye[0] - hero.at[0], dz = camera.eye[2] - hero.at[2];
+            if (dx * dx + dz * dz < .81f * distance * distance) camera = travelCamera, gearInWorld = false;
+        }
         if (sky) sky.live(seconds, true);
         pose();
         const s64 b = sysGetSystemTime();
@@ -2193,6 +2262,7 @@ int main() {
         const s64 d = sysGetSystemTime();
         over += d - b;
         const Counts c = draw();
+        if (gearInWorld) camera = travelCamera, gearInWorld = false;
         making += sysGetSystemTime() - d;
         flip();
         pictures++;

@@ -28,7 +28,7 @@ Level it begins:  (10 fits the beasts by Cedarwood, which are 9 to 14)
 | Icons and badge | `SIGNS` in `tools/ui.py`, in the order of `enum Sprite` in `ps3/ui.h`; `icon()` and `badge()` in `ps3/play.h` |
 | Sounds | `tools/sound.py`, in the order of `enum Sound` in `ps3/cues.h` |
 | Level and experience of each class | `Settings` in `ps3/play.h`: two numbers, two lines in `his()`, one in `grown()` |
-| Changing | Gear → Main Hand. `Play::arm` goes to the next one, `Battle::become` does the rest |
+| Changing | Gear → Main Hand. `Play::arm` takes the selected weapon or removes it, `Battle::become` does the rest |
 
 ## Step by step
 
@@ -165,3 +165,28 @@ A shield catches one blow in five from the front, seven in ten with Aegis Boon, 
 | 25 | Name for Gear, up to 24 letters |
 
 Before there were classes the head held one such set by itself. `tools/equipment.py` still puts one into such an older pack.
+
+## Inspecting gear
+
+The catalog in ps3/gearstats.h matches the packed names. A renamed weapon gets no guessed values. Run the isolated check with `clang++ -std=c++17 ps3/desk/gear.cpp -o work/scratch/gear-check && work/scratch/gear-check`. Check the Bone Harpoon against the Bronze Gladius for 13 to 10 damage and 3.3 to 2.5 seconds. Removing a coat from a fully dressed Johnny should show 57 to 39 Defense.
+
+## Johnny’s clothing IDs
+
+The six c005 models refer to c001 textures except the belt, which refers to c005. The texture indices in JOHNNY select the files below. Matching the catalog equipment point, model and variant gives these candidates. Each entry pairs an item ID with its icon ID. A range advances both numbers together.
+
+| Slot | Point | Model / texture | Item → icon |
+| --- | --- | --- | --- |
+| Head | 9 | e013 met / 0000 | 8011501 → 80588 |
+| Body | 11 | e013 top / 0006 | 8030813–8030816 → 80774–80777, 8030818 → 80776 |
+| Hands | 14 | e013 glv / 0000 | 8070801–8070802 and 8070807–8070808 → 81077–81078 |
+| Waist | 16 | e006 pch / 0000 | 8090301 → 81257 |
+| Legs | 13 | e005 dwn / 0000 | 8050301–8050304 → 80207–80210 |
+| Feet | 15 | e013 sho / 0000 | 8081101–8081104 → 81199–81202, 8081118 → 81199, 8081119 → 81202, 8081123 → 81201 |
+
+The head matches Dated Sheepskin Pot Helm and the waist matches Dated Leather Survival Belt under this lookup. The others belong to the acton, mitts, chausses and leggings families. The recording supplied an appearance. The viewer uses hand-picked colours and mesh parts. There is no saved item ID in the worn bits. A matching icon alone cannot distinguish dated and ordinary items sharing it.
+
+## Inventory and shield
+
+The bag reads each weapon and its optional shield from fight.chr and each changeable slot from the current wardrobe. With the usual packs Johnny sees ten items. There is one choice per clothing slot. The four unresolved pieces still use slot signs. The other six icons come from EQUIPMENT in tools/ui.py, after the map markers in Ui::Sprite. Rebuild ui.ui with this viewer. No change in texture dimensions.
+
+The saved shield choice survives a change to a two-handed weapon and back. Off Hand controls the second carried model and the ability to block. The companion keeps her own equipment. There are no accessory models, condition, repair, materia, item rewards or jobs in this inventory yet.

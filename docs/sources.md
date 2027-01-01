@@ -2,6 +2,7 @@
 
 | Source | Licence | Used for |
 | --- | --- | --- |
+| Cure selection | Local design | Manual party choice over the existing enemy selection. The original pad mapping is unverified. |
 | Character eyes | Fred’s local 1.23b install | Iris shine parameters from 21 face materials, eye joints and texture channels. The colour mix and extra reflection are ours. |
 | Equipment loader | Our own | Optional EQP1 header, mount choices, cue timing and synthetic test data. |
 | Hunt reactions | Our own | Detection ranges, line of sight and the use of the existing leve sign. |
@@ -73,3 +74,23 @@ Bahamut item and graphics row 5030101 and actions 27355, 27346, 27353, 27351 and
 ## Conjurer effects and Cure, December 31
 
 The local install supplied the scenes, meshes, textures, curves and timing in mgc/0513, 0101, 0510, 1085 and abl/0692. The front views, choice of layers, automatic Cure target and range check at release are ours. Fred asked for companion healing and local PS3 preparation after future changes.
+
+Gear and action windows. Installed SQWT widget filenames and sizes only. See [retail](retail.md) for the XIV on Anything revision. The picker and detail panel use our own layout and existing class data.
+
+Gear preview uses the existing hero.chr and fight.chr models, the UI atlas and the viewer’s pose and portrait drawing code. No new assets.
+
+Gear details use numeric facts from the local Bahamut catalog item and weapon tables. See retail.md for row numbers. Clothing Defense remains our own rule.
+
+Johnny’s clothing candidates use numeric facts from the local Bahamut item, equipment and item_graphics tables. The installed c005 models, c001 and c005 texture directories and GTEX headers supplied the checks in retail.md.
+
+Gear layout follows the screenshot Fred supplied January 1. The viewer draws its own controls from the existing UI pack.
+
+- Actions & Traits, January 1. Fred’s supplied Lancer level 12 screenshot shows two additional places, three rows of ten and the details panel. The borrowing rules and controls are ours. Icons and action data come from the existing viewer packs and Armoury.
+
+Square Enix patch notes for [1.16a](https://forum.square-enix.com/ffxiv/threads/4823), [1.17b](https://forum.square-enix.com/ffxiv/threads/11466) and [1.21](https://forum.square-enix.com/ffxiv/threads/39024) supplied targeting facts only. See the January 1 target controls in retail.md. No new assets.
+
+- January 1, Armoury. [Square Enix 1.20](https://forum.square-enix.com/ffxiv/threads/32606) for assignment, caps, compatibility and trait facts. [1.21](https://forum.square-enix.com/ffxiv/threads/threads/39024-patch1.21-Patch-1.21-Notes?mode=hybrid) for accessories and jobs. Local 1.23b client control references and six installed icons via the previously documented catalog matches. See retail.md and equipment.md. Menu positions, pad controls and the translation of potency into damage and healing are ours.
+
+Field targeting uses local observations of the installed 1.23b executable and XIV on Anything function index 77f6df6. See retail.md for cursor dispatch, scoring, lock and cancel addresses. No assets added.
+
+Party cursor display states and locked camera measurements come from the local 1.23b executable and XIV on Anything index 77f6df6. See retail.md. The party pad sequence and attachment heights are viewer choices.
