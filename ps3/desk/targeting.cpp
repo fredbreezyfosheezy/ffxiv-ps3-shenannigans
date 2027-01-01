@@ -16,15 +16,6 @@ int main() {
     assert(nearest.choice == 3);
     nearest.confirm(2, 1, 0);
     assert(nearest.choice == 2);
-    // R2 has no point-blank exception. In front, a nearer flanking beast beats one straight ahead.
-    assert(!TargetOrder::ahead(0, 0, -1, -1, 100));
-    assert(!TargetOrder::ahead(1, 0, 0, 0, 100));
-    assert(!TargetOrder::ahead(2, 0, 1, 1, 100));
-    assert(TargetOrder::ahead(3, 0, 2, 2, 16));
-    assert(!TargetOrder::ahead(0, 0, 4, 4, 13));
-    assert(!TargetOrder::ahead(0, 0, 4, 4, 16)); // Keep the first on a tie
-    assert(TargetOrder::ahead(0, 0, 50, 50, 2501));
-    assert(!TargetOrder::ahead(0, 1, 50, 50, 2600));
     const float x[] = {100, 400, 400, 900};
     for (int d : {-1, 1}) for (int from = -1; from < 4; ++from) {
         TargetOrder order{d, from, from < 0 ? 640 : x[from]};
@@ -72,23 +63,6 @@ int main() {
         assert(!trigger.update(false, true, false, 0, dt));
         assert(!trigger.update(true, true, true, 0, dt));
         assert(trigger.update(false, true, true, 0, dt)); // Tap in combat
-        assert(!trigger.update(true, true, false, 1, dt, true));
-        assert(trigger.mode == CameraTrigger::Seeking);
-        assert(trigger.update(false, true, false, 2, dt, true) && trigger.heading == 1);
-        for (int i = 0; i < hz / 2; ++i) {
-            assert(!trigger.update(true, true, false, 0, dt, true));
-            if (trigger.mode == CameraTrigger::Hold) {
-                assert(i * dt >= .15f && (i - 1) * dt < .15f);
-                break;
-            }
-        }
-        assert(trigger.mode == CameraTrigger::Hold);
-        // Losing a target during a hold must not start a second search or a tap.
-        assert(!trigger.update(true, true, false, 0, dt, true) && trigger.mode == CameraTrigger::Cancelled);
-        assert(!trigger.update(false, true, false, 0, dt, true));
-        assert(!trigger.update(true, true, false, 0, dt, true));
-        assert(!trigger.update(true, false, false, 0, dt, true));
-        assert(!trigger.update(false, true, false, 0, dt, true));
         // He changes direction before release, then keeps running through the entire camera movement.
         for (bool enemy : {false, true}) {
             Center center;
@@ -101,10 +75,16 @@ int main() {
             }
             assert(!center.on && fabsf(yaw - .4f) < .001f);
         }
-        // A deliberate hold without a target still follows until released.
-        for (int i = 0; i < hz; ++i) assert(trigger.update(true, true, false, i * dt, dt));
-        assert(fabsf(trigger.heading - (1 - dt)) < .001f);
-        assert(!trigger.update(false, true, false, 2, dt));
+        // Keep moving, select somebody mid-press, even open and close the map. There is still only one correction.
+        for (int i = 0; i < hz; ++i) {
+            const bool centre = trigger.update(true, i != hz / 2, i >= hz / 3, i * dt, dt);
+            assert(centre == (i == 0) && trigger.heading == 0 && trigger.mode == CameraTrigger::Ignored);
+        }
+        assert(!trigger.update(false, true, true, 2, dt));
+        // A cancelled tap cannot resume when the target comes back.
+        assert(!trigger.update(true, true, true, 1, dt));
+        assert(!trigger.update(true, true, false, 1, dt));
+        assert(!trigger.update(false, true, true, 1, dt));
         for (int i = 0; i <= hz / 2; i++) {
             assert(!trigger.update(true, true, true, 0, dt));
             assert((trigger.mode == CameraTrigger::Hold) == (i * dt >= .15f));
@@ -122,7 +102,7 @@ int main() {
         for (bool enemy : {false, true}) {
             for (int i = 0; i < hz / 2; i++) trigger.update(true, true, true, 0, dt);
             assert(!trigger.update(true, !enemy, enemy, 0, dt)); // Lost target or opened the map
-            assert(!trigger.update(true, true, true, 0, dt) && trigger.mode == CameraTrigger::Cancelled);
+            assert(!trigger.update(true, true, true, 0, dt) && trigger.mode == CameraTrigger::Ignored);
             assert(!trigger.update(false, true, true, 0, dt));
         }
 

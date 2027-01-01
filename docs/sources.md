@@ -2,7 +2,7 @@
 
 | Source | Licence | Used for |
 | --- | --- | --- |
-| R2 finds an enemy | Fred’s control idea and the existing target checks in retail.md | The forward cone and range follow the local client measurements. Strict facing at close range, nearest first, a chest-height wall check and a single search per hold are viewer choices. |
+| R2 with a confirmed target and spent slice light | Fred’s controls and close-up of a stamina slice, local 1.23b install | The camera uses the existing selection. The flash uses the same curved gold and blue fills. Timing and additive light are local choices. |
 | Enemy highlight and R2 tap | Fred’s recollection, existing recording notes and local 1.23b meshes | Yellow tint and strength estimated here. Feather coverage checked in fight.chr. Capturing the heading on press is a local control choice. |
 | Temporary battle lock, casting and UI sound | Fred’s control idea, [alpha recording](https://www.youtube.com/watch?v=-6oiev4WTuc&t=18s) and local 1.23b install | Timing and camera transition are ours. Spell colour estimated from the recording. Existing TP and audio assets, local sample interpolation. See retail.md. |
 | Class and EXP below TP | Local layout | Existing class badges, brass rail and blue fill from the local install. The TP marks reuse the brass seam measured against Fred’s two early screenshots in retail.md. The class values are those of the regular HUD. |

@@ -54,33 +54,46 @@ void alphaCased(f32 x, f32 y, f32 w, f32 h, f32 share, const Tint &t, Colour fra
 }
 // What a hand has just done, so that one sees every slice come and go
 struct Beat {
-    int before = Stamina::Slices, from = 0, spent = 1;
+    int before = Stamina::Slices, from = 0, spent = 0, firstSpent = 0;
     unsigned taken = 0;
     f32 came = 9, gone = 9;
     void follow(const Stamina::Hand &hand, f32 seconds) {
         came += seconds, gone += seconds;
         if (hand.spent > taken) {
-            spent = hand.spent - taken, gone = 0;
+            spent = hand.spent - taken, firstSpent = hand.slices, gone = 0;
             // The last slice might have arrived and gone before the next picture.
             came = hand.slices + spent > before ? 0 : 9;
             from = hand.slices;
-        } else if (hand.slices > before) came = 0, gone = 9, from = before;
+        } else if (hand.slices > before) came = 0, from = before;
+        if (hand.spent < taken) gone = 9;
         before = hand.slices, taken = hand.spent;
     }
 } mainBeat, shieldBeat;
 // The slices climb round the ring from seven o'clock to twelve, and the last one goes first. A new one jumps into its place, a spent
-// one drifts off and fades.
+// one lights up in place before it drifts off. A refill during the flash must not move it to a different slot.
 void alphaSlices(f32 x, f32 y, f32 radius, int slices, U::Sprite s, const Beat &beat) {
-    const auto lay = [&](int i, f32 off, f32 much) {
+    const auto lay = [&](int i, f32 off, f32 much, bool light = false) {
         const f32 angle = (254 + 43 * i) * 3.1415927f / 180;
-        ui.turned(s, x + sinf(angle) * (radius - 2 + off), y - cosf(angle) * (radius - 2 + off), angle, 1 + off / radius, faded(s == U::WarmArc ? Colour(Warm) : ~0u, much));
+        const Colour tint = light || s != U::WarmArc ? ~0u : Colour(Warm);
+        ui.turned(s, x + sinf(angle) * (radius - 2 + off), y - cosf(angle) * (radius - 2 + off), angle, 1 + off / radius, faded(tint, much), 1, light);
     };
     for (int i = 0; i < slices; ++i) {
         const f32 t = i >= beat.from ? fminf(1, beat.came / .2f) : 1;
         lay(i, 9 * (1 - t) * (1 - t), t);
     }
-    if (beat.gone < .35f) for (int i = slices; i < slices + beat.spent && i < Stamina::Slices; ++i)
-        lay(i, 7 * beat.gone / .35f, 1 - beat.gone / .35f);
+    if (beat.gone >= .35f) return;
+    const int end = std::min(int(Stamina::Slices), beat.firstSpent + beat.spent);
+    const f32 drift = fmaxf(0, (beat.gone - .07f) / .28f), off = 7 * drift;
+    for (int i = beat.firstSpent; i < end; ++i) lay(i, off, 1 - drift);
+    if (beat.gone < .2f) {
+        // The same arc adds light along its curve. Two softer edges leave the adjacent slices alone.
+        const f32 flash = 1 - soft((beat.gone - .04f) / .16f);
+        for (int i = beat.firstSpent; i < end; ++i) {
+            lay(i, off, flash, true);
+            lay(i, off - 1.6f, .35f * flash, true);
+            lay(i, off + 1.6f, .35f * flash, true);
+        }
+    }
 }
 // The gauge of one hand. It runs full, flashes, becomes a slice and begins again. Red: asked for much too early
 void alphaStamina(f32 x, f32 y, f32 w, f32 h, const Stamina::Hand &hand, const Tint &t, const Beat &beat) {

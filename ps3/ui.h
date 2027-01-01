@@ -248,12 +248,12 @@ struct Ui {
         square({{x, y}, {x + w, y}, {x, y + h}, {x + w, y + h}}, {{u, v}, {u + uw, v}, {u, v + vh}, {u + uw, v + vh}}, {c, c, c, c});
     }
     // A picture turned round its middle, 0 being as it is and then as a clock goes.
-    void turned(Sprite s, f32 x, f32 y, f32 angle, f32 size = 1, Colour c = ~0u, f32 thin = 1) { // thin: how much is left of its width
+    void turned(Sprite s, f32 x, f32 y, f32 angle, f32 size = 1, Colour c = ~0u, f32 thin = 1, bool add = false) { // thin: how much is left of its width
         const Place &q = places[s];
         const f32 a = cosf(angle), b = sinf(angle), w = q.w * .5f * size * thin, h = q.h * .5f * size, u = f32(q.x) / head.width, v = f32(q.y) / head.height, uw = f32(q.w) / head.width, vh = f32(q.h) / head.height;
         f32 p[4][2];
         for (int j = 0; j < 4; j++) { const f32 dx = j & 1 ? w : -w, dy = j & 2 ? h : -h; p[j][0] = x + dx * a - dy * b, p[j][1] = y + dx * b + dy * a; }
-        run(false, false);
+        run(false, false, add);
         square(p, {{u, v}, {u + uw, v}, {u, v + vh}, {u + uw, v + vh}}, {c, c, c, c});
     }
     // What one sees from there, a light that fades out.

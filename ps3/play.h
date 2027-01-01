@@ -547,43 +547,12 @@ struct Play {
     void letGo() { targeting = {}, wanted = {}, battle.stamina.cancel(), battle.recipient = Battle::Automatic, aimAt(-1), battle.engaged = -1; }
     void restore() { targeting.member = Targeting::None, battle.recipient = Battle::Automatic; }
     bool opposed() const { return there(target) && beast(target) && !dead(target); } // Whether he has an enemy in mind
-    // Johnny can face an enemy while the free camera is looking the other way. Check from his chest.
-    int nearestAhead() const {
-        const float facingX = sinf(hero.yaw), facingZ = cosf(hero.yaw);
-        float from[3];
-        chest(hero, from);
-        int choice = Targeting::None;
-        float best = TargetOrder::range * TargetOrder::range + 1;
-        for (const Battle::Foe &foe : battle.foes) {
-            if (foe.state == Battle::Dead || !there(foe.who)) continue;
-            const Person &p = battle.body(foe);
-            if (p.ghost || p.shown <= .5f) continue;
-            const float x = p.at[0] - hero.at[0], y = p.at[1] - hero.at[1], z = p.at[2] - hero.at[2];
-            if (!TargetOrder::ahead(x, y, z, x * facingX + z * facingZ, best)) continue;
-            if (ground.walls) {
-                float to[3];
-                chest(p, to);
-                const float high = to[1] - from[1], distance = sqrtf(x*x + high*high + z*z);
-                const float way[] = {x / distance, high / distance, z / distance};
-                if (ground.walls.see(from, way, distance) < distance) continue;
-            }
-            choice = foe.who, best = x*x + y*y + z*z;
-        }
-        return choice;
-    }
     bool cameraButton(CameraTrigger &trigger, bool pressed, bool active, float seconds) {
-        const bool combat = active && battle.recipient == Battle::Automatic && (battle.drawn || battle.fighting());
-        const bool enemy = combat && opposed();
-        const bool search = combat && target == Targeting::None && targeting.member == Targeting::None;
-        bool forward = trigger.update(pressed, active, enemy, hero.yaw, seconds, search);
-        if (trigger.mode == CameraTrigger::Hold && !enemy) {
-            // Only the first frame of a hold can acquire. A miss stays free until the next press.
-            const int who = nearestAhead();
-            if (who != Targeting::None) aimAt(who);
-            else trigger.mode = CameraTrigger::Forward, forward = true;
-        }
+        // Use the confirmed target, even with the weapon put away. Target loss is handled in show().
+        const bool lockable = there(target) && !dead(target);
+        const bool forward = trigger.update(pressed, active, lockable, hero.yaw, seconds);
         targeting.gripping = trigger.mode == CameraTrigger::Hold;
-        if (targeting.gripping) battle.touched = 0;
+        if (targeting.gripping && battle.drawn) battle.touched = 0;
         return forward;
     }
     void aim(int by) {

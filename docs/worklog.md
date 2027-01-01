@@ -10,6 +10,14 @@ Write a line here before you change something, and take it out when you are done
 | --- | --- | --- | --- |
 | Nobody | | | |
 
+### January 1, 2027, manual R2 and a flash on spent slices (Codex)
+
+Fred changed the empty hold. R2 no longer searches. With nobody selected it centres once and ignores the rest of the press. With an NPC or enemy selected, hold for 0.15 s to lock while that target lasts. Release frees the camera unless R3 is set. The usual selection range still applies. Try choosing someone while already holding an empty press, then release and hold again.
+
+The spent orange or blue arc adds light in place before drifting out. A refill no longer shifts or cancels the departing piece. No separate glowing arc confirmed. See retail.md.
+
+All eleven Mac checks, hits, packed cues and three PPU syntax checks passed. Tested presses, distant NPCs, target changes and lost targets at 30, 60 and 120 Hz with both stamina settings. Inspected isolated draws for single and double spends, shield and both HUDs in work/scratch/flash. Both viewers built with existing unused warnings. Signed and verified all 20 staged files. Packs, map choices and saves unchanged. No whole scene, RPCS3, transfer or console run.
+
 ### January 1, 2027, R2 finds the nearest enemy ahead (Codex)
 
 With a drawn weapon or under attack and nobody selected, R2 searches once at 0.15 s. It takes the nearest live beast within 50 m and 60 degrees either side of Johnny. Walls block the search. Releasing keeps the selection. Taps, R3 and party choices keep their old jobs. Try facing two dodos with the camera turned away, then turn towards a third during the hold. The first choice should stay.

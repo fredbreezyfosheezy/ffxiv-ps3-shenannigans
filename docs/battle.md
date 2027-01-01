@@ -151,8 +151,8 @@ With the weapon drawn the bar is open or closed. Closed it is gone, with either 
 | ✕ | open the bar on the one that is chosen. If none is, the one in front or else the nearest is marked | act, or make the marked one of the party the target |
 | ○ | let go of target, lock and fight, then put the weapon away | close the bar |
 
-- Hold R2 with the weapon out or while under attack. With nobody selected, after 0.15 s Johnny picks the nearest live beast up to 50 m away within 60 degrees either side of his facing. A solid wall between their chests rules it out. The search runs once per hold. Even a beast just behind him is left alone. Party choices and Cure take precedence.
-- This selects and locks only. It neither draws the weapon nor opens the bar or starts a blow. Release keeps the selection. A closer beast arriving during the hold does not change it. The usual rule for a fallen target still applies.
+- Select an NPC or enemy with ← or →. Holding R2 locks on the confirmed target with either weapon stance. The lock has no distance check of its own. Releasing frees the camera and keeps the target. R3 still toggles a lasting lock.
+- With no target, an R2 press centres the view once, even under attack. Moving, holding the button longer or choosing a target while still holding it does nothing more to the camera. Release and press again to lock.
 - Choosing a beast and ✕ with the weapon away draws and opens the bar. So does R1 with somebody chosen.
 - Nothing is struck that was not marked before. In a fight the fight goes along when ✕ opens the bar on another beast.
 - **Healing her in a fight:** ↓, ✕, → to Cure, ✕. Once the spell begins he is back at the beast that he fights, and the camera locks again if R3 was set. ↓, → to Cure, ✕ does it too, without leaving the beast at all: on Cure ✕ casts on whoever is marked.
