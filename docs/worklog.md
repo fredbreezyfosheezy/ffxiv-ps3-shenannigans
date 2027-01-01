@@ -10,6 +10,18 @@ Write a line here before you change something, and take it out when you are done
 | --- | --- | --- | --- |
 | Nobody | | | |
 
+### January 1, 2027, quiet camera lock sounds (Codex)
+
+No dedicated pair confirmed in 1.23b. Fred chose the installed Target and Cancel sounds. Hold R2 on a selection or toggle R3. Only entering and leaving the combined lock plays the quiet cues. The viewer uses 42% of the usual gain. Shield rules unchanged. See battle.md for Aegis Boon and Phalanx.
+
+Checked both clips against the install and rendered work/scratch/locksound/lock-unlock.wav with the mixer. Tested taps, holds, losing the target, R3 handoffs and muting at 30, 60 and 120 Hz with sanitizers. Checked both shield skills in a simulated fight. All eleven Mac checks, hits, packed cues and three PPU syntax checks passed. The HUD previews matched the previous ones. Both viewers built with existing unused warnings. Signed and verified all 20 staged files. Same packs, maps and saves. No RPCS3, transfer or console run.
+
+### January 1, 2027, action lights and lock arrows (Codex)
+
+Kept the little skill strips for recast. Both HUDs light the icon for 0.32 s when the last requirement clears in reach. Try True Thrust with one slice and Heavy Thrust with two. Hold R2 on an NPC or enemy to see three arrows close in. Release during a fight and they drift out as the crescents return. An R3 lock keeps them in place.
+
+All eleven Mac checks, hits, packed cues and three PPU syntax checks passed. Tested light and lock changes at 30, 60 and 120 Hz with sanitizers, including missing TP, target changes, shield skills and both locks together. Inspected isolated draws of both bars and five stages of unlocking in work/scratch/readiness. Both viewers built with existing unused warnings. Signed and verified all 20 staged files. Packs, maps and saves unchanged. No whole scene, RPCS3, transfer or console run.
+
 ### January 1, 2027, shared weapon slices and refill glow (Codex)
 
 Attack and True Thrust already drew from the same three slices. Spending the second could leave the third almost ready. Each spend now restarts that hand's 1.65 s refill. Try Attack, then True Thrust just before the strip fills. Expect one slice left unless a bonus gives one back. New slices glow softly. Both HUDs name the shared cost in the tips. The alpha ring shows x1 or x2.

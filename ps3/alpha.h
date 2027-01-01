@@ -195,6 +195,14 @@ void alphaPoints() {
 
 static constexpr f32 BarLift = 14;
 
+// One soft pool of light and a brighter copy of the same icon. Both move with the raised slot.
+void actionGlow(const ActionLight &light, U::Sprite icon, f32 x, f32 y, f32 scale, bool shield) {
+    const f32 strength = light.brightness();
+    if (strength <= 0) return;
+    ui.turned(U::Flare, x, y, 0, scale, faded(shield ? 0x99dbffffu : 0xffda90ffu, .19f * strength), 1, true);
+    ui.turned(icon, x, y, 0, scale, faded(~0u, .22f * strength), 1, true);
+}
+
 // Only while it is open. Once it stayed and just the chosen slot sank back, and nobody could tell that it had been closed.
 void alphaBar() {
     if (raised < .01f) return;
@@ -217,11 +225,12 @@ void alphaBar() {
         if (has) {
             const Laid l = laid(pos, plain);
             const f32 up = at == chosen ? raised * fmaxf(0, 1 - fabsf(slide - i)) : 0, size = 1 + .22f * up, y = 643 - 4 * up;
-            const bool tired = settings.stamina && !battle.stamina.ready(l.cool, plain ? 1 : Stamina::cost(battle.skill(action(pos))));
-            const Colour c = tired || (!plain && battle.lacks(action(pos))) ? 0x969696b0u : ~0u;
+            const ActionLight &light = plain ? attackLight : ready[pos];
+            const Colour c = light.waiting ? 0x969696b0u : ~0u;
             const f32 w = 43 * size, h = 37 * size, s = 34 * size;
             ui.put(U::Sprite(U::OvalPlate + l.plate), x - w / 2, y - h / 2, w, h, c);
             ui.put(l.sign, x - 5 - s / 2, y - 11 - 3 * up - s / 2, s, s, c);
+            actionGlow(light, l.sign, x - 5, y - 11 - 3 * up, s / ui.places[l.sign].w, l.cool);
             alphaStrip(l.cool ? U::Azure : U::Amber, x - 17, 664, 33, 5.5f, plain ? (battle.stamina.main.holds() ? 1 : battle.stamina.main.gauge) : alphaReady(pos));
         }
         const char digit[] = {char('0' + (i + 1) % 10), 0};

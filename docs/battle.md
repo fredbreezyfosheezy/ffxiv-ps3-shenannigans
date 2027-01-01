@@ -23,6 +23,7 @@ Start → Configuration → Stamina. This works with either HUD. Off gives the u
 - The hold counts from when the hands and first slice are ready. He walks while preparing. ○, a hit taken, changing action or losing the target cancels it. Nothing is spent until release. Pressing to draw, to open the bar or to settle a party choice never prepares a blow.
 - Press L3 with the weapon out and hands free, even at zero slices. The first blow from in front within 0.32 s gives a slice back and only 40% of the damage comes through. With a shield ready, 15% comes through and Phalanx opens. He needs 0.45 s before another action and 1.5 s before another guard.
 - Attack, True Thrust and Vorpal Thrust each take one of the same three orange slices. Heavy Thrust takes two. Changing actions preserves the count. Feint after a miss, Rampart, Blood for Blood, Cleric Stance and all spells need none. Phalanx and Aegis Boon each take one blue slice. The TP, HP, MP, timing and equipment requirements still apply.
+- A blue slice returns in 1.65 s. Aegis Boon raises the chance of blocking an eligible frontal hit from 20% to 70% for 30 s. Its own recast is 60 s. A block opens Phalanx for 8 s. It costs 250 TP and has a 5 s recast. The small strips show those separate timers. Ordinary blocks and L3 cost no blue slices.
 - Try True Thrust then Vorpal Thrust, or Fast Blade then Savage Blade. While the combo is open, the second costs half the listed TP. The bar and tip show the current cost. Stamina off keeps the original TP costs.
 
 These are local choices. The two switches are independent. The old auto-attack game has no held attacks or timed guard.
@@ -154,7 +155,7 @@ With the weapon drawn the bar is open or closed. Closed it is gone, with either 
 | ✕ | open the bar on the one that is chosen. If none is, the one in front or else the nearest is marked | act, or make the marked one of the party the target |
 | ○ | let go of target, lock and fight, then put the weapon away | close the bar |
 
-- Select an NPC or enemy with ← or →. Holding R2 locks on the confirmed target with either weapon stance. The lock has no distance check of its own. Releasing frees the camera and keeps the target. R3 still toggles a lasting lock.
+- Select an NPC or enemy with ← or →. Holding R2 locks on the confirmed target with either weapon stance. The lock has no distance check of its own. Releasing frees the camera and keeps the target. R3 still toggles a lasting lock. Three arrows show a lock from either button. Release both locks and the crescents return, even when the beast is still engaged.
 - With no target, an R2 press centres the view once, even under attack. Moving, holding the button longer or choosing a target while still holding it does nothing more to the camera. Release and press again to lock.
 - Choosing a beast and ✕ with the weapon away draws and opens the bar. So does R1 with somebody chosen.
 - Nothing is struck that was not marked before. In a fight the fight goes along when ✕ opens the bar on another beast.

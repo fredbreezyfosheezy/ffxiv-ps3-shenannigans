@@ -2,6 +2,9 @@
 
 | Source | Licence | Used for |
 | --- | --- | --- |
+| Camera lock sounds | Local 1.23b install and Fred’s choice | Existing Target and Cancel clips at reduced gain. See sound.md and retail.md. |
+| Shield and effect gauge | [4Gamer’s first alpha test](https://www.4gamer.net/games/092/G009287/20100409070/) | Waiting increased the effect of an action. The cost in slices and the Aegis Boon timer in the viewer are local rules. |
+| Action readiness and lock arrows | Fred’s feedback and the existing 1.23b HUD pack | The icon and flare light together. The installed crescents and darts now follow camera lock. Timings are local choices. See interface.md. |
 | Shared stamina and refill glow | Fred’s feedback and local timing tests | Restart on spend, cost labels and softer light on the existing arcs are local choices. See battle.md and interface.md. |
 | R2 with a confirmed target and spent slice light | Fred’s controls and close-up of a stamina slice, local 1.23b install | The camera uses the existing selection. The flash uses the same curved gold and blue fills. Timing and additive light are local choices. |
 | Enemy highlight and R2 tap | Fred’s recollection, existing recording notes and local 1.23b meshes | Yellow tint and strength estimated here. Feather coverage checked in fight.chr. Capturing the heading on press is a local control choice. |

@@ -110,6 +110,12 @@ The sound call at 0x865cf9 adds a local index to 0x035b0000. The installed SEDBS
 
 MainMenuWidget at 0xf9ef0c binds separate main and system lists. The action equipment widget binds icon, TP cost and recast controls around 0x5239c0. The recording shows the right panel partway in at 195.5 s and settled by 195.7 s. At 280.2 s the left edge is just visible and it settles around 280.4 s. The viewer uses a 260 ms eased slide and 220 ms fade. It hides the interaction heading without a target, uses the recorded action spacing and approximates the gold selection ring. The exact curves, cooldown animation and HUD visibility timers are still estimates. Encrypted forms and styles stayed locked.
 
+## Lock sounds, January 1, 2027
+
+Viewer base eaee45e with the lock arrows. Windows 1.23b, same XIV on Anything index 77f6df6. LockTarget at 0x565e83 calls 0x561bb0 and jumps to 0x566079. The nearby sound request for 0x3B at 0x56606a is on a failed selection path. Neither branch of the lock toggle establishes a sound ID. The display command alone does not identify one either. The SQEX layouts remain locked.
+
+Checked all 83 DAT entries under 03/5B/00 locally. The installed 06 and 01 match Target and Back in effects.pcm byte for byte after decoding. Their use for lock and unlock is Fred’s choice. No dedicated pair confirmed and no Windows run.
+
 ## Sound checks on December 31
 
 System effect 04 matches two menu selections that closed the panel at 199.206 and 282.555 seconds (correlations .498 and .442). The previous build used 04 for Start and top-level cancel. Neither was isolated in the recording. Dedicated skill cues remain unidentified.

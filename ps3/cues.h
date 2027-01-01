@@ -16,7 +16,9 @@ struct Cues {
                  Attack, AttackOther, Hurt, Attack2, AttackOther2, Hurt2, Puk, Yarzon = Puk + 4, Buzzard = Yarzon + 4, Refused = Buzzard + 4, Reward,
                  SwordCast, SwordHit = SwordCast + 5, SwordSwing = SwordHit + 3, SwordReverse, SwordImpact,
                  Spell, CaneSwing = Spell + 5, CaneImpact, Total };
-    static_assert(Total == 81 && Total <= 128, "sound.py says otherwise");
+    // Two extra request bits let the mixer play existing clips quietly without changing the pack or the usual menu volume.
+    enum { LockOn = Total, LockOff };
+    static_assert(Total == 81 && LockOff < 128, "sound.py says otherwise");
     enum { Voices = 12, Rate = 48000 };
     bool enabled = true, second = false;
     std::atomic<uint64_t> pending[2] = {}; // One bit each. Movement, a menu press and a hit can arrive in the same block.
@@ -85,8 +87,12 @@ struct Cues {
     unsigned next = 0;
     void take() { // Starts what was asked for since the last block
         for (int part = 0; part < 2; part++) for (uint64_t bits = pending[part].exchange(0); bits; bits &= bits - 1) {
-            const int i = 64 * part + __builtin_ctzll(bits);
-            if (i < Total && !clips[i].samples.empty()) voices[next++ % Voices] = {&clips[i], 0, gain(i) / 32768};
+            const int request = 64 * part + __builtin_ctzll(bits);
+            const int i = request == LockOn ? Target : request == LockOff ? Back : request;
+            if (i < Total && !clips[i].samples.empty()) {
+                const float level = gain(i) * (request == i ? 1.f : .42f);
+                voices[next++ % Voices] = {&clips[i], 0, level / 32768};
+            }
         }
     }
     void add(float &l, float &r) { // One moment at 48 kHz

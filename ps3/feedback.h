@@ -1,6 +1,34 @@
 #pragma once
 #include <cmath>
 
+// Only a change in resources or recast should light a slot. Walking into reach and finishing a swing must not light the whole row.
+struct ActionLight {
+    bool waiting = false;
+    float age = 1;
+    static constexpr float Lasts = .32f;
+    bool needsCheck() const { return waiting || age < Lasts; }
+    void follow(bool missing, bool allowed, float seconds) {
+        if (missing || !allowed) age = Lasts;
+        else if (waiting) age = 0;
+        else age = fminf(Lasts, age + seconds);
+        waiting = missing;
+    }
+    float brightness() const {
+        const float t = age / Lasts;
+        if (t >= 1) return 0;
+        // Peak at a quarter of the way through, with the returning slice.
+        return (256.f / 27) * t * (1 - t) * (1 - t) * (1 - t);
+    }
+};
+
+// Reversing the trigger midway through the fade carries on from the same radius.
+struct LockArrows {
+    float amount = 0;
+    void follow(bool locked, float seconds) {
+        amount = locked ? fminf(1, amount + seconds / .22f) : fmaxf(0, amount - seconds / .20f);
+    }
+};
+
 // Keep the motors independent. A quick strike must not cut off a heavier blow.
 struct Vibration {
     float small = 0, large = 0;

@@ -112,7 +112,12 @@ struct Play {
     u32 offered = 0; // Which guildleve the levemete shows
     Battle::Self &self = battle.self;
     DamageGauge health, enemy;
-    float ready[ActionBar::Size] = {}, cooldown[ActionBar::Size] = {};
+    ActionLight ready[ActionBar::Size] = {}, attackLight;
+    LockArrows darts;
+    void clearLights() {
+        for (ActionLight &light : ready) light = {};
+        attackLight = {};
+    }
     float response = 1;
     u32 used = 0;
     bool accepted = false;
@@ -205,7 +210,7 @@ struct Play {
     void arrive(const std::string &map, bool other) {
         end(), letGo(), plate.clear(), opened.clear();
         health = {}, enemy = {}, response = 1, said_ = 0;
-        for (int i = 0; i < ActionBar::Size; i++) ready[i] = cooldown[i] = 0;
+        clearLights();
         key = map, spots.clear(), arrived = other ? 0 : 1e9f;
         if (other) full = 0;
         for (u32 i = 0; i < ::map.head.spots; i++) { const f32 *s = ::map.head.spot[i]; f32 y; if (ground.at(s[0], s[2], y) && fabsf(y + 1.6f - s[1]) < 1) spots.push_back(i); }
@@ -363,7 +368,7 @@ struct Play {
         battle.recipient = Battle::Automatic;
         offHand();
         slot = bar().next(ActionBar::Size - 1, true), slide = slot % 10;
-        for (int i = 0; i < ActionBar::Size; i++) ready[i] = cooldown[i] = 0;
+        clearLights();
     }
     void closeAll() { while (!opened.empty()) close(); }
     void offHand() {
@@ -372,6 +377,7 @@ struct Play {
     }
     void apply() {
         if (settings.stamina != battle.stamina.enabled) {
+            clearLights();
             restore();
             battle.stamina.stop(), wanted = {};
             battle.stamina.enabled = settings.stamina;
@@ -538,7 +544,7 @@ struct Play {
     void aimAt(s32 i) {
         lost = 0;
         if (i != target) {
-            target = i, aimed_ = striking = 0, enemy = {};
+            target = i, aimed_ = striking = 0, enemy = {}, darts = {};
             if (beast(i)) targeting.enemy = Targeting::None; // He has another one in mind now.
             if (i == Targeting::Self) targeting.locked = false;
             if (i != Targeting::None) cues.play(Cues::Target);
@@ -547,12 +553,18 @@ struct Play {
     void letGo() { targeting = {}, wanted = {}, battle.stamina.cancel(), battle.recipient = Battle::Automatic, aimAt(-1), battle.engaged = -1; }
     void restore() { targeting.member = Targeting::None, battle.recipient = Battle::Automatic; }
     bool opposed() const { return there(target) && beast(target) && !dead(target); } // Whether he has an enemy in mind
+    s32 lastLock = Targeting::None;
     bool cameraButton(CameraTrigger &trigger, bool pressed, bool active, float seconds) {
         // Use the confirmed target, even with the weapon put away. Target loss is handled in show().
         const bool lockable = there(target) && !dead(target);
         const bool forward = trigger.update(pressed, active, lockable, hero.yaw, seconds);
         targeting.gripping = trigger.mode == CameraTrigger::Hold;
         if (targeting.gripping && battle.drawn) battle.touched = 0;
+        // R3 has already been read this frame. Hear only the combined change, never a handoff or a lost target.
+        const bool locked = lockable && targeting.tracking();
+        if (active && locked && lastLock < 0) cues.play(Cues::LockOn);
+        if (active && !locked && lockable && lastLock == target) cues.play(Cues::LockOff);
+        lastLock = locked ? target : Targeting::None;
         return forward;
     }
     void aim(int by) {
@@ -717,7 +729,7 @@ struct Play {
         battle.recipient = Battle::Automatic;
         slot = carrying ? pos : bar().next(pos, true);
         slide = slot % 10, tip = 0, changed = true;
-        for (int i = 0; i < ActionBar::Size; ++i) ready[i] = cooldown[i] = 0;
+        clearLights();
         notice = carrying ? "Action set." : "Action removed.";
         carrying = 0;
     }
@@ -1100,20 +1112,24 @@ struct Play {
         if (q[3] < .5f || calm <= 0 || !walking) return;
         const f32 sx = 640 + 640 * q[0] / q[3], sy = 360 - 360 * q[1] / q[3];
         const f32 size = fmaxf(18, fminf(92, 360 * camera.tall * p.body->tall * p.size * .39f / q[3]));
-        // At 5:30 in the recording three crescents turn until the attack begins. The points then face inwards.
+        // Keep the turning crescents for selection. Only a camera lock draws the points in.
         const f32 in = soft(aimed_ / .16f) * calm;
+        const f32 lock = who == target ? darts.amount : 0;
+        const f32 points = in * lock;
+        const f32 crescents = in * (1 - lock) * (1 - lock);
         for (int i = 0; i < 3; i++) {
             const f32 angle = 3.1415927f + i * 2.0943951f;
-            if (striking == 0 || who != target) {
+            if (crescents > 0) {
                 const f32 a = angle + 4.2f * aimed_, d = size * (1.6f - .6f * in);
                 const f32 x = sx + sinf(a) * d, y = sy - cosf(a) * d;
-                ui.turned(U::Horn, x, y, a - 3.1415927f, d / 22, faded(~0u, in));
-                ui.turned(U::Horn, x, y, a - 3.1415927f, d / 22, faded(~0u, in * .8f));
-            } else {
-                const f32 d = size * (1.6f - .58f * soft(striking / .28f) + .08f * beat);
+                ui.turned(U::Horn, x, y, a - 3.1415927f, d / 22, faded(~0u, crescents));
+                ui.turned(U::Horn, x, y, a - 3.1415927f, d / 22, faded(~0u, crescents * .8f));
+            }
+            if (points > 0) {
+                const f32 d = size * (1.02f + .08f * beat + .64f * (1 - lock) * (1 - lock));
                 const f32 x = sx + sinf(angle) * d, y = sy - cosf(angle) * d;
-                ui.turned(U::Dart, x, y, angle + 3.1415927f, 1.25f, faded(0xff9838ffu, in));
-                ui.turned(U::Dart, x, y, angle + 3.1415927f, .92f, faded(~0u, in));
+                ui.turned(U::Dart, x, y, angle + 3.1415927f, 1.25f, faded(0xff9838ffu, points));
+                ui.turned(U::Dart, x, y, angle + 3.1415927f, .92f, faded(~0u, points));
             }
         }
     }
@@ -1391,13 +1407,21 @@ struct Play {
             const Battle::Foe &f = battle.foes[Battle::of(target)];
             enemy.update(float(f.hp) / f.most, step);
         }
+        watchActions();
+    }
+    void watchActions() {
+        const bool visible = battle.drawn && targeting.bar && !battle.fallen;
+        const s32 foe = Battle::of(target);
+        const bool inReach = visible && settings.stamina && attackLight.needsCheck() && battle.can() && opposed() && battle.gap(battle.foes[foe]) <= Battle::Reach;
+        attackLight.follow(!battle.stamina.ready(false), inReach, step);
         for (u32 i = 0; i < ActionBar::Size; i++) {
             if (!bar().cells[i]) continue;
-            ready[i] = fmaxf(0, ready[i] - step);
-            if (cooldown[i] > 0 && battle.again[action(i)] <= 0 && battle.drawn) {
-                ready[i] = .38f;
-            }
-            cooldown[i] = battle.again[action(i)];
+            const u32 which = action(i);
+            const Battle::Skill &s = battle.skill(which);
+            const bool missing = battle.again[which] > 0 || battle.lacks(which) || !battle.stamina.ready(Stamina::shielded(s), Stamina::cost(s));
+            // An empty reason means just the short recovery between blows. Leave the row steady through it.
+            const char *wrong = visible && !missing && ready[i].needsCheck() ? battle.wrong(which, foe) : nullptr;
+            ready[i].follow(missing, visible && (!wrong || !*wrong), step);
         }
     }
     void lights() { // Those of the skills, and those of the hits
@@ -1543,10 +1567,7 @@ struct Play {
                     }
                     ui.grown = 1, ui.centred(U::Small, cx, y + 5, print("%.0f", ceilf(battle.again[action(pos)])).c_str(), White), ui.grown = .8f;
                 }
-                if (ready[pos] > 0) {
-                    const float t = ready[pos] / .38f;
-                    ui.disc(cx, y, 27 - 10 * t, 10, faded(0xffefacffu, .6f * t * t));
-                }
+                actionGlow(ready[pos], icon(bar().cells[pos]), cx, y, 1, Stamina::shielded(s));
                 if (pos == int(used) && response < .24f)
                     ui.disc(cx, y, 17 + 9 * soft(response / .24f), 8, faded(accepted ? 0xffffdaffu : 0xf04430ffu, .8f * (1 - response / .24f)));
                 if (s.mp) ui.right(U::Small, cx + 9, y + 24, print("%u", s.mp).c_str(), self.mp >= s32(s.mp) ? 0x9ae4f4ffu : 0x7c8c94ffu, Slant);
@@ -1556,7 +1577,8 @@ struct Play {
             ui.grown = 1;
         }
         const f32 sx = x + gap * slide, beat = .7f + .3f * sinf(clock * 6);
-        ui.put(U::Weapon, 442, y - 17);
+        ui.put(U::Weapon, 442, y - 17, attackLight.waiting ? 0x727980ffu : ~0u);
+        actionGlow(attackLight, U::Weapon, 463, y, 1, false);
         ui.right(U::Small, 436, y + 6, print("%u", slot / 10 + 1).c_str(), Gold);
         if (basic) {
             ui.put(U::Select, 434, y - 28, 56, 60);
@@ -2024,6 +2046,7 @@ struct Play {
                 else letGo();
             }
         } else if (target != Targeting::None && !selected(target)) letGo();
+        darts.follow(targeting.tracking() && target >= 0, seconds);
         for (Opened &o : opened) o.age += seconds;
         for (Opened &o : closed) o.age += seconds;
         closed.erase(std::remove_if(closed.begin(), closed.end(), [](const Opened &o) { return o.age >= .14f; }), closed.end());

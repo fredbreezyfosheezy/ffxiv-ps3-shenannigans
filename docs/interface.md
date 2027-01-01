@@ -12,7 +12,7 @@ TP and EXP use the same 447-point brass gauge at x 416. Their centres are at 675
 
 The five marks on TP divide it every 500 points. Each reuses three columns from the brass end of the rail. The exact early divider remains unidentified. EXP has no divisions. The action row and its tip moved up 14 points to leave space above TP. The log moved up 18 so the last line clears the weapon sign.
 
-Round the target turn the crescents of 1.23b, and the three darts stand there in a fight. Both are the game's own. The pictures have an orange circle in three pieces instead, and "Talk" in blue over the bar. Copies of both were here for a day. Fred did not want them, and neither was found in the install.
+The crescents of 1.23b turn around the selection. Three darts point inward while the camera is locked. Both are the game's own. The pictures have an orange circle in three pieces instead, and "Talk" in blue over the bar. Copies of both were here for a day. Fred did not want them, and neither was found in the install.
 
 The orange and blue gauges beside the target sit in the slim frame of the cast bar, with a dark ground for what is missing (`alphaCased`). With Stamina on each of them fills once for a slice (`alphaStamina`). It flashes white when it becomes one, and the frame turns red for a press that came much too early without enough slices in that hand. In the pictures both are bare strips. Fred liked the cast bar's look better. The small strips under the slots are still bare.
 
@@ -21,6 +21,8 @@ With [Stamina](battle.md#optional-stamina) on, Attack comes before the first sav
 A returning slice starts at 65% opacity and settles over 0.16 s. A single pass of the same arc adds light, strongest at 0.08 s and gone by 0.34 s. The strip flashes more faintly for 0.18 s. When a queued blow spends the new slice immediately, only the spent flash appears on that arc.
 
 A held attack or a cast shows its progress above the action so the orange refill remains visible. Guard lights briefly, then goes grey until ready. Tips on both HUDs name shared and shield slices. The alpha ring shows the cost beside the name in gold for the weapon and blue for the shield. It goes red if short. A heavy charge changes the cost from x1 to x2. Under Attack the small strip shows recovery from empty. Under a skill it shows recast. With Stamina off, the cast replaces the orange recast and blue shows the automatic swing. In both cases spells use the pale top three rows of the TP strip tinted lavender over dark indigo. The moving MP texture belongs to MP alone.
+
+On both HUDs, `watchActions` checks the recast, stamina, TP, MP and conditions such as a recent block. When the last of those clears with a valid target in reach, the icon glows for 0.32 s. It peaks at 0.08 s with the returning slice. An extra pass of the icon and the existing flare gives weapon skills a warm light and shield skills a blue one. The short recovery between blows, selecting a target and walking into reach do not trigger a flash.
 
 The party member marked for Cure appears at the target with Confirm. The name fits the width of the rail. K'rhesa has the same HP and MP rails above the player's. The separate party box and thin bars under names are absent in this HUD. The warning over a beast preparing a special stays.
 
@@ -83,7 +85,7 @@ Chunks of a name, a size (little-endian) and their bytes. `GTEX` holds a picture
 ## What moves
 
 - `Ui::Way` moves, grows and fades everything that is put down while it is set. Windows open in 0.16 s and close in 0.14, the menu slides, the highlight follows the row at 26 times the way left a second, a chosen row flashes for 0.22 s.
-- At 5:30.5 in Fred's recording three gold crescents turn around the chosen beast. At about 5:32.2 three points face inwards and stay through the fight. Both shapes are on the common sheet. `Play::aimedAt` spaces them 120 degrees apart. The spin of 4.2 radians a second and the time to close are estimates. Here the change follows engagement. Talking fades the ring.
+- At 5:30.5 in Fred's recording three gold crescents turn around the chosen beast. At about 5:32.2 three points face inwards and stay through the fight. Both shapes are on the common sheet. `Play::aimedAt` spaces them 120 degrees apart. The spin of 4.2 radians a second and the time to close are estimates. Here the darts move in over 0.22 s when R2 or R3 locks the camera. They move out and fade over 0.20 s when the last lock is released. The crescents return even during a fight. A change of target starts fresh. Talking fades the ring.
 - The target panel uses the sheet's gauge, pink band and two small lights. Here green means within spear reach and red means further away. The level and short hints stay for the pad.
 - The one aimed at is drawn a second time by `glow.vcg` and `glow.fcg`, adding light: some all over, more at the edges, and once more 16 mm larger with only its back faces, which leaves a rim around him. It beats once in 0.9 s, about as in the recording. An enemy pulses yellow from the moment of selection. The first peak is brighter. Locking the camera keeps the rhythm. Up close, feathers receive the surface light with their own alpha cutoff. The rim stays on the solid body. Other characters keep their blue-white light.
 - With no target, Cross uses the [client facing and distance test](retail.md) and falls back to yourself. Up selects yourself directly. Look for the light, your name and HP, and Self. Talking still requires 5 m. The glow fades within 0.22 s as a dialog opens.
@@ -121,7 +123,7 @@ If the log says ui.ui is not for this viewer, rebuild that pack with this checko
 
 ## Battle feedback and interface audio
 
-The ten-place layout still follows Fred's recording. The gold cursor moves with the selection. The bar slides in over 0.22 seconds and eases away on sheathing. A gold rim fills clockwise around a cooling skill. Gold flashes when its timer expires, even if another condition still prevents use. An attempted skill flashes pale for acceptance or red for refusal. Lost HP stays gold for 0.12 seconds before draining. These timings and colours are local choices.
+The ten-place layout still follows Fred's recording. The gold cursor moves with the selection. The bar slides in over 0.22 seconds and eases away on sheathing. A gold rim fills clockwise around a cooling skill. The icon lights when the last requirement clears. An attempted skill flashes pale for acceptance or red for refusal. Lost HP stays gold for 0.12 seconds before draining. These timings and colours are local choices.
 
 Start → Configuration → Max frame rate is 60 or 30 (`half` in `settings.txt`). At 30 the chip waits before every flip until the screen has turned twice (`ps3/rsxutil.cpp`, `eachFor`), so pictures come evenly. The game's clock is the real time and runs the same. A picture that takes longer than two turns still comes late. A settings file from before this row has the blur in the distance switched off once.
 

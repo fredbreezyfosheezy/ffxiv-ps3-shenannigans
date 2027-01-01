@@ -26,6 +26,8 @@ The numbers come from Bahamut's zones table. Read them as decimal numbers under 
 
 The menu bank is 03/5B/00: 03 moves, 04 accepts, 01 backs out, 06 targets, 0B opens the menu. How they were matched stands in [retail](retail.md). The alpha comparison identifies 03 and 01. The other assignments come from the later client or are choices for this viewer. Closing the main menu uses 01 until somebody hears the real one. The three tones this project had made up for skills and the chime for closing are gone. What has not been found stays silent.
 
+Fred chose 06 for camera lock and 01 for unlock, each at 42% of its usual gain. These are two extra requests for the same clips in the 81-sound pack. R2 and R3 together make one lock. Tapping R2 to centre, switching between locks and losing the target make no extra sound. A dedicated pair remains unconfirmed.
+
 The cursor runs at 43,743 Hz and cancel at 44,172 Hz. Each effect keeps its rate with an integer phase at 48 kHz. The mixer interpolates between adjacent frames in each channel, holding the final frame to the end. Previously it repeated whole samples. The change applies to all effects. Gains and music playback stay the same.
 
 `cues.h` names and mixes the effects and knows nothing of the PS3. `sound.h` has the thread, the port, the music, the steps and the skill schedules. Check the pack with `c++ -std=gnu++17 ps3/desk/cues.cpp -o work/scratch/cues && work/scratch/cues work/effects.pcm`.

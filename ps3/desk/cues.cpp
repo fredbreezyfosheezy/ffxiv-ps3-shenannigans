@@ -9,6 +9,18 @@ int main(int argc, char **argv) {
     float l = 0, r = 0;
     cues.play(Cues::Accept), cues.take(), cues.add(l, r); // Without the file it stays silent.
     assert(!l && !r);
+    for (int request : {Cues::LockOn, Cues::LockOff}) {
+        const auto sound = request == Cues::LockOn ? Cues::Target : Cues::Back;
+        cues.clips[sound] = {{16384}, Cues::Rate, 1};
+        for (int which : {request, int(sound)}) {
+            cues.play(which), cues.play(which);
+            const unsigned before = cues.next;
+            cues.take();
+            assert(cues.next == before + 1 && cues.voices[before].clip == &cues.clips[sound]);
+            l = r = 0, cues.add(l, r);
+            assert(l == r && fabsf(l - .5f * Cues::gain(sound) * (which == request ? .42f : 1.f)) < 1e-6f);
+        }
+    }
     // Stereo at half rate. Interpolate between frames and hold the last one until the end.
     cues.clips[Cues::Hurt2] = {{8192, -8192, 16384, -16384}, 24000, 2};
     cues.second = true, cues.character(2), cues.take();
@@ -23,7 +35,7 @@ int main(int argc, char **argv) {
     assert(l == 0 && r == 0);
     cues.add(l, r);
     assert(l == r && fabsf(l - .5f * Cues::gain(Cues::Move) * 43743 / Cues::Rate) < 1e-6f);
-    cues.enabled = false, cues.play(Cues::Hurt2);
+    cues.enabled = false, cues.play(Cues::Hurt2), cues.play(Cues::LockOn), cues.play(Cues::LockOff);
     assert(!cues.pending[0] && !cues.pending[1]);
     cues.enabled = true;
     for (bool second : {false, true}) {
