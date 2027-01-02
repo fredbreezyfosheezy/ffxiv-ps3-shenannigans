@@ -10,6 +10,16 @@ Write a line here before you change something, and take it out when you are done
 | --- | --- | --- | --- |
 | Nobody | | | |
 
+### January 2, 2027, orange slices recover separately (Codex)
+
+Orange refills one slice every 4.25 s from the last spend. The shared 3, 5 and 8 s recasts no longer refund slices. Blue still takes 1.65 s. Try True Thrust then Vorpal at 3 s with no critical or kill.
+
+Checked sustained use and sanitized controller timing at 30, 60 and 120 Hz. Passed 13 desk units, packed hits, both desk patches and four PPU syntax checks. Both builds passed with the two known unused functions. Signed and verified 20 staged files including the concurrent bomb fall change. No packs changed. Docker unavailable. Checked both HUDs in source only. No RPCS3 or console run.
+
+### January 2, 2027, bombs fall on defeat (Codex)
+
+Bombs and Cindermaw drop the extra yalm in about 0.45 seconds and hover again on return. A sanitized scratch battle test passed two deaths and returns at 30, 60 and 120 Hz, including aldgoat and jellyfish controls. Both builds passed with the two known unused functions. Rebuilt with concurrent stamina changes and verified all 20 staged files. Packs unchanged. Docker unavailable. No visual, RPCS3 or console run. Check where the body rests before it fades.
+
 ### January 2, 2027, chat above the action bar (Codex)
 
 Raised the standard log 88 points and the Alpha log another 36 during play. Gear stays as it was. Checked full logs against the L2 label and sample icons in isolated Mac previews. Docker unavailable. Built for the console with the two known unused functions, signed and compared the staged EBOOT.BIN and checked the unchanged packs and maps.txt. No RPCS3 or console test. Try the leftmost action with Stamina on.

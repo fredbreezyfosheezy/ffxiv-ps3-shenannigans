@@ -269,10 +269,11 @@ struct Battle {
         // Whoever returns to Cedarwood in the middle of the leve goes on with it. Elsewhere it is over.
         if (leve.state == Leve::Running) { if (here == leve.is().map) mark(leve.is().goal - leve.done); else leve.fail(), tell(Theirs, "You have left the guildleve behind. The plate has gone dark."); }
     }
+    static f32 hover(const Kind &k) { return k.body == kind(Bomb).body ? 1.f : 0.f; }
     void add(u32 which, f32 x, f32 y, f32 z, u32 level, u32 hp) {
         const Kind &k = kind(which);
         Person p(gear.bodies[k.body]);
-        if (k.body == kind(Bomb).body) p.lift = 1;
+        p.lift = hover(k);
         p.size = k.size, p.girth = .4f, p.put(ground, x, z), p.yaw = chance() * 6.28f, p.time[Body::Stand] = chance() * p.how().length(Body::Stand);
         foes.push_back({u32(crowd.people.size()), which, s32(hp), s32(hp), {x, y, z}, Calm, 2 + 6 * chance(), 0, 0, 0, 9, 0, {}, 0, -1, false, level, {}, false, false});
         crowd.people.push_back(p), crowd.minds.push_back({{}, 0, 0, 0, u32(crowd.minds.size()), 1, 0, false, 0, -2, s32(foes.size()) - 1});
@@ -1071,7 +1072,9 @@ struct Battle {
         case Dead:
             if (f.dead < 10.f / 30 && f.dead + seconds >= 10.f / 30) cues.beast(k.body, Cues::Fall);
             f.dead += seconds, p.step(ground, 0, 0, 0, seconds);
+            if (p.lift > 0) p.lift = fmaxf(0, hover(k) - 4.9f * f.dead * f.dead);
             if (marked(f) || f.dead < (k.boss && k.sight ? 180 : 45) || x * x + z * z < 36 || (k.sight && hypotf(him.at[0] - f.home[0], him.at[2] - f.home[2]) <= k.sight + 3)) return; // Those of a guildleve do not come back.
+            p.lift = hover(k);
             p.act.which = -1, p.last.clear(), p.ghost = false, p.shown = 0, p.manner = Body::Peace, p.put(ground, f.home[0], f.home[2]), poses.drop(p);
             f.state = Calm, f.hp = f.most, f.how = 0, f.wait = 3, f.dazed = 0, f.hurtBy[0] = f.hurtBy[1] = 0;
             return;

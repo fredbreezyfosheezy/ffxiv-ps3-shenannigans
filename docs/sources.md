@@ -3,7 +3,7 @@
 | Source | Licence | Used for |
 | --- | --- | --- |
 | Friendly actions | Fred’s request and local controller tests | Opening the bar and casting with the weapon put away are viewer choices. |
-| Weapon skill timing | Fred’s play report and local tests | Sharing the timer and returning spent slices together are viewer choices. |
+| Weapon skill timing | Fred’s play report and local tests | The recorded action gauge took 4.25 s (see battle.md). Using that time per orange slice and keeping a separate shared recast are viewer choices. |
 | Medicine input and feedback | Fred’s play report and local controller tests | Self-use priority, buffering and floating results are viewer choices. |
 | Attack spell motion | Local 1.23b mgc/0513, 0510, 0503, 0502, 0501 | Model names, tracks, UVs and atlas cells. Frame budgets, timing of the sheet cells, camera-relative motion and glow strength are local choices. |
 | Spell size | Local 1.23b VFX and packed UI | Counted textured models in the five attack scenes. The larger scale and close camera cap are our choices. |

@@ -5,17 +5,18 @@
 // Each hand shares its slices across actions. Only spending from that hand restarts its strip.
 struct Stamina {
     enum { Slices = 3 };
-    static constexpr float Fill = 1.65f;
+    static constexpr float Fill = 4.25f, ShieldFill = 1.65f;
     struct Hand {
         int slices = Slices;
         float gauge = 1;
         unsigned spent = 0; // A refill and a blow can fall in the same picture.
+        float fill = Fill;
         void advance(float seconds) {
-            if (slices < Slices) gauge += seconds / Fill;
+            if (slices < Slices) gauge += seconds / fill;
             while (slices < Slices && gauge > .9999f) ++slices, gauge = slices < Slices ? fmaxf(0, gauge - 1) : 1;
         }
         bool holds(int cost = 1) const { return slices >= cost; }
-        float until(int cost = 1) const { return holds(cost) ? 0 : (cost - slices - gauge) * Fill; }
+        float until(int cost = 1) const { return holds(cost) ? 0 : (cost - slices - gauge) * fill; }
         void give() { if (slices < Slices && ++slices == Slices) gauge = 1; }
         int take(int cost) {
             if (!cost || !holds(cost)) return 0;
@@ -24,7 +25,7 @@ struct Stamina {
             slices -= cost, spent += cost, gauge = 0;
             return before - 1; // Strength depends on how rested he was when he chose to strike.
         }
-    } main, shield;
+    } main, shield{Slices, 1, 0, ShieldFill};
     bool enabled = false;
 
     static bool shielded(const Armoury::Skill &s) { return s.rules & (Armoury::Boon | Armoury::AfterBlock); }
@@ -39,12 +40,10 @@ struct Stamina {
     }
     static bool weapon(const Armoury::Skill &s) { return !shielded(s) && cost(s) > 0; }
     float remaining = 0, duration = 0;
-    int returning = 0;
     int use(const Armoury::Skill &s) {
         const int force = spend(shielded(s), cost(s));
         if (enabled && weapon(s)) {
             remaining = duration = recast(s);
-            returning = cost(s);
         }
         return force;
     }
@@ -52,9 +51,7 @@ struct Stamina {
         return weapon(s) ? fmaxf(own, remaining) : own;
     }
     float until(bool off, int cost) const {
-        if (off) return shield.until(cost);
-        if (!remaining || main.holds(cost)) return main.until(cost);
-        return remaining + fmaxf(0, cost - main.slices - returning) * Fill;
+        return (off ? shield : main).until(cost);
     }
     static float power(int force) { return 1 + .10f * force; }
     // Measured against one automatic blow. A strong hold roughly matches two taps.
@@ -74,17 +71,11 @@ struct Stamina {
     void cancel() { preparing = -1, held = 0; }
     void stop() { cancel(), guard = stays = 0, up = false; }
     void advance(float seconds) {
-        // A skill returns its slices together. A heavy swing can still spend a spare one.
-        if (remaining > 0) {
-            remaining -= seconds;
-            if (remaining < .0001f) {
-                remaining = 0;
-                main.gauge = main.slices == Slices ? 1 : 0;
-                for (int i = 0; i < returning; ++i) main.give();
-                returning = 0;
-            } else if (main.slices < Slices) main.gauge = 1 - remaining / duration;
-        } else if (enabled) main.advance(seconds);
+        // A recast can end while he is still short of slices.
+        remaining -= seconds;
+        if (remaining < .0001f) remaining = 0;
         if (!enabled) return;
+        main.advance(seconds);
         if (!up) shield.advance(seconds); // Or he could stand behind it for ever.
         guard = fmaxf(0, guard - seconds), stays = fmaxf(0, stays - seconds);
         if (stays < .00001f && !holding) up = false;
@@ -116,6 +107,6 @@ struct Stamina {
     }
     bool ready(bool off, int cost = 1) const { return !enabled || (off ? shield : main).holds(cost); }
     int spend(bool off, int cost = 1) { return enabled ? (off ? shield : main).take(cost) : 0; }
-    void spur() { if (enabled && main.slices + returning < Slices) main.give(); }
-    void refill() { if (enabled) main = shield = {}, returning = 0; }
+    void spur() { if (enabled) main.give(); }
+    void refill() { if (enabled) main = {}, shield = {Slices, 1, 0, ShieldFill}; }
 };
