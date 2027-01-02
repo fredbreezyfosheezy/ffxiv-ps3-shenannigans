@@ -380,7 +380,7 @@ void alphaTab(f32 x, f32 w, const char *name, bool chosen) {
     ui.grown = 1;
 }
 void alphaLog() {
-    ui.way.down = -BarLift - 4; // Leave the tenth line above the weapon and links.
+    ui.way.down = -BarLift - (gearOpen() ? 4 : 40); // The selected action rises above the row.
     alphaTab(5, 67, "General", true), alphaTab(74, 60, "Battle", false);
     ui.grown = .94f;
     const size_t first = log.size() > 10 ? log.size() - 10 : 0;

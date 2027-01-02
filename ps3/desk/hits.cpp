@@ -3,6 +3,7 @@
 // Two more words, a picture (1280 x 720, P6) and a folder, and it draws a hit over that picture: SETS AT_X AT_Y METRES frame...
 // SETS is the sum of 1 << Set. METRES: how far away the hit is. Keep pictures of the game in work/.
 #include "../hits.h"
+#include "../surface.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -44,12 +45,22 @@ int main(int argc, char **argv) {
     fclose(f);
     const uint32_t wide = word(4), high = word(8), sprites = word(12), points = word(36);
     size_t at = points + size_t(wide) * high * 4;
-    if (memcmp(&all[at], "VFX3", 4)) return puts("FAIL no effects in it"), 1;
+    if (memcmp(&all[at], "VFX4", 4)) return puts("FAIL no effects in it"), 1;
     const uint32_t n = word(at + 4), m = word(at + 8), s = word(at + 12);
     at += 36;
     const auto layers = take<Hits::Layer>(at, n);
     const auto samples = take<Hits::Sample>(at, m);
     const auto sprays = take<Hits::Spray>(at, s);
+    std::vector<Surface> surfaces;
+    auto read = [&](void *to, size_t bytes) {
+        if (at + bytes > all.size()) return false;
+        for (size_t i = 0; i < bytes; i += 4, at += 4) {
+            uint32_t v = word(at);
+            memcpy((char *)to + i, &v, 4);
+        }
+        return true;
+    };
+    if (!Surface::load(read, layers, surfaces)) return puts("FAIL damaged surfaces"), 1;
     if (at != all.size()) return puts("FAIL more or less than it says"), 1;
     int seen[Hits::Sets] = {}, most = 0;
     for (const auto &l : layers) if (l.set >= Hits::Sets || l.sprite >= sprites || l.first + l.count > m) return puts("FAIL a damaged layer"), 1; else seen[l.set]++;
@@ -57,9 +68,13 @@ int main(int argc, char **argv) {
     for (const auto &sample : samples)
         if (sample.sprite >= sprites || !std::isfinite(sample.angle) || !std::isfinite(sample.shift[0] + sample.shift[1] + sample.shift[2]))
             return puts("FAIL damaged animation"), 1;
-    for (int spell : {int(Hits::Spell), int(Hits::Spell) + 2, int(Hits::Thaumaturge), int(Hits::Thaumaturge) + 2, int(Hits::Thaumaturge) + 4}) {
+    for (int spell : {int(Hits::Spell), int(Hits::Spell) + 1, int(Hits::Spell) + 2, int(Hits::Spell) + 3, int(Hits::Thaumaturge), int(Hits::Thaumaturge) + 2, int(Hits::Thaumaturge) + 4}) {
         bool moves = false;
         for (const auto &l : layers) if (l.set == unsigned(spell)) {
+            const Surface &mesh = surfaces[&l - layers.data()];
+            const size_t stride = 3 + 2 * mesh.vertices.size();
+            for (size_t j = stride; j < mesh.poses.size(); j += stride)
+                if (memcmp(mesh.poses.data(), mesh.poses.data() + j, stride * sizeof(float))) moves = true;
             const auto &first = samples[l.first];
             for (unsigned j = 1; j < l.count; ++j) {
                 const auto &v = samples[l.first + j];
@@ -68,6 +83,26 @@ int main(int argc, char **argv) {
         }
         if (!moves) return printf("FAIL static spell %d\n", spell), 1;
     }
+    unsigned drawn[Hits::Sets] = {};
+    for (unsigned i = 0; i < n; ++i) if (!surfaces[i].vertices.empty()) {
+        const auto &l = layers[i];
+        bool valid = true;
+        for (float t = 0; t < l.count - 1; t += .5f) {
+            const auto &v = samples[l.first + unsigned(t)];
+            surfaces[i].draw(t, v.width, v.height, v.angle,
+                [](float x, float y, float z, float *at) { at[0] = x, at[1] = y, at[2] = z * .01f; return true; },
+                [&](const Surface::Point (&p)[3]) {
+                    drawn[l.set]++;
+                    for (auto &q : p) {
+                        for (float a : q.at) valid &= std::isfinite(a);
+                        for (float u : q.uv) valid &= u >= 0 && u <= 1;
+                    }
+                });
+        }
+        if (!valid) return puts("FAIL invalid projected surface"), 1;
+    }
+    for (int i : {Hits::Spell + 1, Hits::Spell + 3, int(Hits::Thaumaturge), Hits::Thaumaturge + 4})
+        if (!drawn[i]) return puts("FAIL missing spell mesh"), 1;
     const float right[3] = {1, 0, 0}, up[3] = {0, 1, 0};
     for (uint32_t sets : {1u << Hits::Large | 1u << Hits::Normal | 1u << Hits::Thrust, 1u << Hits::Critical | 1u << Hits::Kill | 1u << Hits::Thrust, 1u << Hits::Large | 1u << Hits::Kill | 1u << Hits::Blunt, 1u << Hits::Evade}) {
         bool after = false;

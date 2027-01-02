@@ -734,6 +734,8 @@ struct Person {
     float lift = 0; // Height of a floating body above its feet. The shadow stays on the floor.
     float shown = 1;                    // Below 1 one sees through him.
     float girth = 0;                    // Half of how wide a beast is
+    bool showHeadgear = true;
+    u32 visibleGear() const { return showHeadgear ? worn : worn & ~(1u << Cap); }
     u32 worn = Dressed;                 // One bit for each Slot. Only the finest body can go without something.
     u32 second = 0;                     // And one for each where he has chosen the second thing he owns
     bool ghost = false;                 // Whether one walks through him, as he lies there

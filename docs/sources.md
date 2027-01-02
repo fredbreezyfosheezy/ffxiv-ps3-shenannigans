@@ -2,6 +2,7 @@
 
 | Source | Licence | Used for |
 | --- | --- | --- |
+| Friendly actions | Fred’s request and local controller tests | Opening the bar and casting with the weapon put away are viewer choices. |
 | Weapon skill timing | Fred’s play report and local tests | Sharing the timer and returning spent slices together are viewer choices. |
 | Medicine input and feedback | Fred’s play report and local controller tests | Self-use priority, buffering and floating results are viewer choices. |
 | Attack spell motion | Local 1.23b mgc/0513, 0510, 0503, 0502, 0501 | Model names, tracks, UVs and atlas cells. Frame budgets, timing of the sheet cells, camera-relative motion and glow strength are local choices. |
@@ -12,6 +13,7 @@
 | Cedarwood wildlife | Local Bahamut SQL (AGPL, numbers only), local 1.23b install | actor_class and actor_class_graphic IDs 2101601, 2102301, 2107601 and 2105401 point to m028, m035, m013 and m510. Models, motions and sounds from the install. Names of bosses, encounter rules and HUD treatment are ours. |
 | Menu and bar feedback | Fred’s two local WAVs, his description and [alpha footage at 12 s](https://youtu.be/-6oiev4WTuc?t=12) | Move and Accept only. HUD timing and scale estimated here. |
 | Borrowed spells | Local 1.23b weapon motion files | Short and long casts for sword and spear. See equipment.md. |
+| L1 by stance | Fred’s suggestion | With Stamina on, drawing ends autorun and L1 guards before a foe attacks. |
 | Guard on L1 | Installed UI and each weapon’s bid/base/0001 | The Aegis sign and band mark the guard window. Both halves of cbbm_grd1_f play for spear, unshielded sword and cane, cbbm_grd2_f for sword with shield and scepter. The button, sharing blue slices, holding the first clip and starting the second at contact are local choices. |
 | Contact of ordinary attacks | Each beast’s btl/base/0001 in the local install | Motion and sound times of the attack schedules. Reading the earlier motion change as contact is ours. See retail.md. |
 | Timed guard feedback | Local Bronze Hoplon sound table and existing hit textures | Timed and passive blocks use slot 1 with the installed hit ring, glow, core and HUD flare. Choice, colour and timing are ours. |
@@ -132,3 +134,7 @@ January 1, 2027. Circle steps back from the action bar to the list at Fred’s r
 January 1, 2027. Johnny’s complexion is estimated from Fred’s paired outdoor portraits. The face and its shading come from the local c005 f001 textures.
 
 Guard balance (January 2). The item levels come from the existing GearStats catalog. The reductions and five-level limit are local tuning.
+
+Show headgear is a local option requested by Fred. It uses the existing wardrobe masks in hero.chr.
+
+January 2, spell playback. Fred's local 1.23b client/vfx and data/15/D9/00/00.DAT supplied the mesh records, generator links, texture tracks and schedule times in retail.md. The triangle drawing, emitter placement and displacement calculation are ours.

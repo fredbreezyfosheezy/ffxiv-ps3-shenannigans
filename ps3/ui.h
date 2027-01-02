@@ -11,6 +11,7 @@
 #include <ppu-types.h>
 #include <rsx/rsx.h>
 #include "hits.h"
+#include "surface.h"
 #include "local.h"
 
 typedef u32 Colour; // Red, green, blue and how solid, two digits each
@@ -22,7 +23,7 @@ struct Ui {
                   Horn, Dart, Select, Weapon, Hostile, Ready, Distant, White, Dot, Me, Cross, Circle, Triangle, Square, Sun, Moon, Close, Flare, Lance, True, Vorpal, Feint, Blood, Heavy, Pierce, Spiral, VorpalHit, Fire, FeintHit, HeavyHit, BloodAura, TrueGlow, VorpalGlow, FeintGlow, FeintCore, HeavyGlow, HitGlow, HitCore, HitRing, CriticalRing,
                   Rock, Dust, RockHit, RockGlow, CureGlow, CureVeil, Wind, WindCore, WindFlash, WindRing, Ward, WardRing, StanceGlow, StanceAura, StanceRing, Bolt, BoltRing, ParsimonyAura, ParsimonyFlash, Frost, FrostGlow, DrainAura, DrainRing, Flame, FlameHit,
                   WindDust, Afterglow, IceDust, IceSpark, FlameGlow, SpellFrames,
-                  Plate = SpellFrames + 51, Plaque, Area, Clock, Gil, Leve, Hat, Coat, Belt, Legs, Limbs, Shield, Sword, FastBlade, SavageBlade, Phalanx, Rampart, Aegis, Cane, Stone, Cure, Aero, Protect, Cleric, Scepter, Thunder, Parsimony, Blizzard, Necrogenesis, FireSpell, Mark, Ring, Harpoon, Gladius, Weathered, Hoplon, PotHelm, Survival,
+                  StoneChip = SpellFrames + 40, StoneFlake, Plate, Plaque, Area, Clock, Gil, Leve, Hat, Coat, Belt, Legs, Limbs, Shield, Sword, FastBlade, SavageBlade, Phalanx, Rampart, Aegis, Cane, Stone, Cure, Aero, Protect, Cleric, Scepter, Thunder, Parsimony, Blizzard, Necrogenesis, FireSpell, Mark, Ring, Harpoon, Gladius, Weathered, Hoplon, PotHelm, Survival,
                   Sheathed, Drawn, Links, Bag, Speech, Menu, Objective, Amber, Azure, WeatheredRod,
                   OvalPlate, SteelPlate, BronzePlate, OlivePlate, OvalFace, SteelFace, BronzeFace, OliveFace, LanceSign, SwordSign, CaneSign, ScepterSign, TrueSign, VorpalSign, FeintSign, HeavySign, BloodSign, FastSign, SavageSign, PhalanxSign, RampartSign, AegisSign, StoneSign, CureSign, AeroSign, ProtectSign, ClericSign, ThunderSign, ParsimonySign, BlizzardSign, NecroSign, FireSign,
                   Rail, Slim, Chevron, Needle, Orb, Tab, TabDim, WarmArc, CoolArc, Band, Sill, Potion, HiPotion, Ether, HiEther, Elixir, Tabard, Vambraces, PlateBelt, Thighboots, Sprites };
@@ -34,6 +35,7 @@ struct Ui {
     std::vector<Hits::Layer> layers;
     std::vector<Hits::Sample> samples;
     std::vector<Hits::Spray> sprays;
+    std::vector<Surface> surfaces;
     struct Place { char name[12]; u16 x, y, w, h; };
     struct Letter { u16 x, y, w, h; f32 left, top, step; };
     struct Font { f32 line, base; Letter letters[Letters]; };
@@ -69,7 +71,7 @@ struct Ui {
         std::vector<u8> part(bytes);
         if (fseek(f, head.pointsAt, SEEK_SET) || fread(part.data(), bytes, 1, f) != 1) return "ends too early";
         static_assert(sizeof(Schedule) == 36, "particles.py says otherwise");
-        if (fread(&schedule, sizeof schedule, 1, f) != 1 || memcmp(schedule.magic, "VFX3", 4) ||
+        if (fread(&schedule, sizeof schedule, 1, f) != 1 || memcmp(schedule.magic, "VFX4", 4) ||
             schedule.layers > 128 || schedule.samples > 16384 || schedule.sprays > 16) return "has no valid effect schedule";
         layers.resize(schedule.layers), samples.resize(schedule.samples), sprays.resize(schedule.sprays);
         if (fread(layers.data(), sizeof(Hits::Layer), layers.size(), f) != layers.size() ||
@@ -84,6 +86,8 @@ struct Ui {
             if (s.sprite < Pierce || s.sprite >= Plate || !isfinite(s.angle) ||
                 !isfinite(s.shift[0]) || !isfinite(s.shift[1]) || !isfinite(s.shift[2])) return "has a damaged animation";
         for (int i = 0; i < 4; i++) if (!(schedule.hit[i] > 0 && schedule.hit[i] < 65)) return "has a damaged hit time";
+        if (!Surface::load([&](void *to, size_t bytes) { return fread(to, 1, bytes, f) == bytes; }, layers, surfaces))
+            return "has a damaged spell mesh";
         u8 *all = (u8 *)rsxMemalign(128, bytes + own * Turns + Room * 12);
         if (!all) return "does not fit into video memory";
         u32 begin;
@@ -139,6 +143,27 @@ struct Ui {
         if (squares() >= Room) return;
         const Place &s = places[sprite];
         for (int i = 0; i < 4; i++) corners.push_back({{p[i][0] / 640 - 1, 1 - p[i][1] / 360, p[i][2]}, c, {(s.x + (i & 1 ? s.w : 0.f)) / head.width, (s.y + (i & 2 ? s.h : 0.f)) / head.height}});
+    }
+    void triangle(const Surface::Point (&p)[3], const float (&light)[3], Sprite sprite) {
+        const Place &s = places[sprite];
+        run(false, true, true);
+        // Repeat the last corner. The second triangle of the usual square then has no area.
+        // One pass per face. Two wards alone could otherwise exhaust the room for the HUD.
+        if (squares() >= Room) return;
+        Colour colours[3] = {};
+        bool visible = false;
+        for (int i = 0; i < 3; i++) {
+            for (int k = 0; k < 3; k++)
+                colours[i] = (colours[i] << 8) | u32(.5f + 255 * fminf(1, fmaxf(0, light[k] * p[i].tint[k] * p[i].tint[3])));
+            visible |= colours[i] != 0;
+            colours[i] = (colours[i] << 8) | 255;
+        }
+        if (!visible) return;
+        for (int i : {0, 1, 2, 2}) {
+            const auto &v = p[i];
+            corners.push_back({{v.at[0] / 640 - 1, 1 - v.at[1] / 360, v.at[2]}, colours[i],
+                               {(s.x + .5f + v.uv[0] * (s.w - 1)) / head.width, (s.y + .5f + v.uv[1] * (s.h - 1)) / head.height}});
+        }
     }
     void lit(const f32 (&p)[4][3], const Colour (&c)[4]) { hung(p, c, true); } // The same without a picture
     void glowing(f32 x, f32 y, f32 z, f32 half, Colour c, Sprite sprite = Flare, f32 high = -1) { // A soft light in the world. z: how deep it is

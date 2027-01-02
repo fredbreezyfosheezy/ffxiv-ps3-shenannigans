@@ -17,7 +17,7 @@
 // Over all that lie names, gauges, a log, a round map and menus, which ui.h and play.h make.
 //
 //   walking       left stick walks, or runs when pushed all the way   right stick looks around him   L2 + stick zooms   R2 centres or holds battle lock
-//                 L1 runs on by himself. In a fight with the weapon out it guards
+//                 L1 runs on by himself. With Stamina on and the weapon out it guards
 //                 cross     aims at whoever he stands next to, and once more talks to him     circle   lets go of him
 //                 left/right cycle targets or actions, up/down choose party, R3 toggles lock
 //   flying        left stick flies    right stick looks    R2, L2 up, down    R1 faster    cross   next spot
@@ -713,7 +713,7 @@ struct Shadows {
             rsxBindVertexArrayAttrib(context, GCM_VERTEX_ATTRIB_TEX0, 0, body.lookAt[who.level] + 4, Body::Look, 4, F16, GCM_LOCATION_RSX);
             for (u32 i = l.mesh; i < l.mesh + l.meshes; i++) {
                 const Body::Mesh &m = body.meshes[i];
-                if (!m.shows(who.worn)) continue;
+                if (!m.shows(who.visibleGear())) continue;
                 const bool holes = m.flags & (Test | Blend);
                 rsxSetAlphaTestEnable(context, holes ? GCM_TRUE : GCM_FALSE);
                 if (holes) setPicture(f.unit[Programs::Base], &body.textures[m.texture], body.pixelsAt + body.textures[m.texture].at), rsxSetAlphaFunc(context, GCM_GREATER, 100);
@@ -971,10 +971,10 @@ static float gearAngle;
 static bool gearInWorld;
 // He has changed his clothes, or whom he is. His body keeps only what shows, see wardrobe.h.
 static void clothe() {
-    if (!hero.body || !hero.body->owns || (hero.body->worn == hero.worn && hero.body->second == hero.second)) return;
+    if (!hero.body || !hero.body->owns || (hero.body->worn == hero.visibleGear() && hero.body->second == hero.second)) return;
     waitRsx();
     poses.drop(hero), hero.strands.clear(), hero.trail.level = -1;
-    hero.body->worn = hero.worn, hero.body->second = hero.second;
+    hero.body->worn = hero.visibleGear(), hero.body->second = hero.second;
     if (const char *wrong = cast.dress(*hero.body)) printf("VIEW he cannot change his clothes: " ASSETS "hero.chr %s\n", wrong);
 }
 static void pose() {
@@ -1073,7 +1073,7 @@ static void drawShine(Counts &count) {
             const Body::Mesh &m = body.meshes[i];
             // Up close the breast and wings are separate translucent meshes. Light them without a second rim.
             const bool feathers = beast && m.part == 1 && (m.flags & Blend);
-            if (((m.flags & Blend) && (!feathers || halo)) || !m.shows(p.worn)) continue;
+            if (((m.flags & Blend) && (!feathers || halo)) || !m.shows(p.visibleGear())) continue;
             if (feathers) rsxSetAlphaFunc(context, GCM_GREATER, m.limit);
             setPicture(f.unit[Programs::Base], &body.textures[m.texture], body.pixelsAt + body.textures[m.texture].at);
             rsxDrawIndexArray(context, GCM_TYPE_TRIANGLES, body.indexAt + 2 * m.first, m.indices, GCM_INDEX_TYPE_16B, GCM_LOCATION_RSX);
@@ -1157,7 +1157,7 @@ static void drawPeople(Counts &count) {
             stand(p, near);
             for (u32 i = l.mesh; i < l.mesh + l.meshes; i++) {
                 const Body::Mesh &m = body.meshes[i];
-                if (!m.shows(p.worn)) continue;
+                if (!m.shows(p.visibleGear())) continue;
                 const PackTexture *t = &body.textures[m.texture];
                 const u64 which = u64(t[0].at) << 32 | (near ? t[1].at : ~0u);
                 if (which != last) {
@@ -2241,7 +2241,7 @@ int main() {
             }
             camera.aim();
             autorun.press(shoulder.run());
-            if (shoulder.brace() || !walking || play.talking() || battle.fallen || people.away) autorun.on = false;
+            if (battle.guards() || shoulder.brace() || !walking || play.talking() || battle.fallen || people.away) autorun.on = false;
             if (walking) {
                 if (!play.still()) autorun.hear(x, z);
                 const float push = play.still() || battle.rooted() ? 0 : sqrtf(x * x + z * z), s = sinf(camera.yaw), c = cosf(camera.yaw);

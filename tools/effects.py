@@ -1,6 +1,7 @@
 """Pictures inside the effect packs. Keep the order of the last sprites in Ui."""
 from pathlib import Path
 import re
+import struct
 
 import numpy as np
 from PIL import Image
@@ -120,43 +121,36 @@ def pictures(game):
                 extra.append((model, pixels))
     yield from extra
     yield from animation
+    data = (Path(game) / 'client/vfx' / particles.SPELLS[0]).read_bytes()
+    textures = particles.pictures(data)
+    for model in particles.DEBRIS:
+        image = texture_image(data, textures[model])
+        block = next(b for b in particles.sections(data, b'vmdl') if particles.string(b, particles.word(b, 24)) == model)
+        h = particles.word(block, 24)
+        mesh = block[particles.word(block, h+44):][:particles.word(block, h+48)]
+        a = next(i for i in range(0, len(mesh)-20, 4) if particles.word(mesh, i) == 11 and particles.word(mesh, i+12) >> 16 == 4 and mesh[i+16] == 28)
+        first = a + 8 + particles.word(mesh, a+4) - 4 * 28
+        uv = np.ndarray((4, 2), '<f2', mesh, first+12, (28, 2))
+        box = tuple(np.rint(np.array([uv.min(0), uv.max(0)]) * image.size).astype(int).flat)
+        yield model, np.asarray(image.crop(box).resize((24, 24), Image.Resampling.LANCZOS))
 
 
 def projected(data, model, texture, offset=(0, 0), scale=(1, 1), frame=0):
     """Bake a front view of the effect mesh into the sheet. Keep its UV seams and vertex opacity."""
-    at = next(m.start() for m in re.finditer(b'GTEX', data) if data[m.start()-34:m.start()-24].rstrip(b'\0') == texture.encode())
-    t = xiv1.texture(data[:16] + bytes(at - 16) + data[at:])
-    if t.format in ('dxt1', 'dxt5'):
-        image = Image.frombytes('RGBA', (t.width, t.height), t.mips[0], 'bcn', 1 if t.format == 'dxt1' else 3)
-    elif t.format in ('argb', 'xrgb'):
-        image = Image.frombytes('RGBA' if t.format == 'argb' else 'RGB', (t.width, t.height), t.mips[0], 'raw',
-                                'BGRA' if t.format == 'argb' else 'BGRX').convert('RGBA')
-    else:
-        raise xiv1.FormatError(texture)
+    image = texture_image(data, texture)
+    if model in particles.SURFACES:
+        # Two repeats let a triangle cross a seam without sampling the next picture in the atlas.
+        return np.tile(np.asarray(image.resize((48, 48), Image.Resampling.LANCZOS)), (2, 2, 1))
     if model in particles.SHEETS:
         # The 28-byte quads step across the texture in row order. Ice repeats the same 16 cells.
         side = particles.SHEETS[model]
-        width, height = t.width // side, t.height // side
+        width, height = image.width // side, image.height // side
         x, y = frame % side * width, frame // side * height
         return np.asarray(image.crop((x, y, x + width, y + height)))
     if texture == 'smok_f02t':  # A single animated quad with a different vertex format.
         return np.asarray(image.resize((64, 64), Image.Resampling.LANCZOS))
-    block = next(b for b in particles.sections(data, b'vmdl') if particles.string(b, particles.word(b, 24)) == model)
-    h = particles.word(block, 24)
-    mesh = block[particles.word(block, h+44):][:particles.word(block, h+48)]
-    word = particles.word
-    a = next(i for i in range(0, len(mesh)-20, 4) if word(mesh, i) == 11 and word(mesh, i+8) == 1 and word(mesh, i+12) >> 16)
-    n, step = word(mesh, a+12) >> 16, mesh[a+16]
-    b = a + 8 + word(mesh, a+4)
-    first = b - step*n
-    end, count = b + 8 + word(mesh, b+4), word(mesh, b+12)
-    if step not in (20, 24) or word(mesh, b) != 12 or count % 3 or end > len(mesh):
-        raise xiv1.FormatError(model)
-    faces = np.frombuffer(mesh[end-2*count:end], '<u2').reshape(-1, 3)
-    xyz = np.ndarray((n, 3), '<i2', mesh, first, (step, 2)) / 32767
-    uv = np.ndarray((n, 2), '<f2', mesh, first+16, (step, 2)).astype(float)
+    faces, xyz, uv, tint = geometry(data, model)
     uv = uv * scale + offset
-    tint = np.ndarray((n, 4), 'u1', mesh, first+12, (step, 1)) / 255
     # A slight view from above keeps horizontal rings visible.
     xy = xyz[:, :2].copy()
     if np.ptp(xyz[:, 2]) > .1:
@@ -178,9 +172,67 @@ def projected(data, model, texture, offset=(0, 0), scale=(1, 1), frame=0):
         weights = np.dstack((1 - weights.sum(-1), weights))
         inside = weights.min(-1) >= -1e-6
         w, x, y = weights[inside], x[inside], y[inside]
-        u, v = ((w @ uv[face] % 1) * [t.width, t.height]).astype(int).T
+        u, v = ((w @ uv[face] % 1) * [image.width, image.height]).astype(int).T
         colour = source[v, u] * (w @ tint[face])
         keep = colour[:, 3] >= out[y, x, 3]
         out[y[keep], x[keep]] = colour[keep].clip(0, 255)
     side = 40 if model in particles.SCROLL else 64
     return np.asarray(Image.fromarray(out).resize((side, side), Image.Resampling.LANCZOS))
+
+
+def texture_image(data, texture):
+    at = next(m.start() for m in re.finditer(b'GTEX', data) if data[m.start()-34:m.start()-24].rstrip(b'\0') == texture.encode())
+    t = xiv1.texture(data[:16] + bytes(at - 16) + data[at:])
+    if t.format in ('dxt1', 'dxt5'):
+        image = Image.frombytes('RGBA', (t.width, t.height), t.mips[0], 'bcn', 1 if t.format == 'dxt1' else 3)
+    elif t.format in ('argb', 'xrgb'):
+        image = Image.frombytes('RGBA' if t.format == 'argb' else 'RGB', (t.width, t.height), t.mips[0], 'raw',
+                                'BGRA' if t.format == 'argb' else 'BGRX').convert('RGBA')
+    else:
+        raise xiv1.FormatError(texture)
+    return image
+
+
+def geometry(data, model):
+    block = next(b for b in particles.sections(data, b'vmdl') if particles.string(b, particles.word(b, 24)) == model)
+    h = particles.word(block, 24)
+    mesh = block[particles.word(block, h+44):][:particles.word(block, h+48)]
+    word = particles.word
+    a = next(i for i in range(0, len(mesh)-20, 4) if word(mesh, i) == 11 and word(mesh, i+8) == 1 and word(mesh, i+12) >> 16)
+    n, step = word(mesh, a+12) >> 16, mesh[a+16]
+    b = a + 8 + word(mesh, a+4)
+    first = b - step*n
+    end, count = b + 8 + word(mesh, b+4), word(mesh, b+12)
+    if step not in (20, 24) or word(mesh, b) != 12 or count % 3 or end > len(mesh):
+        raise xiv1.FormatError(model)
+    faces = np.frombuffer(mesh[end-2*count:end], '<u2').reshape(-1, 3)
+    xyz = np.ndarray((n, 3), '<i2', mesh, first, (step, 2)) / 32767
+    uv = np.ndarray((n, 2), '<f2', mesh, first+16, (step, 2)).astype(float)
+    tint = np.ndarray((n, 4), 'u1', mesh, first+12, (step, 1)) / 255
+    if faces.max() >= n:
+        raise xiv1.FormatError(model)
+    return faces, xyz, uv, tint
+
+
+def surface(data, part, layer, count):
+    model = part['model']
+    faces, xyz, uv, tint = geometry(data, model)
+    block = next(b for b in particles.sections(data, b'vmdl') if particles.string(b, particles.word(b, 24)) == model)
+    h = particles.word(block, 24)
+    distortion = None
+    if particles.word(block, h+36) == 2:
+        name = particles.string(block, particles.word(block, h+32)+24)[6:]
+        distortion = np.asarray(texture_image(data, name).convert('RGBA'))[:, :, :2] / 255 - .5
+    out = [struct.pack('>4I', layer, len(xyz), len(faces), part['facing']),
+           np.column_stack((xyz, tint)).astype('>f4').tobytes(), faces.astype('>u4').tobytes()]
+    for j in range(count):
+        def track(group, lane):
+            return particles.sample(part['curves'][group, lane], j * .5)
+        out.append(struct.pack('>3f', track(51, 1)[2], *track(65587, 0)[:2]))
+        coords = uv * track(50, 1) + track(50, 0)
+        if distortion is not None:
+            # Approximate a second texture lookup at the vertices. Both meshes have identical UV pairs.
+            x, y = ((uv * track(50, 3) + track(50, 2)) % 1 * distortion.shape[1::-1]).astype(int).T
+            coords += distortion[y, x] * track(49, 0)[0]
+        out.append(coords.astype('>f4').tobytes())
+    return b''.join(out)

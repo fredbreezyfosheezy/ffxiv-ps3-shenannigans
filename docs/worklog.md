@@ -10,6 +10,36 @@ Write a line here before you change something, and take it out when you are done
 | --- | --- | --- | --- |
 | Nobody | | | |
 
+### January 2, 2027, chat above the action bar (Codex)
+
+Raised the standard log 88 points and the Alpha log another 36 during play. Gear stays as it was. Checked full logs against the L2 label and sample icons in isolated Mac previews. Docker unavailable. Built for the console with the two known unused functions, signed and compared the staged EBOOT.BIN and checked the unchanged packs and maps.txt. No RPCS3 or console test. Try the leftmost action with Stamina on.
+
+### January 2, 2027, friendly actions with the weapon put away (Codex)
+
+Confirming yourself or K'rhesa opens the bar without drawing. Cure, Protect, buffs and medicines work there. Drawing interrupts a cast. Healing during a fight still returns to the foe.
+
+The sanitized controller test in work/scratch/peace passed 12 sequences at 30, 60 and 120 Hz with Stamina on and off, plus interruption and combat return. Passed 13 desk units, packed hits, both desk patches and four PPU syntax checks. Both builds passed with the two known unused functions. Signed and verified all 20 staged files including the concurrent L1 changes. No packs changed. Docker unavailable. No visual, RPCS3 or console run. Check the hands during Cure with the cane put away.
+
+### January 2, 2027, L1 follows Johnny’s stance (Codex)
+
+With Stamina on, drawing ends autorun. L1 guards even before a foe turns angry. Release and press again to change what L1 does. Stamina off is unchanged.
+
+Travel and a sanitized scratch battle check passed at 30, 60 and 120 Hz, including holding through stance changes. Both builds passed with the two known unused functions. Signed and verified the staged EBOOT.BIN and compared all staged packs and maps.txt. No pack changes. Docker unavailable. No visual, RPCS3 or console run. Try R1 during autorun, then hold L1 away from enemies.
+
+### January 2, 2027, spell meshes and sound timing (Codex)
+
+Fire, Thunder, Cure and Protect now use 3D meshes. Added generated layers, Stone debris and four ice cycles. Casting starts sounding at frame 10. Fire waits one frame for its target cue. The reactions follow the target schedules. Keep VFX4 ui.ui with this EBOOT.BIN. Preserved the headgear edits.
+
+Built the mine in scratch and rebuilt the final UI separately. Inspected desk projections. Passed 13 desk units, hits, packed cues, both patches, four PPU syntax checks and both builds with the two existing unused functions. Sanitized checks covered 42 casts and 12 interruptions plus simultaneous lights. Signed and verified all 20 staged files. Map selection unchanged. Docker unavailable. No RPCS3, console or matched Windows playback. Check bright overlaps, size near the camera and the timing of sound against the flinch. See docs/retail.md for approximations.
+
+
+### January 2, 2027, show headgear (Codex)
+
+Configuration can hide the helm. Only drawing and wardrobe selection use the visible slots. Defense still counts the helm.
+
+The wardrobe test passed on hero.chr. A scratch settings test saved and restored Off with all gear equipped. Built, signed and compared EBOOT.BIN and checked the staged packs against work/. No packs changed. Docker unavailable. No visual, RPCS3 or console test. Check hair and Defense with the helm hidden.
+
+
 ### January 2, 2027, guard strength follows equipment (Codex)
 
 At equal levels a shield stops 40% timed or 20% held. A weapon stops 25% or 10%. Gear can shift these by five points either way. Passive blocks are unchanged.

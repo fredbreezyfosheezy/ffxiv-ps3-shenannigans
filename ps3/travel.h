@@ -79,11 +79,10 @@ struct Autorun {
     }
 };
 
-// L1 guards in a fight and runs on by himself otherwise. What a press means is settled when it begins: a guard still held as the last
-// enemy falls must not send him running, and a press to run must not become a guard.
+// Keep the meaning of a held press through drawing or putting away the weapon.
 struct Shoulder {
     bool down = false, guards = false;
-    void hear(bool now, bool fighting) { if (now && !down) guards = fighting; down = now; }
+    void hear(bool now, bool guarding) { if (now && !down) guards = guarding; down = now; }
     bool brace() const { return down && guards; }
     bool run() const { return down && !guards; }
 };

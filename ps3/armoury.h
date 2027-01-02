@@ -62,16 +62,16 @@ struct Armoury {
              {"Phalanx", "Never misses, but can only be used right after your shield has caught a blow.", 3, 250, 5, 92, Slash, Sure | AfterBlock, -1, 27, 30, 2},
              {"Rampart", "Reduce damage taken for one minute. Enhanced Rampart also guards nearby allies.", 2, 0, 120, 0, Able, Alone | Rampart, -1, 0, 0, 0},
              {"Aegis Boon", "For 30s, widen the L1 guard window. With Stamina off, block more often.", 4, 0, 60, 0, BoonAct, Alone | Boon, -1, 0, 0, 0}},
-            {{"Stone", "Strike a foe within 20 yalms with earth. Takes two seconds.", 1, 0, 6, 95, Slash, Sure, -1, 0, 60, 0, 75},
-             {"Cure", "Confirm, choose a party member with the arrows and confirm again. Range 20 yalms. Cast 2s.", 2, 0, 5, 0, Slash, Alone | Heal, -1, 0, 60, 0, 40},
-             {"Aero", "Strike a foe within 20 yalms with wind. Takes three seconds.", 3, 0, 6, 80, Thrust, Sure, -1, 0, 90, 0, 75},
-             {"Protect", "For five minutes you and a nearby companion take less harm. Takes three seconds.", 4, 0, 30, 0, Thrust, Alone | Protect, -1, 0, 90, 0, 80},
+            {{"Stone", "Strike a foe within 20 yalms with earth. Takes two seconds.", 1, 0, 6, 95, Slash, Sure, -1, 10, 60, 13, 75},
+             {"Cure", "Confirm, choose a party member with the arrows and confirm again. Range 20 yalms. Cast 2s.", 2, 0, 5, 0, Slash, Alone | Heal, -1, 10, 60, 0, 40},
+             {"Aero", "Strike a foe within 20 yalms with wind. Takes three seconds.", 3, 0, 6, 80, Thrust, Sure, -1, 10, 90, 0, 75},
+             {"Protect", "For five minutes you and a nearby companion take less harm. Takes three seconds.", 4, 0, 30, 0, Thrust, Alone | Protect, -1, 10, 90, 0, 80},
              {"Cleric Stance", "Strengthen attack spells and weaken Cure. Use again to leave the stance.", 5, 0, 30, 0, Able, Alone | Cleric, -1, 0, 0, 0}},
-            {{"Thunder", "Strike one foe with lightning. Range 20 yalms. Cast 2s.", 1, 0, 6, 105, Slash, Sure, -1, 0, 60, 0, 75},
+            {{"Thunder", "Strike one foe with lightning. Range 20 yalms. Cast 2s.", 1, 0, 6, 105, Slash, Sure, -1, 10, 60, 10, 75},
              {"Parsimony", "Halve the MP cost of your next attack spell.", 2, 0, 90, 0, Able, Alone | Parsimony, -1, 0, 0, 0},
-             {"Blizzard", "Strike one foe with ice. Range 20 yalms. Cast 3s.", 3, 0, 10, 80, Thrust, Sure, -1, 0, 90, 0, 90},
+             {"Blizzard", "Strike one foe with ice. Range 20 yalms. Cast 3s.", 3, 0, 10, 80, Thrust, Sure, -1, 10, 90, 1, 90},
              {"Necrogenesis", "Recover half the damage of your next attack spell as HP.", 4, 0, 90, 0, Able, Alone | Necrogenesis, -1, 0, 0, 0},
-             {"Fire", "Strike one foe with fire. Range 20 yalms. Cast 3s.", 5, 0, 8, 95, Thrust, Sure, -1, 0, 90, 0, 105}}};
+             {"Fire", "Strike one foe with fire. Range 20 yalms. Cast 3s.", 5, 0, 8, 95, Thrust, Sure, -1, 10, 90, 8, 105}}};
         return all[w < Works ? w : 0][i < Skills ? i : 0];
     }
     struct Trait { const char *name, *effect; unsigned level; };

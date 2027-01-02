@@ -333,7 +333,7 @@ def interface(game, out):
             fonts += struct.pack('>4H3f', *where[('l',) + key], *letters[key])
     head, points = 40, shelf.all[..., [3, 0, 1, 2]].tobytes()
     at = head + len(sprites), (head + len(sprites) + len(fonts) + 127) & ~127
-    light = particles.pack(game, names)
+    light = particles.pack(game, names, effects.surface)
     with open(out, 'wb') as f:
         f.write(struct.pack('>4s9I', b'XUI1', WIDTH, HEIGHT, len(names), len(SIZES), FIRST, COUNT, head, at[0], at[1]))
         f.write((sprites + fonts).ljust(at[1] - head, b'\0') + points + light)
