@@ -1,6 +1,6 @@
 # Weapons and classes: how the armoury works, and how to add to it
 
-For agents who are asked for another class or another weapon, and for whoever wants to know how it hangs together. As in 1.0 **the weapon in the main hand is the class**. The choices are lancer (Bone Harpoon), gladiator (Bronze Gladius and Bronze Hoplon) and conjurer (Weathered Cane). The gladiator is the example on this page.
+For agents who are asked for another class or another weapon, and for whoever wants to know how it hangs together. As in 1.0 **the weapon in the main hand is the class**. The choices are lancer (Bone Harpoon), gladiator (Bronze Gladius and Bronze Hoplon), conjurer (Weathered Cane) and thaumaturge (Weathered Scepter). The gladiator is the example on this page.
 
 **Everything comes out of the person's own install.** Models, how they are held, motions, timing, icons and sounds are all in there, and `tools/` reads them. Nobody has to supply GLB, FBX or WAV files. Do not stretch another weapon into the shape, and do not make motions up. What gets committed is the tool that reads it, never what it read.
 
@@ -42,6 +42,9 @@ Weapons are in `client/chara/wep/wNNN/equ/eNNN`: `top_mdl/0001` the model, `top_
 | Bronze Gladius | w076 | e001 | 0010 |
 | Bronze Hoplon | w031 | e008 | 0000 |
 | Weathered Cane | w331 | e001 | 0002 |
+| Weathered Scepter | w281 | e001 | 0010 |
+
+The scepter uses stf_emp with the off hand empty. It goes from the left hip to the right hand. The first attack supplies all three swings. In Gear, check for 3 damage and a 3.0 second delay. The timing of automatic blows still follows the common battle rule.
 
 Add a row to `THINGS`, behind all others. The numbers 0 to 6 are the dodos, the spear and the hunts, and are used by number elsewhere.
 
@@ -150,7 +153,7 @@ A shield catches one blow in five from the front, seven in ten with Aegis Boon, 
 ## What is missing
 
 - **The skills of the gladiator have no light of their own**, only that of the hit (`dkpa_zan`, the cut all fights share). `tools/particles.py` reads the schedules of Phalanx and Rampart. In those of Fast Blade and Savage Blade it stops at models it has no pictures for, and in Aegis Boon at a link between generators.
-- Only a timed guard plays the Hoplon sound. Passive blocks, drawing and putting away still have no dedicated cue.
+- Timed guards and passive blocks play the Hoplon sound. With the shield equipped Johnny raises it on the left. Without it he parries on the right.
 - One weapon for each class, and no inventory to choose from.
 - K'rhesa is always a lancer.
 
@@ -189,6 +192,6 @@ The head matches Dated Sheepskin Pot Helm and the waist matches Dated Leather Su
 
 ## Inventory and shield
 
-The bag reads each weapon and its optional shield from fight.chr and each changeable slot from the current wardrobe. With the usual packs Johnny sees ten items. There is one choice per clothing slot. The four unresolved pieces still use slot signs. The other six icons come from EQUIPMENT in tools/ui.py, after the map markers in Ui::Sprite. Rebuild ui.ui with this viewer. No change in texture dimensions.
+The bag reads each weapon and its optional shield from fight.chr and each changeable slot from the current wardrobe. The number of items depends on the wardrobe and weapon packs. There is one choice per clothing slot. The four unresolved pieces still use slot signs. The other six icons come from EQUIPMENT in tools/ui.py, after the map markers in Ui::Sprite. Rebuild ui.ui with this viewer. No change in texture dimensions.
 
 The saved shield choice survives a change to a two-handed weapon and back. Off Hand controls the second carried model and the ability to block. The companion keeps her own equipment. There are no accessory models, condition, repair, materia, item rewards or jobs in this inventory yet.

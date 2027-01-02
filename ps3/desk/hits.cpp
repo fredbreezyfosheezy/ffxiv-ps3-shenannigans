@@ -44,7 +44,7 @@ int main(int argc, char **argv) {
     fclose(f);
     const uint32_t wide = word(4), high = word(8), sprites = word(12), points = word(36);
     size_t at = points + size_t(wide) * high * 4;
-    if (memcmp(&all[at], "VFX2", 4)) return puts("FAIL no effects in it"), 1;
+    if (memcmp(&all[at], "VFX3", 4)) return puts("FAIL no effects in it"), 1;
     const uint32_t n = word(at + 4), m = word(at + 8), s = word(at + 12);
     at += 36;
     const auto layers = take<Hits::Layer>(at, n);
@@ -54,6 +54,20 @@ int main(int argc, char **argv) {
     int seen[Hits::Sets] = {}, most = 0;
     for (const auto &l : layers) if (l.set >= Hits::Sets || l.sprite >= sprites || l.first + l.count > m) return puts("FAIL a damaged layer"), 1; else seen[l.set]++;
     for (int i = 0; i < Hits::Sets; i++) if (!seen[i]) return printf("FAIL nothing for %d\n", i), 1;
+    for (const auto &sample : samples)
+        if (sample.sprite >= sprites || !std::isfinite(sample.angle) || !std::isfinite(sample.shift[0] + sample.shift[1] + sample.shift[2]))
+            return puts("FAIL damaged animation"), 1;
+    for (int spell : {int(Hits::Spell), int(Hits::Spell) + 2, int(Hits::Thaumaturge), int(Hits::Thaumaturge) + 2, int(Hits::Thaumaturge) + 4}) {
+        bool moves = false;
+        for (const auto &l : layers) if (l.set == unsigned(spell)) {
+            const auto &first = samples[l.first];
+            for (unsigned j = 1; j < l.count; ++j) {
+                const auto &v = samples[l.first + j];
+                if (first.sprite != v.sprite || v.angle != first.angle || memcmp(first.shift, v.shift, sizeof v.shift)) moves = true;
+            }
+        }
+        if (!moves) return printf("FAIL static spell %d\n", spell), 1;
+    }
     const float right[3] = {1, 0, 0}, up[3] = {0, 1, 0};
     for (uint32_t sets : {1u << Hits::Large | 1u << Hits::Normal | 1u << Hits::Thrust, 1u << Hits::Critical | 1u << Hits::Kill | 1u << Hits::Thrust, 1u << Hits::Large | 1u << Hits::Kill | 1u << Hits::Blunt, 1u << Hits::Evade}) {
         bool after = false;

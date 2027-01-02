@@ -2,10 +2,19 @@
 
 | Source | Licence | Used for |
 | --- | --- | --- |
+| Weapon skill timing | Fred’s play report and local tests | Sharing the timer and returning spent slices together are viewer choices. |
+| Medicine input and feedback | Fred’s play report and local controller tests | Self-use priority, buffering and floating results are viewer choices. |
+| Attack spell motion | Local 1.23b mgc/0513, 0510, 0503, 0502, 0501 | Model names, tracks, UVs and atlas cells. Frame budgets, timing of the sheet cells, camera-relative motion and glow strength are local choices. |
+| Spell size | Local 1.23b VFX and packed UI | Counted textured models in the five attack scenes. The larger scale and close camera cap are our choices. |
+| Guard, action slots and spell contact | Local 1.23b schedules and Fred’s play feedback | Manual blocks, longer Boon timing, duplicate slots and removal of overlapping hit feedback are local decisions. Sound IDs checked against the five attack schedules. |
+| Weathered Scepter and Thaumaturge | Local install and Bahamut SQL (AGPL, facts only) | Item 5020001, icon 70160, graphics, damage and delay. Actions 27313, 27304, 27308, 27303 and 27310 give the order by level, schedules, costs and recasts. Motions, meshes, sound tables, pictures and effects come from the install. Icon matches by eye, traits, healing and MP rules are local choices. |
+| Lower La Noscea travel and bomb height | Local ground and wall packs, m028 idle motion | At frames 0 and 15 the lowest points measured +0.055 and −0.007 m. One yalm of lift, encounter spacing and NPC visibility are local choices. |
 | Cedarwood wildlife | Local Bahamut SQL (AGPL, numbers only), local 1.23b install | actor_class and actor_class_graphic IDs 2101601, 2102301, 2107601 and 2105401 point to m028, m035, m013 and m510. Models, motions and sounds from the install. Names of bosses, encounter rules and HUD treatment are ours. |
 | Menu and bar feedback | Fred’s two local WAVs, his description and [alpha footage at 12 s](https://youtu.be/-6oiev4WTuc?t=12) | Move and Accept only. HUD timing and scale estimated here. |
 | Borrowed spells | Local 1.23b weapon motion files | Short and long casts for sword and spear. See equipment.md. |
-| Timed guard feedback | Local Bronze Hoplon sound table and existing hit textures | The viewer uses slot 1 with the installed hit ring, glow and core. Choice, colour and timing are ours. |
+| Guard on L1 | Installed UI and each weapon’s bid/base/0001 | The Aegis sign and band mark the guard window. Both halves of cbbm_grd1_f play for spear, unshielded sword and cane, cbbm_grd2_f for sword with shield and scepter. The button, sharing blue slices, holding the first clip and starting the second at contact are local choices. |
+| Contact of ordinary attacks | Each beast’s btl/base/0001 in the local install | Motion and sound times of the attack schedules. Reading the earlier motion change as contact is ours. See retail.md. |
+| Timed guard feedback | Local Bronze Hoplon sound table and existing hit textures | Timed and passive blocks use slot 1 with the installed hit ring, glow, core and HUD flare. Choice, colour and timing are ours. |
 | Guard cue and Old Stumpfoot | Local 1.23b install, existing UI and collision packs | Aegis sign 0x1c5d0429 and the brass band from the common sheet. Cue, timing and placement in Cedarwood are local choices. |
 | Enemy response in manual combat | Fred’s play feedback and local simulations | Local choice of delays and interruption rules. Existing contact frames and damage. See battle.md. |
 | Medicines and manual attacks | Fred’s install and controls, local Bahamut sql/item.sql (AGPL, numeric item and icon IDs only) | Five icons measured in retail.md. Stock, effects, skill progression, stamina costs, paging and attacker selection are our own. |
@@ -119,3 +128,7 @@ Party cursor display states and locked camera measurements come from the local 1
 January 1, 2027. Fred requested the Cedarwood start, Johnny shortcut and paler skin. The controls and tint are local choices. No new assets.
 
 January 1, 2027. Circle steps back from the action bar to the list at Fred’s request.
+
+January 1, 2027. Johnny’s complexion is estimated from Fred’s paired outdoor portraits. The face and its shading come from the local c005 f001 textures.
+
+Guard balance (January 2). The item levels come from the existing GearStats catalog. The reductions and five-level limit are local tuning.

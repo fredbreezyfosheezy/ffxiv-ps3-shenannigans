@@ -24,7 +24,7 @@ import interface as assets
 
 SHEET = 'client/sqwt/common/default.win32.gtex'
 FONT = 'data/27/95/00/01.DAT'
-WIDTH, HEIGHT = 1024, 896
+WIDTH, HEIGHT = 1024, 928
 # Name, and where it lies on the sheet: left, top, right, bottom. The order is the one of enum Sprite in ps3/ui.h.
 SPRITES = (
     ('blue', 348, 249, 509, 331), ('ornate', 522, 516, 595, 590), ('weave', 114, 670, 162, 718), ('row', 674, 722, 720, 752), ('button', 806, 567, 880, 596), ('pressed', 391, 553, 465, 583),
@@ -47,6 +47,8 @@ SIGNS = ('clock', 0x1c59006f, 22), ('gil', 0x1c5900e8, 22), ('leve', 0x1c590254,
 SIGNS += (('cane', 0x1c5d0500, 28), ('stone', 0x1c5d04b5, 44), ('cure', 0x1c5d04ac, 44), ('aero', 0x1c5d04b3, 44),
           ('protect', 0x1c5d04b1, 44), ('cleric', 0x1c5d04aa, 44))
 
+SIGNS += (('scepter', 0x1c5d0501, 28), ('thunder', 0x1c5d04a5, 44), ('parsimony', 0x1c5d0499, 44),
+          ('blizzard', 0x1c5d04a0, 44), ('necrogenesis', 0x1c5d0495, 44), ('fireSpell', 0x1c5d04a2, 44))
 # Equipment follows the map markers so the effect indices in existing packs stay put.
 EQUIPMENT = (('harpoon', 70124), ('gladius', 70096), ('weathered', 70186),
              ('hoplon', 70155), ('pothelm', 80588), ('survival', 81257))
@@ -91,6 +93,7 @@ def signs(game, markers):
         yield name, np.asarray(picture)
 
 
+    yield 'weatheredRod', item(game, 70160)
     yield from alpha(game)
     for name, icon in GARMENTS:
         yield name, item(game, icon)
@@ -100,10 +103,11 @@ def signs(game, markers):
 # Which sign stands for which of our skills is ours. The order is the one of Armoury::skill.
 TILTED = (('ovalplate', 0x1c590080), ('steelplate', 0x1c590081), ('bronzeplate', 0x1c590082), ('oliveplate', 0x1c590083))
 FACING = (('ovalface', 0x1c5900c2), ('steelface', 0x1c5900c3), ('bronzeface', 0x1c5900c4), ('oliveface', 0x1c5900c5))
-FREE = ('lancesign', 0x26), ('swordsign', 0x22), ('canesign', 0x27), \
+FREE = ('lancesign', 0x26), ('swordsign', 0x22), ('canesign', 0x27), ('sceptersign', 0x28), \
     ('truesign', 0x30), ('vorpalsign', 0x48), ('feintsign', 0x35), ('heavysign', 0x46), ('bloodsign', 0x3b), \
     ('fastsign', 0x3d), ('savagesign', 0x39), ('phalanxsign', 0x2d), ('rampartsign', 0x44), ('aegissign', 0x29), \
     ('stonesign', 0x4c), ('curesign', 0x3a), ('aerosign', 0x49), ('protectsign', 0x41), ('clericsign', 0x36)
+FREE += (('thundersign', 0x43), ('parsimonysign', 0x4d), ('blizzardsign', 0x42), ('necrosign', 0x4e), ('firesign', 0x3d))
 # Parts of the same sheet as SPRITES that only the alpha HUD uses.
 RAIL, SLIM, CHEVRON, NEEDLE = (984, 857, 1004, 908), (281, 776, 315, 792), (258, 874, 282, 896), (480, 878, 497, 892)
 

@@ -10,6 +10,138 @@ Write a line here before you change something, and take it out when you are done
 | --- | --- | --- | --- |
 | Nobody | | | |
 
+### January 2, 2027, guard strength follows equipment (Codex)
+
+At equal levels a shield stops 40% timed or 20% held. A weapon stops 25% or 10%. Gear can shift these by five points either way. Passive blocks are unchanged.
+
+Desk stamina passed for gaps from -20 to +20. Rebuilt with the concurrent timing edits, signed and staged EBOOT.BIN and compared the staged files. No pack changes. Docker unavailable. No RPCS3 or console run. Compare a gold L1 press with holding early against the same foe.
+
+### January 2, 2027, weapon skill timing (Codex)
+
+With Stamina on, all orange weapon skills wait on the same 3, 5 or 8 second timer. The spent slices return together. Spare slices still work for heavy swings.
+
+Checked each frame at 30, 60 and 120 Hz. The sanitized battle harness in work/scratch/wsclock refused Vorpal Thrust two seconds after True Thrust and allowed it at 3.1 seconds. Desk unit checks, hits, both patches, four PPU syntax checks and both builds passed. Verified 20 staged files. No pack changes, visual check, RPCS3 or console run.
+
+### January 2, 2027, spells fill the main-hand gauge (Codex)
+
+On both HUDs with Stamina on, the pale cast now fills the orange gauge's frame. Only a held attack uses the little bar above. No change to timing or refill.
+
+Real PS3 build passed with the two known unused functions. Signed and verified EBOOT.BIN and checked the staged files against work. Docker unavailable. No picture, RPCS3 or console run. Try Fire and watch the orange gauge return.
+
+### January 1, 2027, second-row medicines (Codex)
+
+Reproduced a party highlight taking ✕ and a refusal with 0.7 s recovery left. Medicines now go to the player without switching targets and can wait through a short recovery. Show actual gains and refusal reasons above the player. Preserved the latest guard and large-enemy changes.
+
+The sanitized controller harness in work/scratch/potion checked 120 cases across all medicines, four classes, both stamina settings and 30, 60 and 120 Hz. Replayed the original cases. Desk checks, four PPU syntax checks and both builds passed with two existing unused functions in the builds. Verified all 20 staged files. Only EBOOT.BIN changed in USRDIR. No pack changes, visual check, RPCS3 or console run. Test with HP missing and look for green text and one fewer Potion.
+
+### January 1, 2027, weapon hits no longer hide in an aldgoat (Claude)
+
+Fred asked for the same as with the spells below. Hits on a foe and the lancer's skills now come as far forward as the body reaches, and grow up to 1.34 times with it. What hits him or his companion is unchanged. Mostly the aldgoat and Stormhorn needed it.
+
+A desk preview with the real bodies went from 4 to 34% of the light showing on an aldgoat to 95 to 100, with him 2 m from its middle. At 1.5 m it is 40 to 65, as the light stays behind him. Thirteen desk checks, hits, both patches, four PPU syntax checks and both builds passed, with the two known unused functions. All 20 staged files verified. Only EBOOT.BIN changed, and it holds the spells too. No full desk run, RPCS3 or console run. Before is in work/scratch/hitfit.
+
+### January 1, 2027, spells no longer hide inside big enemies (Claude)
+
+Fred saw spells inside the mesh or too small. Both were so on big bodies. The light came 0.85 m towards the eye whatever it hit, and an aldgoat reaches 1.67 m. Now it comes as far as the body reaches and grows with it, up to 1.8 times. Dodos look as before. The rule is in spellfit.h, with small changes in play.h, battle.h and hero.h. Fred gave the go for play.h and battle.h while Codex's line still names them.
+
+A desk preview with the real bodies and a depth buffer went from 0 to 2% of the light showing on an aldgoat to 100%. Numbers in retail.md. Thirteen desk checks, hits, both patches, four PPU syntax checks and both builds passed, with the two known unused functions. All 20 staged files verified. Only EBOOT.BIN changed. Docker was down, so no full desk run. No RPCS3 or console run. Before is in work/scratch/spellfit.
+
+Next: watch the frame time with Fire close to a big enemy, as its layers now cover more of the screen.
+
+### January 1, 2027, a stronger warning in the pad (Claude)
+
+Fred asked for a stronger and longer warning. Gold now runs the large motor at 150 for 200 ms with the small one for 120 ms, before 52 for 55 ms. It comes during a swing as well. L1 cuts it off, and a caught blow went from 135 to 210 to stay above it.
+
+Twelve desk checks, hits, both patches, four PPU syntax checks, the button and fight harness and both builds passed, with the two known unused functions. All 20 staged files verified. Only EBOOT.BIN changed. Not felt on any pad yet. Before is in work/scratch/tell.
+
+### January 1, 2027, a held guard tires and comes down softly (Claude)
+
+Fred asked for both. After the good moment a held guard uses up a blue slice a second and then drops. He lowers it by playing the raise backwards, also after a recoil. Pressing again on the way down turns it round where it is.
+
+Twelve desk checks, hits, both patches, four PPU syntax checks, the button and fight harness at 30, 60 and 120 Hz and both builds passed, with the two known unused functions. All 20 staged files verified. Only EBOOT.BIN changed. No desk picture, RPCS3 or console run. Before is in work/scratch/drain. One second a slice is a first guess.
+
+### January 1, 2027, hold L1 to guard (Claude)
+
+Fred tried the build below in RPCS3. Guards were hard to land and he saw no recoil. Whoever answered the gold was too late, a swing refused the guard until its recovery was over, and a moving body shows the recoil from the waist up only. Now the good moment is 0.45 s and Aegis Boon's 0.6, L1 can be held, a guard breaks off a recovery or follows a swing, and he stands still for the start of the recoil. See battle.md for slices, damage and a comparison.
+
+Twelve desk checks, hits, both patches, four PPU syntax checks, the button and fight harness at 30, 60 and 120 Hz and both builds passed, with the two known unused functions. All 20 staged files verified. Only EBOOT.BIN changed. Docker was down, so no desk run and no picture. Not seen in RPCS3 or on the console yet. Before is in work/scratch/holdguard.
+
+Look at a long hold: he stands still in the last frame of the raise. The game has a loop for it, cbbm_grdNid_2lp, which needs a new fight.chr. Damage behind a held guard and the slices are first guesses.
+
+### January 1, 2027, Guard on L1 and blows that land when they look it (Claude)
+
+In a fight with the weapon out and Stamina on, L1 guards. Otherwise it runs on as before. L3 does nothing now. Ordinary attacks land and sound at the frames of each species. The guard goes up sooner, stays up through the window, recoils at the moment of the blow and comes down without a recoil when nothing lands. Fred gave the go for battle.h and play.h while Codex's line above still names them. Codex's medicine changes are in the build.
+
+Twelve desk checks, hits, both patches, four PPU syntax checks and both builds passed, with the two known unused functions. The button and fight harness with the real battle.h and a stand-in body checked the guard at leads from 0.04 to 0.30 s and on a miss, at 30, 60 and 120 Hz. All 20 staged files verified. Only EBOOT.BIN changed. Packs, maps and settings did not. Docker was down, so no full desk run and no picture. No RPCS3 or console run. The files before are in work/scratch/l1guard.
+
+Next: a sound on the blue glow, rumbles that differ in shape, an impact for each weapon, and the beasts' _rac motions. Check on hardware how the jump into the recoil looks, and the bomb's quick second attack.
+
+### January 1, 2027, attack spell animation (Codex)
+
+Added five textured models and seven layers. Position, roll and changing texture frames now play from VFX3 in ui.ui. Use the matching executable. The sheet costs another 128 KiB in video memory. This is still a projected effect. See retail.md for limits.
+
+Rebuilt the mine in scratch and compared the UI pack byte for byte. Inspected seven desk frames per attack spell. Checked 79 layers and ran an extracted draw loop under sanitizers at 30, 60 and 120 Hz at four depths. Desk tests, four PPU syntax checks and both builds passed with the two existing unused functions in the builds. Verified all 20 staged files. No RPCS3, transfer or console run. Check Fire near the enemy, Thunder after contact and Blizzard against bright ground.
+
+### January 1, 2027, larger attack spells (Codex)
+
+Increased projected width and height by up to 80% for Fire, Blizzard, Thunder, Aero and Stone, including borrowed casts. Kept a close camera cap. See retail.md for model coverage and preview measurements.
+
+Inspected the before and after desk preview. Desk tests, 72 packed layers, four PPU syntax checks and both builds passed. Two existing unused function warnings. Verified all 20 staged files. No packs changed. No RPCS3 or console run. Check Fire near the target and at range.
+
+### January 1, 2027, manual shield, spell hits and all 30 slots (Codex)
+
+With Stamina on only L3 blocks. Aegis Boon widens the window to 0.45 s. Attack spells keep their own flash and sound without physical sparks or the pain call. Dropped the borrowing cap. L2 + ✕ copies to another slot. Older viewers may clear duplicates and excess borrowed actions.
+
+Four PPU syntax checks, desk tests, packed mixer and layer checks passed. Sanitized stand-in fights checked 1,000 unguarded blows, Boon, five direct and five borrowed spell hits, and controller timing at 30, 60 and 120 Hz. Compared all five PCM clips with the install and inspected a desk preview. Both builds passed with two existing unused functions. Verified all 20 staged files. No packs changed. No RPCS3 or console run. Check spell visibility and mix on hardware.
+
+### January 1, 2027, shield arm and attack timing (Codex)
+
+The gladiator raises his shield with grd2 and keeps grd1 for a sword parry. Gold gives a single weak pulse. Timed and passive blocks play the louder Hoplon clip, pulse both motors and flash at contact and on the HUD. The orange bar follows a manual swing through recovery. Fixed a rounding delay of one frame.
+
+Measured both hands and compared the packed guard and parry with all nine installed sets. Rebuilt fight.chr and the mine geometry in scratch. Pillow was unavailable so skipped unchanged portraits, UI and parchment. Desk checks, packed mixer test, sanitizer checks at 30, 60 and 120 Hz, four PPU syntax checks and both builds passed. Inspected the HUD preview and verified all 20 staged files. Use fight.chr and EBOOT together. Still to feel and hear on hardware. No RPCS3 or console run.
+
+### January 1, 2027, blue warning before Guard (Codex)
+
+The shield brightens blue up to 0.30 s before gold. The first incoming frontal hit takes priority. Gold still marks the 0.32 s guard window.
+
+Inspected the desk preview. Desk checks, timing tests at 30, 60 and 120 Hz, four PPU syntax checks and both builds passed. Verified all 20 staged files. No pack change, emulator run or console run.
+
+### January 1, 2027, L3 guard motion and timing (Codex)
+
+L3 starts the weapon’s own guard motion and spends a blue slice. After 0.45 s he can guard again if he has another slice. The shield behind Attack flashes gold for a guardable frontal hit. The extra cooldown strip and cue above the enemy are gone.
+
+Checked both motion parts for all 36 weapon and people combinations in fight.chr. The pack matches the mine rebuild. Desk checks, controller tests with sanitizers at 30, 60 and 120 Hz, four PPU syntax checks and both builds passed. Inspected the desk HUD and verified all 20 staged files. No RPCS3 or console run. Check the motion and cue together on hardware.
+
+### January 1, 2027, casting sound and Thaumaturge (Codex)
+
+The shared casting sound stops on release or interruption. Equip the Weathered Scepter for level 10 Thaumaturge. Its five actions have their own cues and effects. Fire hits one enemy. Saved medicines keep their letters. See equipment, sound, battle and retail notes.
+
+Rebuilt the mine in scratch. Its hero, fight and UI packs match. Checked mounts and spell lengths for all nine bodies and inspected packed icons. Actions, gear, equipment, stamina, 106 cues and 72 layers passed. Sanitized simulations with stand-in bodies checked combat, borrowed spells, interrupted MP cost and a separate save round trip. Built and signed the console viewer including guard timing and motion, with two existing unused warnings. Verified all 20 staged files. Docker offline. No full desk run, RPCS3, transfer or console test. Listen for the cast and check the hip transition on hardware.
+
+### January 1, 2027, Guard behind Attack (Codex)
+
+L3 spends one blue shield slice on every class. Phalanx and Aegis Boon use the same three. The blue ring sits behind Attack and the strip under L3 Guard shows its own cooldown. No pack changes needed.
+
+Desk checks, controller tests, four PPU syntax checks and both viewer builds passed. Inspected the desk HUD preview. The staged portrait build has identical viewer ELFs. Verified its EBOOT and the other 19 staged files. No RPCS3 or console run.
+
+### January 1, 2027, Johnny’s outdoor portrait (Codex)
+
+Replaced the whole-face tint with a lighter peach dye and a subtle boost to the existing blush. Use hero.chr and the viewer together. The pack layout is identical. Only Johnny’s seven texture entries changed. His iris is unchanged and eye whites match before compression. Check in Cedarwood daylight against Fred’s paired portraits.
+
+Isolated mine rebuild, all 4096 clothing combinations, twelve Mac checks, hits, both patches, four PPU syntax checks and both builds passed. Signed and verified 20 staged files. Map selection and saves unchanged. No rendered comparison, emulator, transfer or hardware run.
+
+### January 1, 2027, wildlife across Lower La Noscea (Codex)
+
+Three named bosses and roaming enemies reuse distant bodies on reachable ground. Old Stumpfoot stays east of the start. Bombs hover one yalm higher. Townspeople and levemetes start hidden. Enable that switch in Configuration to speak to Idrielle.
+
+Desk simulation with packed ground and walls, real battle and reach code and stand-in people under sanitizers found enemies within 70 yalms at 73 of 73 sampled open sites and bosses at 66. Verified visibility, old settings and the saved toggle. Inspected an idle mesh preview before and after lift. Twelve Mac checks, hits, 98 cues, both patches, two PPU syntax checks and real console build passed with existing unused warnings. Signed and verified all 20 staged files, including concurrent guard changes. Packs, map selection and saves unchanged. Docker offline. No full desk run, RPCS3, transfer or console run. Check encounter density and floating height on hardware.
+
+### January 1, 2027, L3 Guard indicator and cost (Codex)
+
+Both HUDs show L3 Guard above the slices. The shield lights gold during guard and the amber strip tracks its 1.5 s cooldown. A red x1 means the orange hand is empty. Each accepted L3 press spends one orange slice, even on a miss. No refund on success. Passive shield blocks are unchanged.
+
+Checked the installed artwork in both desk HUDs. Tested guard timing, cost, refusal and cooldown at 30, 60 and 120 Hz, including controller tests under sanitizers. Twelve Mac checks, hits, packed cues, both desk patches and four PPU syntax checks passed. Built both viewers with existing unused warnings. Included the concurrent wildlife changes in the source snapshot. Signed and verified all 20 staged files. No packs, maps or saves changed. No RPCS3, transfer or console run.
+
 ### January 1, 2027, timed guard feedback (Codex)
 
 L3 on the warning now gives a gold flash at contact, a short pulse on both motors and an installed Bronze Hoplon impact. Try a second blow without guarding to compare. The retail sound choice is unconfirmed. Local mixer preview in work/scratch/parry/guard.wav.

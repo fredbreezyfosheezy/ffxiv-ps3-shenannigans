@@ -7,6 +7,8 @@ struct ActionBar {
     enum { Size = 30, Skills = A::Works * A::Skills, Medicines = 5, Count = Skills + Medicines };
     unsigned cells[Size] = {};
     struct Kit { unsigned left[Medicines] = {5, 2, 3, 2, 1}; };
+    // Q through U already mean medicines on disk. Exchange those five with the new spells in both directions.
+    static unsigned saved(unsigned id) { return id <= 15 ? id : id <= 20 ? id + 5 : id - 5; }
     static bool item(unsigned id) { return id > Skills && id <= Count; }
     static const A::Skill &medicine(unsigned n) {
         // The five bottles share one recast across classes. Power is the percentage restored.
@@ -26,10 +28,14 @@ struct ActionBar {
         if (!id || id > Count || work >= A::Works) return false;
         if (item(id) || owner(id) == work) return true;
         const auto &a = skill(id);
-        if (a.rules & (A::Cleric | A::Boon | A::AfterBlock)) return false;
-        return work != A::Conjurer || (a.rules & A::Alone);
+        if (a.rules & (A::Parsimony | A::Necrogenesis | A::Cleric | A::Boon | A::AfterBlock)) return false;
+        return work < A::Conjurer || a.mp || (a.rules & A::Alone);
     }
-    static unsigned limit(unsigned level) { return level < 10 ? 1 : level >= 50 ? 10 : level / 5; }
+    unsigned count(unsigned id) const {
+        unsigned n = 0;
+        for (unsigned cell : cells) if (cell == id) ++n;
+        return n;
+    }
     unsigned find(unsigned id) const {
         for (unsigned i = 0; i < Size; ++i) if (cells[i] == id) return i;
         return Size;
@@ -79,37 +85,39 @@ struct ActionBar {
         for (unsigned i = 0; i < A::Skills; ++i) {
             const unsigned id = work * A::Skills + i + 1;
             if (skill(id).level <= level && find(id) == Size) {
-                const unsigned empty = find(0);
+                unsigned empty = find(0);
+                // A full bar must have a duplicate. Keep the first copy when a new skill is learned.
+                if (empty == Size) for (unsigned j = Size; j--;) if (find(cells[j]) < j) {
+                    empty = j;
+                    break;
+                }
                 if (empty < Size) cells[empty] = id;
             }
         }
     }
     void restore(unsigned work, const unsigned levels[A::Works]) {
-        unsigned seen = 0, extra = 0;
         for (unsigned &id : cells) if (id) {
-            if (!compatible(work, id) || (seen & (1u << id)) || (!item(id) &&
-                (skill(id).level > levels[owner(id)] || (owner(id) != work && ++extra > limit(levels[work]))))) id = 0;
-            else seen |= 1u << id;
+            if (!compatible(work, id) || (!item(id) && skill(id).level > levels[owner(id)])) id = 0;
         }
         learn(work, levels[work]);
     }
     bool valid(unsigned work, unsigned level) const {
         unsigned seen = 0;
         for (unsigned id : cells) if (id) {
-            if (!compatible(work, id) || (seen & (1u << id))) return false;
+            if (!compatible(work, id)) return false;
             seen |= 1u << id;
         }
         for (unsigned i = 0; i < A::Skills; ++i) {
             const unsigned id = work * A::Skills + i + 1;
             if (bool(seen & (1u << id)) != (skill(id).level <= level)) return false;
         }
-        return seen && extras(work) <= limit(level);
+        return seen != 0;
     }
-    bool put(unsigned work, unsigned level, unsigned id, unsigned at) {
+    bool put(unsigned work, unsigned level, unsigned id, unsigned at, bool duplicate = false) {
         if (at >= Size) return false;
         ActionBar copy = *this;
         unsigned old = find(id);
-        if (id && old < Size) copy.cells[old] = cells[at];
+        if (!duplicate && id && old < Size) copy.cells[old] = cells[at];
         copy.cells[at] = id;
         if (!copy.valid(work, level)) return false;
         *this = copy;

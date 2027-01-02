@@ -1,7 +1,7 @@
 #pragma once
 #include <cstring>
 
-// Catalog values are for inspection only. A custom pack may put another weapon in the same set.
+// Guards and the Gear page look up the packed name. A custom pack may put another weapon in the same set.
 namespace GearStats {
 struct Item {
     const char *name;
@@ -10,7 +10,7 @@ struct Item {
 inline const Item *find(const char *name) {
     static const Item known[] = {
         {"Bone Harpoon", 5, 13, 33}, {"Bronze Gladius", 7, 10, 25},
-        {"Weathered Cane", 1, 4, 40}, {"Bronze Hoplon", 8, 0, 0}
+        {"Weathered Scepter", 1, 3, 30}, {"Weathered Cane", 1, 4, 40}, {"Bronze Hoplon", 8, 0, 0}
     };
     for (const Item &i : known) if (!std::strcmp(i.name, name)) return &i;
     return nullptr;

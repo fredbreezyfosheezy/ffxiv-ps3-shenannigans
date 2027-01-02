@@ -12,7 +12,7 @@ An accepted action chimes when it starts, including a queued action or a release
 
 ## Timed guard
 
-A successful L3 guard uses clip 81 in effects.pcm. It replaces the hurt voice even without a shield. The sound comes from the Bronze Hoplon table. Its assignment here is our choice. See retail.md. Earlier packs without that entry leave the sound silent.
+A successful guard or passive shield block with Stamina off uses clip 81 in effects.pcm. Its mixer gain is 0.78, up from 0.50. It replaces the hurt voice even without a shield. The sound comes from the Bronze Hoplon table. Its assignment here is our choice. See retail.md. Earlier packs without that entry leave the sound silent.
 
 ## Files
 
@@ -73,3 +73,7 @@ The Bone Harpoon still uses the existing swing and impact clips. The pack builde
 ### Cedarwood wildlife
 
 Clips 82 through 97 add a call, strike, pain and fall for bomb, aldgoat, rock crab and jellyfish in that order. They use slots 32, 99, 35 and 31 of each model's top_snd table, look 1 for the crab and 0 for the others. Older packs ending after Guard still load.
+
+### Magic
+
+The shared hand schedule in data/15/D9/00/00.DAT gives 615e0001. Keep three seconds of the 9.27 second cue, enough for the longest spell. Begin on acceptance, stop at release or interruption, including borrowed spells. Release sounds stay separate. Attack spells request the target clip only after the hit checks and omit the enemy pain call. Thunder, Parsimony, Blizzard, Necrogenesis and Fire use mgc/0503, abl/0568, mgc/0502, abl/0695 and mgc/0501. Scepter swing and impact come from w281/e001 look 0010. SFX4 now holds 106 clips.

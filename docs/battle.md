@@ -17,14 +17,18 @@ What a monster can do, how much a blow hurts and who wins was never in the game'
 
 In Lower La Noscea, the level above a beast is its current level, including guildleve difficulty. An exclamation mark means it can start a fight. Both target panels spell out Aggressive or Passive. The name still changes colour when the fight starts. Guildleve marks keep their three-second grace period. Old Stumpfoot is a passive boss.
 
-| Beast | Level | Home (x, z) | Notices you within |
+| Beast | Level | Starting home (x, z) | Notices you within |
 | --- | --- | --- | --- |
 | Aldgoat | 11 | (570, −10), (620, 10) | Only fights back |
 | Rock Crab | 10 | (580, 30), (650, 20) | Only fights back |
 | Bomb | 12 | (540, −50), (660, −10) | 8 yalms |
 | Jellyfish | 10 | (540, 10), (630, 50) | 7 yalms |
 
-Each visit adds one named boss at (530, 40) or (680, −40). Cindermaw is a level 14 bomb, Ironcarapace a level 14 crab and Stormhorn a level 15 aldgoat. Each wears its own species' usual appearance. They notice you within 12 yalms and return three minutes after defeat. Ordinary beasts return after 45 seconds. Aggressive beasts wait for you to leave their home radius plus three yalms before returning. Walls and height differences over three yalms block notice. Lead one over 45 yalms from home to shake it.
+All three named bosses start at (530, 40), (680, −40) and (660, 90), with a random rotation of which lives where. Cindermaw is a level 14 bomb, Ironcarapace a level 14 crab and Stormhorn a level 15 aldgoat. Each wears its own species' usual appearance. They notice you within 12 yalms and return three minutes after defeat. Ordinary beasts return after 45 seconds. Aggressive beasts wait for you to leave their home radius plus three yalms before returning. Walls and height differences over three yalms block notice. Lead one over 45 yalms from home to shake it.
+
+Beyond Cedarwood the same 21 beasts cover Lower La Noscea. Old Stumpfoot keeps his home. Calm beasts at full health fade beyond 78 yalms. After 85 yalms for ordinary enemies or 165 for bosses, the viewer can reuse a faded body on open ground connected to the player, 32 to 64 yalms away (44 to 64 for bosses). New boss homes must be at least 105 yalms from other boss homes. Search checks one beast and up to 16 sites every 0.12 s. Targets, fights, dead beasts and guildleve marks stay in place. The active count stays within the existing pose budget.
+
+The bomb lies within a few centimetres of the ground in its own idle motion. The viewer raises its joints, target, gaze and hit points by one yalm. Its feet for movement and its shadow stay on the ground. Cindermaw shares that lift.
 
 The placements, stats, labels and encounter rules are local choices. The pack adds bodies 10 through 13 after the cane. Bomb and jellyfish have a two-part fall. The jellyfish has one ordinary attack, used in both slots. Older packs skip the new beasts.
 
@@ -36,10 +40,10 @@ Start → Configuration → Stamina. This works with either HUD. Off gives the u
 
 - Tap ✕ on Attack for a free hit. Three ordinary hits earn enough TP for True Thrust or Fast Blade. At 0.6 s the pad pulses for a free strong strike. At 1.2 s a second pulse means a heavy strike is ready. It spends one slice and can interrupt a bite. With none, release for a strong hit or wait for a slice.
 - The hold counts when his hands are free. He walks while preparing. ○, taking a hit, moving the cursor or losing the target cancels it. Drawing, opening the bar or settling a party choice never prepares a blow.
-- Press L3 with the weapon out and hands free, even at zero slices. The first blow from in front within 0.32 s gives a slice back and only 40% of the damage comes through. With a shield ready, 15% comes through and Phalanx opens. He needs 0.45 s before another action and 1.5 s before another guard.
-- True Thrust, Fast Blade and Feint take one orange slice and rest for 3 s. Vorpal Thrust and Savage Blade take two and rest for 5 s. Heavy Thrust takes all three and rests for 8 s. The three slices are shared across rows. Only spending restarts the refill. Spells, medicines, Rampart, Blood for Blood and Cleric Stance are free of stamina. Phalanx and Aegis Boon each take one blue slice. TP, HP, MP, timing and equipment checks still apply.
-- A successful L3 guard plays the Hoplon impact and pulses both motors. The small motor runs for 70 ms and the large one at 135 for 105 ms. For seven animation frames the hit ring, glow and core flash gold at the point of contact. A fatal hit keeps the usual fall effect. The damage number remains. Ordinary shield blocks keep their earlier feedback.
-- A blue slice returns in 1.65 s. Aegis Boon raises the chance of blocking an eligible frontal hit from 20% to 70% for 30 s. Its own recast is 60 s. A block opens Phalanx for 8 s. It costs 250 TP and has a 5 s recast. The small strips show those separate timers. Ordinary blocks and L3 cost no blue slices.
+- Press or hold L1 in a fight with the weapon out. A fight is any enemy that is angry. Otherwise L1 runs on by himself. What a press means is settled when it begins, so a guard still held as the last enemy falls does not send him running. A guard ends a run. For every class, raising the guard spends one blue slice and restarts the shield refill, which waits while the guard is up. Orange slices are unaffected. A refused press costs nothing. The first frontal blow within 0.45 s costs nothing more. At equal levels a parry stops 25% of the damage and a ready shield stops 40% and opens Phalanx. Compare the blocking shield or parrying weapon to the foe. Add one percentage point per level ahead or subtract one per level behind, up to five points either way. Unknown gear gets the equal-level rate. The weapon’s guard goes up on the press, from its fourth frame as the first three hardly move. It stays up for 0.45 s after a tap and as long as L1 is held otherwise. A later frontal blow takes another slice. A held guard stops 10% with a weapon or 20% with a shield, with the same level adjustment. With none left it is still softened and breaks the guard. Once the good moment is over, holding also takes a slice a second (`Stamina::Drain`). With none left at the end of a second the guard drops, and L1 has to be pressed again. From three slices that is 3.45 s without a blow. He cannot strike behind it and walks slowly. The guard may break off the recovery of a swing. During the swing itself it waits for the contact, for 0.4 s after a tap or as long as L1 is held. A blow sends him into the second clip, the recoil, at contact. He stands still for its first 0.3 s, as only his upper body shows it while he moves. He lowers it by going back through the first clip at four fifths of its speed, also after a recoil. cbbm_grdNid_3 of the game takes a second and is not used. A gladiator raises his left arm with a shield and parries with the sword when the off hand is empty. There is no separate guard cooldown.
+- True Thrust, Fast Blade and Feint take one orange slice and rest for 3 s. Vorpal Thrust and Savage Blade take two and rest for 5 s. Heavy Thrust takes all three and rests for 8 s. The three slices are shared across rows. All orange weapon skills wait for the same timer, even with spare slices. The spent slices return together when it ends. Critical hits can restore other missing slices. A kill fills both hands but leaves the timer running. Spells, medicines, Rampart, Blood for Blood and Cleric Stance are free of stamina. Phalanx and Aegis Boon each take one blue slice. TP, HP, MP, timing and equipment checks still apply.
+- The gold cue runs the large motor at 150 for 200 ms and the small one for 120 ms, also in the middle of a swing, where the shield stays blue. Pressing L1 ends it, so that the blow stands out. A successful L1 guard plays the Hoplon impact and pulses both motors. The small motor runs for 100 ms and the large one at 210 for 150 ms. For nine animation frames the hit ring, glow and core flash gold at contact. The HUD shield also flashes so the camera can be behind him. A fatal hit keeps the usual fall effect. The damage number remains.
+- A blue slice returns in 1.65 s. With Stamina on there is no passive block. For 30 s Aegis Boon extends both the gold cue and the guard window to 0.6 s. With Stamina off the old passive chance goes from 20% to 70%. Its own recast is 60 s. A block opens Phalanx for 8 s. It costs 250 TP and has a 5 s recast. The small strips show those separate timers. Passive blocks cost no blue slices.
 - Try True Thrust then Vorpal Thrust, or Fast Blade then Savage Blade. During the eight-second combo the second costs half the listed TP. Plain blows can build TP in between without ending or extending the window. The bar and tip show the current cost. Stamina off keeps the original TP costs.
 
 These are local choices. The two switches are independent. The old auto-attack game has no held attacks or timed guard.
@@ -50,7 +54,31 @@ From the Cedarwood stand at (591.125, −4.125), go about 44 yalms east and four
 
 ### Enemy timing with Stamina on
 
-Watch the shield over the attacker. When the ring closes and flashes, press L3. The cue follows the motion that deals damage, including named specials. It warns of contact even if your hands are busy, guard is cooling down or you have stepped out of reach. Face the attacker and leave time to recover from your own swing. Attacks aimed at K'rhesa alone show no shield. Tail Chase can hit both of you.
+Watch the shield behind Attack. Blue gives up to 0.30 s of notice. Press L1 when it flashes gold. The earliest incoming hit takes priority. The cue checks facing, reach, aim and blue slices. In the middle of his own blow it stays blue. It goes out while the guard is up. Attacks aimed at K'rhesa alone give no cue. Tail Chase can hit both of you. Contact is tested at the moment of impact within the frame, before the guard window ticks down.
+
+Ordinary attacks land at the frame of their own species (`BeastBlow` in feedback.h). Before, every one landed at the dodo's 19 or 27. Frames at 30 a second, first and second attack:
+
+| Beast | Contact | Call | Strike sound |
+| --- | --- | --- | --- |
+| Dodo | 20, 24 | 17, 15 | 18, 18 |
+| Sea puk | 18, 19 | 6, 9 | 15, 17 |
+| Yarzon | 29, 27 | 19, 14 | 23, 24 |
+| Buzzard | 20, 24 | 0, 0 | 7, 3 |
+| Bomb | 21, 15 | 16, 7 | 16, 7 |
+| Aldgoat | 30, 29 | 26, 24 | 26, 24 |
+| Rock crab | 30, 29 | 26, 15 | 27, 27 |
+| Jellyfish | 30, 30 | 13, 13 | 24, 24 |
+
+Named specials and the dodo's headbutt and leap keep their frames. The bomb's second attack gives 0.5 s, less than the whole blue glow.
+
+**How often a guard catches.** On the Mac, work/scratch/holdguard/pad.py let a made-up player answer the cue after 0.23 to 0.43 s, 1500 dodo attacks a row at 30 Hz, with the real battle.h and a stand-in world. Old is the 0.32 s window that needed free hands. The rest were hit or evaded. Real hands will do worse.
+
+| He answers | Old | Now |
+| --- | --- | --- |
+| Gold, standing | 6% | 94% |
+| Gold, while attacking | 3% | 80% |
+| Blue, standing | 99% | 99% |
+| Blue, while attacking | 52% | 100% |
 
 The first attack can start after 0.45 to 0.85 s, once the beast has finished drawing, turned and come within reach. Ordinary attacks aim for 2.45 to 2.85 s between starts. A special leaves 3.6 s until the next start. These clocks run during the motion and during daze. After a complete motion the beast always rests at least 0.45 s. The old 4.2 s wait after the motion still applies with Stamina off.
 
@@ -67,12 +95,12 @@ The screenshots are from the alpha, which worked differently from the reports ab
 | What | Here | In the alpha, and where that is from |
 | --- | --- | --- |
 | The action gauge | fills by itself and becomes a slice when it is full, then begins again. With three slices it stays full | It had to be full and was empty after one action. Recording and reports |
-| Time to fill | 1.65 s for either hand | 4.25 s in the recording, two stretches. 7.2 s while weakened after a raise, which the viewer does not have |
+| Time to fill | 3, 5 or 8 s together for weapon skills. Otherwise 1.65 s per slice | 4.25 s in the recording, two stretches. 7.2 s while weakened after a raise, which the viewer does not have |
 | The slices round the ring | three at most per hand. Spending any number restarts the refill on that hand. Spells leave both running | An effect gauge of three steps, 2.4 s each, gone with the action. Some stretches with a full gauge show no step, and some show them during a held spell. Fred's picture of Circle Slash has one dim step left beside a full gauge |
 | What holding back is worth | Spending from three or two slices gives 20% or 10% more damage. A charged heavy from three also earns 15% more TP. No extra misses | Ours. The reports only say stronger and less accurate |
-| What a good fight gives back | a slice for a critical hit or timed guard, all three for a beast that he fells himself | Ours |
+| What a good fight gives back | a slice for a critical hit, all three for a beast that he fells himself | Ours |
 | A plain blow | tap, strong and heavy do 0.5, 1 and 1.6 times an automatic blow before bonuses. They earn 334, 500 and 667 TP | Ours |
-| The shield's own | same rules, for Phalanx and Aegis Boon | It has its own strip and steps in the pictures. Times and the choice of actions are ours |
+| The shield's own | shared by Guard on every class, Phalanx and Aegis Boon | It has its own strip and steps in the pictures. Times and the choice of actions are ours |
 | Spells | cost no slices. Both hands refill while casting | The cast bar stands in the gauge's place there. In the alpha a finished spell waited for a second press. Here it goes off by itself |
 
 **When the next action may begin.** The gauge was only half of why it felt slow. A skill's motion has 110 frames and a plain blow's 34 to 39. A plain blow waited for the end of either, and for the end of a hit that he took. Now, with Stamina on only, the next may begin 6 frames after a tap lands, 9 after a held blow, 10 and its delay after a skill, 8 after a spell, 0.7 s after a stance and 0.6 s after drawing (`Battle::recovery`). He may also walk then. The motions keep their speed, the next one takes over.
@@ -102,16 +130,16 @@ Measured on the Mac with the whole of battle.h round a stand-in world (work/scra
 | Hybrid, pressing at once | 0.98 s | 1.42 s | 8.4 s | 14% |
 | Hybrid, waiting for three after empty | 1.24 s | 3.77 s | 10.0 s | 15% |
 | 1.65 s, keeping progress when going from two slices to one | 1.17 s | 1.65 s | 10.1 s | 15% |
-| Current, 1.65 s from each spend, pressing at once | 1.18 s | 1.66 s | 10.2 s | 15% |
+| Earlier, 1.65 s from each spend, pressing at once | 1.18 s | 1.66 s | 10.2 s | 15% |
 | Trial at 1.8 s per slice, pressing at once | 1.22 s | 1.78 s | 10.5 s | 15% |
 
-Rechecked the 1.65 s setting with the viewer's battle rules at 30 Hz on the Mac. With a fresh timer on each spend (work/scratch/refill/fights.cpp), the lancer averaged 10.2 s, the gladiator 13.6 s and the conjurer 16.9 s, alone and pressing at once. Each won 400 of 400. An uninterrupted refill from empty takes 4.95 s. At 30 Hz the first slice arrives on frame 50, at 60 Hz on frame 99. A critical hit or a timed guard can bring it back earlier.
+Rechecked the 1.65 s setting with the viewer's battle rules at 30 Hz on the Mac. With a fresh timer on each spend (work/scratch/refill/fights.cpp), the lancer averaged 10.2 s, the gladiator 13.6 s and the conjurer 16.9 s, alone and pressing at once. Each won 400 of 400. An uninterrupted refill from empty takes 4.95 s. At 30 Hz the first slice arrives on frame 50, at 60 Hz on frame 99. A critical hit can bring it back earlier.
 
 The earlier hybrid and trial rows use work/scratch/hybrid/fights.cpp on the Mac. Automatic taps only, no holds or timed guards. At 1.5 s per slice, the gladiator pressing at once took 12.1 s against 29.3 s off, the conjurer 16.6 s against 19.5 s. These are simulated fights. Test by hand before changing the refill rate.
 
 **Why every spend restarts the refill.** At 30, 60 and 120 Hz, Attack followed 1.60 s later by True Thrust spent two slices. The old strip was already 97% full when the second blow started. A tenth of a second later he had two slices again. With the restart he has one and the strip is 6% full (work/scratch/refill/pad.py). A press kept for later spends only when the blow starts. A refused press changes nothing.
 
-**Earlier trials with the last slice.** At first what was on its way stayed then too. When a lancer of level 50 ran out for the first time with his skills, the gauge was 87% full on average, and he struck again after 0.85 s, which is as long as the blow itself takes. Fred noticed that nothing stopped him. Clearing the gauge made it a full 1.5 s then (work/scratch/claude-slices/last.cpp). That wait is now 1.65 s. A critical hit or a timed guard can give a slice back early. There was a second reason: a press that was kept took the new slice in the same picture in which it came, so that it was never drawn. Of 44 blows in a minute 36 went off with no slice to see. Now it is seen to drift off (`Beat::follow`).
+**Earlier trials with the last slice.** At first what was on its way stayed then too. When a lancer of level 50 ran out for the first time with his skills, the gauge was 87% full on average, and he struck again after 0.85 s, which is as long as the blow itself takes. Fred noticed that nothing stopped him. Clearing the gauge made it a full 1.5 s then (work/scratch/claude-slices/last.cpp). That wait was later 1.65 s. A critical hit can give a slice back early. There was a second reason: a press that was kept took the new slice in the same picture in which it came, so that it was never drawn. Of 44 blows in a minute 36 went off with no slice to see. Now it is seen to drift off (`Beat::follow`).
 
 A stopped spell costs nothing. Recast, TP, MP, range and equipment checks still apply. Putting the weapon away changes nothing. The option is independent of Alpha HUD. The Mac check in ps3/desk/stamina.cpp covers the rules at 30, 60 and 120 Hz.
 
@@ -268,7 +296,7 @@ Frames at 30 per second. The SCB motion clip for the first half of a thrust ends
 - A veff uses offsets from 48 bytes after SEDBveff. The word at 24 points to the header. From header + 48 come the control, label, unit and order tables. The root's time list indexes the order table after the root. The first word in each 72-byte order entry picks a 56-byte unit. Its time at +4 agrees with the root. Units can point at a DrawResource through their controls. Follow that name to a vmdl and its texture.
 - Group 52 lane 0 gives red, green, blue and opacity. Group 51 lane 1 gives scale. Each key stores the channel count and degree, then the coefficients per channel. For an interval of t frames the quadratic is x + 2t(y + tz). On the Mac 414 of 418 channel intervals in the selected layers reached the next key within 0.002. The remaining four use straight lines. Keep values above one until drawing.
 - The reader lists 81 units in nine scenes. It follows eight GenerateMaster links to their child units. Group 54 holds a rising counter. Emission direction, attachment and mesh deformation still need work. The viewer plays 23 layers on flat pictures, with our depth and placement. It skips subtractive effects and does not distort the scene. The caster geometry for Feint and Heavy Thrust has no matching flat layer yet.
-- `tools/effects.py` reads twelve lancer GTEX pictures into the same 1024 by 768 sheet. After its pixels, VFX2 holds three counts and five target times. Each layer has four words and five floats, the last three an angle. The hits of the section above follow in the same lists, and four sprays of lines behind them. Each of the 2634 samples has six floats for RGBA and two scales. All of it stays in main memory. Layers start separately, including the second True Thrust flash at 41.5. Blood for Blood can keep playing during the next attack.
+- `tools/effects.py` reads twelve lancer GTEX pictures into the same 1024 by 928 sheet. After its pixels, VFX3 holds three counts and five target times. Each layer has four words and five floats, the last three an angle. The hits of the section above follow in the same lists, and four sprays of lines behind them. Each of the 3823 samples has ten floats for RGBA, two scales, three offsets and rotation, followed by the sprite number. All of it stays in main memory. Layers start separately, including the second True Thrust flash at 41.5. Blood for Blood can keep playing during the next attack.
 
 Fred's recording around 5:47 to 5:49 shows the diagonal guard and a brief gold burst for a plain attack. The viewer borrows the True Thrust hit for that burst. The tooltips change but the log does not confirm a cast of either thrust there. The self test saves the last contact of each kind as `test-lower-la-noscea-skill-N.ppm`. 0 to 3 follow the table. 5 is a plain blow. Blood for Blood has no target hit. The test also saves surviving skill hits three frames later as `test-lower-la-noscea-light-N.ppm`.
 
@@ -289,6 +317,12 @@ Damage uses the strong attack rule. Distance and angle are checked at contact. S
 
 For the first three seconds the marked beasts leave Johnny alone unless attacked. Once visible they notice him within 7 m horizontally and 3 m vertically. Where collision data is loaded, a solid wall between the two blocks detection. They give warning, pursue, choose between the two fighters by damage, and go home beyond 45 m from their starting place. Ordinary dodos still wait for a blow. These distances are our choices. Try approaching two marked beasts together and check that both can break off.
 
+## Thaumaturge
+
+Equip the Weathered Scepter in Gear → Main Hand. Thunder takes 2 seconds and costs 75 MP. Blizzard and Fire take 3 seconds and cost 90 and 105 MP. All three hit one enemy within 20 yalms. Fire does not yet hit the surrounding area. The order follows the early actions with our usual level 1–5 progression.
+
+Parsimony halves the next attack spell’s MP cost, rounded up. Necrogenesis heals half the HP that spell takes. Both last until used or a class change. They can be used together. Our traits add 8% spell damage at level 8 and reduce attack spell costs by 5 MP before Parsimony at 12. On disk Q through U still mean medicines. V through Z hold the new actions.
+
 ## Conjurer
 
 The [Weathered Cane](equipment.md) gives a 20 yalm spell range. MP is spent when the cast finishes. Putting the cane away interrupts a cast. The cooldown starts on pressing the button. The cane still strikes at close range.
@@ -297,18 +331,30 @@ Our rules give 157 MP, returning 6 a second in combat and 16 otherwise. Cure res
 
 For whom Cure is stands under [Selecting a target](#selecting-a-target). This also works for borrowed Cure. The automatic lower-HP rule remains for scripted calls. K'rhesa must be present, standing and within 20 yalms. If she becomes unavailable before release the cast fails without spending MP.
 
-The five spell sets follow the eight shared hits in VFX2. At release Stone and Aero stay at impact. Cure and Cleric Stance follow the recipient. Protect appears on the caster and on K'rhesa within the same 8 yalms as the damage reduction. Their clocks are separate from the lancer sounds.
+For attack spells only, multiply the projected size by 1.8 and cap the unit at 300 pixels before applying each layer’s size curves. Other lights keep the 230 pixel unit cap. This compensates for missing spread in the projected effects.
 
-The Mac projects 14 textured meshes to front views and takes one smoke picture directly. The viewer plays 22 layers with the file's colour and size curves. The projection, depth and placement are ours. Mesh movement, changing UVs, generated debris and distortion are still missing. The sheet uses 767 of 768 rows, 256 KiB more video memory than the first cane build.
+`spellfit.h` fits that to whoever is hit. The light hangs in the middle of the body and used to come 0.85 m towards the eye, whatever the body. An aldgoat reaches 1.67 m from its middle and a rock crab 1.97, so the light stayed inside them. Now it comes as far as the body reaches plus 0.15 m, and never less than 0.85. `Body::round` is that reach, the 97th percentile over the corners at rest, found when the body is loaded. When he stands in front, the light stays behind him unless that would be less than 0.85 m. It also grows with the larger of height and width over the 1.46 m of a dodo, up to 1.8 times, and the cap with it up to 420 pixels. A dodo keeps its size. Both limits are by eye. `desk/spellfit.cpp` checks the numbers.
+
+Hits on a foe and the lancer's skills come forward by the same rule. They grow by the square root of it, up to 1.34 times, as they were right on a dodo. Their sprays grow with them. What hits him or his companion stays as it was. Right inside the reach of an aldgoat, 1.5 m from its middle, part of the light is still hidden, as it must not lie over the player.
+
+Offensive spells play their own target layers and sound on a valid hit, including when borrowed. They omit the shared physical flash and pain call. Death still plays the fall.
+
+The five Conjurer sets follow the eight shared hits in VFX3. At release Stone and Aero stay at impact. Cure and Cleric Stance follow the recipient. Protect appears on the caster and on K'rhesa within the same 8 yalms as the damage reduction. Their clocks are separate from the lancer sounds.
+
+The five attack spells use 24 layers. Stone moves in from the near side. Aero turns two wind layers, moves the texture on its ring and shows debris. Thunder leaves a short arc. Blizzard separates three banks of mist and adds fragments and sparkle. Fire uses twelve views of its changing texture plus three glows. The glow strength is 32% because their centres coincide in this projection.
+
+The tools sample motion every half frame. The viewer interpolates position and roll and chooses the nearer texture frame. The projection still flattens meshes and treats movement as relative to the camera. There is no full emitter simulation, distortion or second Fire UV track. See retail.md for measurements.
 
 ## Medicines
 
 In Actions & Traits go left or right to Items. Choose a bottle with ✕ and place it on any row. A bottle on the bar can be removed with ✕. No additional action slot is needed. The initial kit holds five Potions, two Hi-Potions, three Ethers, two Hi-Ethers and one Elixir. The first four restore 30% or 60% of maximum HP or MP respectively. Elixir restores half of both. All affect only Johnny. Using one takes half a second of recovery and starts a common 20 s recast. A use with no effect spends nothing. Counts carry between classes and saves. A successful guildleve replenishes the kit.
 
+With the bar open a medicine takes priority over a party highlight. The enemy stays selected. A press with up to one second of recovery remaining waits for free hands. Circle cancels the request. Stock and need are checked again before drinking. A held guard or active medicine recast refuses the press. The 20 s timer and stock change only on use.
+
 ## Additional actions
 
 Each class now learns its five actions at levels 1 through 5 with either stamina setting. Existing levels and experience stay as they were. The numbers at the top are historical references.
 
-The first place opens at level 1, the second at 10 and one more every five levels to 50. Learn a skill on its own class first. Phalanx, Aegis Boon and Cleric Stance stay on their classes. The two fighting classes can share their other weapon skills. All three can use Blood for Blood, Rampart, Stone, Cure, Aero and Protect. A borrowed spell uses its own timer, MP, sound and light without a cane motion. A borrowed weapon skill uses the held weapon’s motions. Moving a skill keeps its recast.
+All 30 places are open. Copies share recasts and stock. If all places are full, a new class action takes the last duplicate. Learn a skill on its own class first. Phalanx, Aegis Boon, Cleric Stance, Parsimony and Necrogenesis stay on their classes. The two fighting classes can share their other weapon skills. All four can use Blood for Blood, Rampart, Stone, Cure, Aero, Protect, Thunder, Blizzard and Fire. A borrowed spell uses its own timer, MP, sound and light without a cane motion. A borrowed weapon skill uses the held weapon’s motions. Moving a skill keeps its recast.
 
 The level 8 and 12 traits work only on their own class. These effects are our interpretation of the earlier tables. Lancer gets 8% more physical damage and then 5% more TP per ordinary hit. Gladiator gets 8 Defense and then shares Rampart within eight yalms. Conjurer gains 8 HP per Cure before stance adjustments and then Protect reduces damage by 33% instead of 25%. Protect and Rampart have separate clocks and do not stack. Removing the shield disables blocks, Phalanx and Aegis Boon.

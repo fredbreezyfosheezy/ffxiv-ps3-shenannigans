@@ -1,6 +1,8 @@
 #pragma once
 #include "actions.h"
+#include "spellfit.h"
 #include "stamina.h"
+#include "gearstats.h"
 #include "leve.h"
 #include "feedback.h"
 // Fighting: what he can do with his weapon, what a dodo does about it, and who wins. It is a part of main.cpp and uses what stands
@@ -63,7 +65,7 @@ struct Battle {
 
     // He as he will come from the server one day. Until then he begins as in Fred's recording and grows here.
     enum { MaxMp = 157, MaxLevel = 50 };
-    bool cleric = false;
+    bool cleric = false, parsimony = false, necrogenesis = false;
     f32 mana = 0;
     struct Self { const char *name = "Johnny Carbuncle", *work = A::work(A::Lancer).name; u32 level = 11; s32 hp = 342, mostHp = 342, mp = MaxMp; u32 tp = 0, mostTp = 3000, exp = 4859, next = 5900; } self;
     void grow(u32 level, u32 exp) { self.level = std::max(1u, std::min(u32(MaxLevel), level)), self.next = needs(self.level), self.exp = std::min(exp, self.next - 1), self.mostHp = 342 + 26 * (s32(self.level) - 11), self.hp = std::min(self.hp, self.mostHp); }
@@ -115,16 +117,22 @@ struct Battle {
     // lasts 110 frames, a blow 34 to 39, and both land long before. Ours, as is how early one can ask for the next.
     static constexpr f32 Soon = .6f;
     f32 rest = 0;                 // Seconds until his hands are free again
+    f32 attackTime = 0;          // From a manual swing to the end of its recovery
     f32 touched = 9;              // Seconds since he last chose something on the bar
     f32 recovery(u32 which) const { return (which == Skills ? (stamina.enabled && !charge ? 6 : 9) : skill(which).mp ? 8 : 10 + skill(which).late) / 30; }
     // In which frame the blow lands that is on its way. The target schedule can begin later than the weapon reaches furthest.
     int acting() const { return blow != Skills ? skill(blow).act : Body::Hit1 + int((turn + 2) % 3); }
     f32 lands() const { return blow == Skills ? contact(hero, acting()) : skill(blow).lands > 0 ? skill(blow).lands : blow < Skills && arrival[blow] > 0 ? arrival[blow] : contact(hero, acting()); }
+    float attackProgress() const {
+        if (attackTime <= 0) return 1;
+        const float left = blow == Skills ? fmaxf(0, lands() - hero.into()) / 30 + recovery(Skills) : rest;
+        return fmaxf(0, 1 - left / attackTime);
+    }
     // Seconds until his hands and the gauge allow this one
     f32 until(u32 which, int held = 0) {
         const bool off = which != Skills && Stamina::shielded(skill(which));
         const int cost = which == Skills ? Stamina::price(held) : Stamina::cost(skill(which));
-        f32 hands = rest, gauge = (off ? stamina.shield : stamina.main).until(cost);
+        f32 hands = rest, gauge = stamina.until(off, cost);
         if (blow >= 0) {
             const f32 left = blow > Skills && skill(blow).mp ? fmaxf(0, castLeft) : fmaxf(0, lands() - hero.into()) / 30;
             hands = left + recovery(blow);
@@ -136,13 +144,14 @@ struct Battle {
         return !((hero.busy(Body::Thrust) || hero.busy(Body::Slash)) && !hero.act.recovered()) && !hero.busy(Body::Able) && !hero.busy(Body::Boon) && !hero.busy(Body::Draw) && blow < 0;
     }
     f32 again[Skills + 1 + ActionBar::Count] = {};       // Until each can be used again
+    f32 waitFor(u32 i) const { return stamina.wait(skill(i), again[i]); }
     ActionBar::Kit kit;
     static constexpr unsigned FirstItem = Skills + 1 + ActionBar::Skills;
     const char *medicineProblem(unsigned n) const {
         if (!kit.left[n]) return "You have none left.";
         if ((n < 2 || n == 4) && self.hp < self.mostHp) return nullptr;
         if (n >= 2 && self.mp < MaxMp) return nullptr;
-        return "That would have no effect.";
+        return n < 2 ? "HP full" : n < 4 ? "MP full" : "HP and MP full";
     }
     void drink(unsigned n) {
         const Skill &s = ActionBar::medicine(n);
@@ -151,8 +160,12 @@ struct Battle {
         if (n >= 2) self.mp = std::min(s32(MaxMp), mp + MaxMp * s32(s.power) / 100);
         for (unsigned i = 0; i < ActionBar::Medicines; ++i) again[FirstItem + i] = s.again;
         --kit.left[n], fresh = true, rest = .5f, idle = 0;
-        tell(Good, "%s restores %d HP and %d MP.", s.name, self.hp - hp, self.mp - mp);
-        cues.play(Cues::Accept);
+        char restored[24];
+        if (hp != self.hp && mp != self.mp) snprintf(restored, sizeof restored, "+%d HP +%d MP", self.hp - hp, self.mp - mp);
+        else if (hp != self.hp) snprintf(restored, sizeof restored, "+%d HP", self.hp - hp);
+        else snprintf(restored, sizeof restored, "+%d MP", self.mp - mp);
+        number(hero, Restored, restored, false);
+        tell(Good, "%s  %s", s.name, restored);
     }
     f32 heal = 0, tire = 0;
     u32 turn = 0, dice = 88172645;
@@ -160,11 +173,11 @@ struct Battle {
     enum Tone { Mine, Theirs, Good, Plain, Grown };
     struct Word { std::string text; Tone tone; };
     std::vector<Word> words;
-    enum Look { White, Strong, Red, Miss, Exp };
+    enum Look { White, Strong, Red, Miss, Exp, Restored };
     struct Number { f32 at[3]; char text[24]; Look look; f32 age; bool large; };
     std::vector<Number> numbers;
     // Separate clocks let the aura finish while the next attack starts.
-    struct Light { f32 frame = 1000; bool landed = false; f32 at[3] = {}; } light[Skills], spells[Skills];
+    struct Light { f32 frame = 1000; bool landed = false; f32 at[3] = {}, round = 0, grown = 1; } light[Skills], spells[2 * Skills];
     enum Recipient { Automatic, Myself, Companion } recipient = Automatic;
     bool curingAlly = false;
     f32 casting() { // How much of a spell is cast, from 0 to 1. Less than 0 without one.
@@ -180,7 +193,7 @@ struct Battle {
         return canCureAlly() && A::cureCompanion(self.hp, self.mostHp, ally.hp, ally.most);
     }
     void shine(u32 i, const Person &p) {
-        spells[i] = {0, true, {p.at[0], p.at[1] + p.body->tall * p.size * .52f, p.at[2]}};
+        spells[i] = {0, true, {p.at[0], p.at[1] + p.lift + p.body->tall * p.size * .52f, p.at[2]}, p.body->round * p.size, SpellFit::grow(p.body->tall * p.size, p.body->wide * p.size)};
     }
     f32 arrival[Skills] = {};     // When the schedule of a skill calls its target
     struct Impact { f32 at[3], age; u32 skill; } impact = {{}, 1, Skills};
@@ -210,9 +223,9 @@ struct Battle {
     bool can() const { return armed && hero.body && hero.body->hand >= 0; } // Whether he has a weapon and knows how to use it
     Foe *foe() { return engaged >= 0 && engaged < s32(foes.size()) ? &foes[engaged] : nullptr; }
     static s32 of(s32 i) { return i >= 0 && i < s32(crowd.minds.size()) ? crowd.minds[i].foe : -1; } // Which one of them somebody of the crowd is
-    bool rooted() const { return fallen || ((blow > Skills && skill(blow).mp) || (work == A::Conjurer && blow >= 0 && blow < Skills)) || ((hero.busy(Body::Thrust) || hero.busy(Body::Slash)) && (stamina.enabled ? blow >= 0 || rest > 0 : !hero.act.more)); } // While he uses a skill he does not walk.
+    bool rooted() const { return fallen || hero.reeling() || ((blow > Skills && skill(blow).mp) || (work >= A::Conjurer && blow >= 0 && blow < Skills)) || ((hero.busy(Body::Thrust) || hero.busy(Body::Slash)) && (stamina.enabled ? blow >= 0 || rest > 0 : !hero.act.more)); } // While he uses a skill he does not walk.
     bool fighting() const { for (const Foe &f : foes) if (f.state == Angry) return true; return false; }
-    u32 most() const { u32 n = 0, count; const Home *h = homes(count); for (u32 i = 0; i < count; i++) n += !strcmp(h[i].map, here.c_str()); u32 goal = 0; for (u32 i = 0; i < Leve::Plates; i++) if (here == Leve::plate(i).map) goal = std::max(goal, Leve::plate(i).goal); return n + 2 + goal + (here == "lower-la-noscea" && gear.bodies.size() >= 14); } // And his companion, the levemete, and those of the largest guildleve here
+    u32 most() const { u32 n = 0, count; const Home *h = homes(count); for (u32 i = 0; i < count; i++) n += !strcmp(h[i].map, here.c_str()); u32 goal = 0; for (u32 i = 0; i < Leve::Plates; i++) if (here == Leve::plate(i).map) goal = std::max(goal, Leve::plate(i).goal); return n + 2 + goal + (here == "lower-la-noscea" && gear.bodies.size() >= 14 ? Kinds - FirstBoss : 0); } // And his companion, the levemete, and those of the largest guildleve here
 
     // ---- Coming and going ----
 
@@ -220,7 +233,8 @@ struct Battle {
     // The beasts of a map take their places behind the people. After the crowd was filled, every time.
     void enter() {
         stamina.stop();
-        impact.age = 1;
+        cues.chant(false);
+        impact.age = 1, attackTime = 0;
         for (Light &l : light) l = {};
         for (Light &l : spells) l = {};
         foes.clear(), numbers.clear(), strikes.clear(), engaged = -1, blow = -1, fallen = false;
@@ -239,12 +253,17 @@ struct Battle {
         }
         // Roll once per visit, away from the landing and the leve grounds. Leave combat dice alone for the roll.
         if (here == "lower-la-noscea" && gear.bodies.size() >= 14) {
-            const u32 roll = (u32(sysGetSystemTime()) * 2654435761u) >> 8;
-            const u32 which = FirstBoss + roll % (Kinds - FirstBoss);
-            const Kind &k = kind(which);
-            const f32 x = roll & 1 ? 530 : 680, z = roll & 1 ? 40 : -40;
-            f32 y;
-            if (ground.at(x, z, y)) add(which, x, y, z, k.level, k.hp);
+            wildDice = u32(sysGetSystemTime()) | 1u;
+            nextHome = 0, search = 0;
+            const u32 first = roll() % (Kinds - FirstBoss);
+            static const f32 places[][2] = {{530, 40}, {680, -40}, {660, 90}};
+            for (u32 i = 0; i < Kinds - FirstBoss; ++i) {
+                const u32 which = FirstBoss + (first + i) % (Kinds - FirstBoss);
+                const Kind &k = kind(which);
+                const f32 x = places[i][0], z = places[i][1];
+                f32 y;
+                if (ground.at(x, z, y)) add(which, x, y, z, k.level, k.hp);
+            }
         }
         clerk(), join();
         // Whoever returns to Cedarwood in the middle of the leve goes on with it. Elsewhere it is over.
@@ -253,9 +272,57 @@ struct Battle {
     void add(u32 which, f32 x, f32 y, f32 z, u32 level, u32 hp) {
         const Kind &k = kind(which);
         Person p(gear.bodies[k.body]);
+        if (k.body == kind(Bomb).body) p.lift = 1;
         p.size = k.size, p.girth = .4f, p.put(ground, x, z), p.yaw = chance() * 6.28f, p.time[Body::Stand] = chance() * p.how().length(Body::Stand);
         foes.push_back({u32(crowd.people.size()), which, s32(hp), s32(hp), {x, y, z}, Calm, 2 + 6 * chance(), 0, 0, 0, 9, 0, {}, 0, -1, false, level, {}, false, false});
         crowd.people.push_back(p), crowd.minds.push_back({{}, 0, 0, 0, u32(crowd.minds.size()), 1, 0, false, 0, -2, s32(foes.size()) - 1});
+    }
+
+    // Reuse the same bodies as he travels. Crowd::along keeps a list of open cells
+    // connected to his feet. Keep the search bounded, even in a narrow passage.
+    u32 wildDice = 1, nextHome = 0;
+    f32 search = 0;
+    u32 roll() { wildDice ^= wildDice << 13, wildDice ^= wildDice >> 17, wildDice ^= wildDice << 5; return wildDice; }
+    void range(f32 seconds, s32 target) {
+        if (here != "lower-la-noscea" || fallen || crowd.cells.empty() || foes.empty()) return;
+        search -= seconds;
+        if (search > 0) return;
+        search = .12f;
+        for (u32 left = foes.size(); left; --left) {
+            const u32 i = nextHome++ % foes.size();
+            Foe &f = foes[i];
+            if (f.marked || f.kind == 3 || f.state != Calm || f.hp != f.most || s32(f.who) == target ||
+                s32(i) == engaged || s32(i) == ally.foe || (blow >= 0 && s32(i) == victim)) continue;
+            Person &p = body(f);
+            const bool boss = kind(f.kind).boss;
+            const float far = boss ? 165 : 85;
+            if (p.shown > .01f || hypotf(p.at[0] - hero.at[0], p.at[2] - hero.at[2]) < far) continue;
+            for (int attempt = 0; attempt < 16; ++attempt) {
+                float x, z, y;
+                crowd.middle(ground, crowd.cells[roll() % crowd.cells.size()], x, z);
+                const float d = hypotf(x - hero.at[0], z - hero.at[2]);
+                if (d < (boss ? 44 : 32) || d > 64 || !crowd.alone(x, z, boss ? 19 : 14, &p)) continue;
+                if (hypotf(x - ground.head.stand[0], z - ground.head.stand[2]) < (boss ? 60 : 25)) continue;
+                bool clear = true;
+                for (const Foe &other : foes) if (&other != &f && !other.marked) {
+                    const float room = boss && kind(other.kind).boss ? 105 : boss || kind(other.kind).boss ? 19 : 14;
+                    if (hypotf(x - other.home[0], z - other.home[2]) < room) { clear = false; break; }
+                }
+                if (!clear || !ground.at(x, z, y)) continue;
+                if (ground.walls) {
+                    float at[] = {x, y, z};
+                    if (!ground.walls.stand(x, z, y, at[1])) continue;
+                    ground.walls.gather(at);
+                    if (!ground.walls.push(at, p.room(), p.body->tall * p.size + p.lift) || hypotf(x - at[0], z - at[2]) > .04f) continue;
+                }
+                if (!p.put(ground, x, z)) continue;
+                poses.drop(p), p.trail.picture = 0, p.speed = 0, p.shown = 0;
+                memcpy(f.home, p.at, sizeof f.home);
+                f.how = 0, f.wait = 3, f.bites = 0;
+                return;
+            }
+            return;
+        }
     }
 
     // ---- The guildleve ----
@@ -320,7 +387,7 @@ struct Battle {
         }
         const s32 n = foes.size();
         if (engaged >= n) engaged = -1;
-        if (victim >= n) victim = blow = -1;
+        if (victim >= n) cues.chant(false), victim = blow = -1;
         if (ally.foe >= n) ally.foe = ally.blow = -1;
     }
     void run(f32 seconds) {
@@ -443,7 +510,7 @@ struct Battle {
         }
         p.gazing = a.foe >= 0 || him < 5;
         const Person &at = a.foe >= 0 ? body(foes[a.foe]) : hero;
-        if (p.gazing) p.gaze[0] = at.at[0], p.gaze[1] = at.at[1] + at.body->tall * at.size * .8f, p.gaze[2] = at.at[2];
+        if (p.gazing) p.gaze[0] = at.at[0], p.gaze[1] = at.at[1] + at.lift + at.body->tall * at.size * .8f, p.gaze[2] = at.at[2];
         a.how = how;
         // Round whoever is in the way
         const f32 n = 1 / fmaxf(.01f, sqrtf(x * x + z * z));
@@ -510,7 +577,8 @@ struct Battle {
         hero.last.clear(), hero.held.clear();
         for (int c = 0; c < Body::Clips; c++) hero.time[c] = fmodf(hero.time[c], fmaxf(1, hero.how().length(c)));
         weapons.load(what);
-        cleric = false;
+        cues.chant(false);
+        cleric = parsimony = necrogenesis = false;
         work = what, self.work = A::work(what).name;
         for (unsigned i = 0; i < FirstItem; ++i) again[i] = 0;
         for (Light &l : light) l = {};
@@ -523,9 +591,9 @@ struct Battle {
     }
     void draw(bool on) {
         if (!can() || on == drawn || fallen) return;
-        recipient = Automatic, drawn = on, idle = touched = 0, rest = on ? .6f : 0;
+        recipient = Automatic, drawn = on, idle = touched = attackTime = 0, rest = on ? .6f : 0;
         hero.perform(on ? Body::Draw : Body::Sheathe), hero.become(on ? Body::Battle : Body::Peace);
-        if (!on) stamina.stop(), engaged = blow = -1;
+        if (!on) cues.chant(false), stamina.stop(), engaged = blow = -1;
     }
     void engage(s32 i) {
         if (!can() || fallen || i < 0 || foes[i].state == Dead) return;
@@ -536,10 +604,26 @@ struct Battle {
 
     // ---- What he does ----
 
+    // Whether L1 is the guard now, see Shoulder in travel.h. Otherwise it lets him run on.
+    bool guards() const { return stamina.enabled && drawn && !fallen && fighting(); }
+    bool canGuard() const {
+        // He may break off the recovery of a blow for it, but not the blow.
+        return stamina.enabled && drawn && !fallen && recipient == Automatic && blow < 0 && !stamina.up && stamina.shield.holds() && !(hero.busy(Body::Draw) && rest > 0);
+    }
+    f32 asked = 0; // A guard asked for in the middle of a blow comes right after it.
+    bool askGuard() {
+        if (brace()) return true;
+        if (!guards() || recipient != Automatic || !stamina.shield.holds() || stamina.up) return false;
+        asked = .4f;
+        return true;
+    }
+    int guarding() const { return !shieldOn && hero.body->acts[Body::Parry] ? Body::Parry : Body::Guard; }
     bool brace() {
-        if (!drawn || fallen || blow >= 0 || rest > 0 || !stamina.brace()) return false;
-        rest = .45f, touched = 0;
-        vibration.pulse(.04f, 70, .06f);
+        if (!canGuard() || !stamina.brace()) return false;
+        if (boon > 0 && shieldOn) stamina.guard = stamina.stays = A::BoonWindow;
+        hero.raise(guarding());
+        rest = stamina.stays, touched = asked = 0;
+        vibration.brace();
         return true;
     }
     bool manualAttack(s32 selected, int held = 0) {
@@ -552,10 +636,16 @@ struct Battle {
         engaged = selected, idle = 0;
         face(foes[selected]);
         swingAt(Body::Hit1 + turn++ % 3, Skills);
+        attackTime = lands() / 30 + recovery(Skills);
         swing = SwingInterval;
         return true;
     }
 
+    s32 mpCost(const Skill &s) const {
+        if (!s.mp || (s.rules & A::Alone)) return s.mp;
+        const s32 cost = s.mp - (trait(A::Thaumaturge, 1) ? 5 : 0);
+        return parsimony ? (cost + 1) / 2 : cost;
+    }
     u32 tpCost(u32 i) const {
         const Skill &s = skill(i);
         return stamina.enabled && follows(i, s.after) ? s.tp / 2 : s.tp;
@@ -567,12 +657,12 @@ struct Battle {
         if (i > Skills && !ActionBar::compatible(work, i - Skills)) return "That action cannot be set on this class.";
         if (i < Skills && s.level > self.level) return "You have not learned that yet.";
         if (!shieldOn && (s.rules & (A::Boon | A::AfterBlock))) return "Equip a shield first.";
-        if (again[i] > 0) return "That is not ready yet.";
+        if (waitFor(i) > 0) return "That is not ready yet.";
         if (s.rules & A::Medicine) {
             if (const char *why = medicineProblem(i - FirstItem)) return why;
             return free(false, 0) && rest <= 0 ? nullptr : "";
         }
-        if (self.mp < s32(s.mp)) return "You have not enough MP.";
+        if (self.mp < mpCost(s)) return "You have not enough MP.";
         if (self.tp < tpCost(i)) return "You have not enough TP.";
         if ((s.rules & A::Heal) && recipient == Companion && !canCureAlly()) return "Your companion is unavailable or too far away.";
         const bool alone = s.rules & A::Alone;
@@ -588,23 +678,29 @@ struct Battle {
     bool lacks(u32 i) {
         const Skill &s = skill(i);
         if (s.rules & A::Medicine) return medicineProblem(i - FirstItem) != nullptr;
-        return self.mp < s32(s.mp) || self.tp < tpCost(i) || (!shieldOn && Stamina::shielded(s)) || (s.rules & A::AfterMiss && missed <= 0) || (s.rules & A::AfterBlock && blocked <= 0);
+        return self.mp < mpCost(s) || self.tp < tpCost(i) || (!shieldOn && Stamina::shielded(s)) || (s.rules & A::AfterMiss && missed <= 0) || (s.rules & A::AfterBlock && blocked <= 0);
     }
     bool use(u32 i) { return use(i, engaged); }
     bool use(u32 i, s32 selected) {
         if (fallen || !drawn) return false;
         if (const char *w = wrong(i, selected)) {
-            if (*w) tell(Plain, "%s", w);
+            if (skill(i).rules & A::Medicine) {
+                char message[24];
+                if (again[i] > 0) snprintf(message, sizeof message, "Recast %ds", int(ceilf(again[i])));
+                else snprintf(message, sizeof message, "%s", *w ? w : "Hands busy");
+                number(hero, Miss, message, false);
+                tell(Plain, "%s  %s", skill(i).name, message);
+            } else if (*w) tell(Plain, "%s", w);
             return false;
         }
         const Skill &s = skill(i);
         if (s.rules & A::Medicine) { drink(i - FirstItem); return true; }
-        force = stamina.spend(Stamina::shielded(s), Stamina::cost(s)), charge = 0;
+        force = stamina.use(s), charge = 0;
         // ui.ui has the lights of the lancer's skills only, and sound.h goes by them.
         const unsigned source = i > Skills ? ActionBar::owner(i - Skills) : work;
         const unsigned number = i > Skills ? ActionBar::index(i - Skills) : i;
         if (source == A::Lancer) light[number] = {0, false, {}};
-        self.tp -= tpCost(i), again[i] = stamina.recast(s), idle = 0;
+        self.tp -= tpCost(i), again[i] = stamina.enabled && Stamina::weapon(s) ? 0 : stamina.recast(s), idle = 0;
         if (s.mp) {
             if (s.rules & A::Heal) curingAlly = cureAlly(), recipient = Automatic;
             if (!(s.rules & A::Alone)) face(foes[selected]);
@@ -614,6 +710,7 @@ struct Battle {
                 castLeft = s.lands / 30;
             } else swingAt(s.act, i);
             victim = s.rules & A::Alone ? -1 : selected;
+            cues.chant(true);
             tell(Plain, "You begin casting %s.", s.name);
             return true;
         }
@@ -625,6 +722,12 @@ struct Battle {
                 cues.play(Cues::Spell + i), hero.perform(s.act);
                 tell(Good, cleric ? "You enter Cleric Stance." : "You leave Cleric Stance.");
                 return true;
+            }
+            if (source == A::Thaumaturge) {
+                if (s.rules & A::Parsimony) parsimony = true;
+                if (s.rules & A::Necrogenesis) necrogenesis = true;
+                shine(Skills + number, hero);
+                cues.play(Cues::Thunder + number);
             }
             if (s.rules & A::Blood) self.hp = std::max(1, self.hp - self.mostHp / 10), blood = 30;
             if (s.rules & A::Rampart) rampart = fmaxf(rampart, A::RampartLasts);
@@ -642,7 +745,7 @@ struct Battle {
     static f32 aside(const Person &a, const Person &b) { return fabsf(Person::wrap(atan2f(b.at[0] - a.at[0], b.at[2] - a.at[2]) - a.yaw)); } // How far b is from where a looks
 
     void number(const Person &p, Look look, const char *text, bool large = false, f32 wait = 0) {
-        Number n = {{p.at[0] + (chance() - .5f) * .3f, p.at[1] + p.body->tall * p.size * .62f, p.at[2] + (chance() - .5f) * .3f}, {}, look, -wait, large};
+        Number n = {{p.at[0] + (chance() - .5f) * .3f, p.at[1] + p.lift + p.body->tall * p.size * .62f, p.at[2] + (chance() - .5f) * .3f}, {}, look, -wait, large};
         snprintf(n.text, sizeof n.text, "%s", text), numbers.push_back(n);
         if (numbers.size() > 24) numbers.erase(numbers.begin());
     }
@@ -659,18 +762,25 @@ struct Battle {
         const f32 x = from.at[0] - p.at[0], z = from.at[2] - p.at[2], n = 1 / fmaxf(.01f, sqrtf(x * x + z * z)), facing = cosf(atan2f(x, z) - p.yaw), side = p.body->wide * .54f, ahead = p.girth > 0 ? p.body->tall * .66f : side * .6f; // A dodo is longer than it is wide.
         // Aim for the breast, not the end of the beak. At close range the beak reaches behind his hands.
         const f32 out = fminf(sqrtf(side * side * (1 - facing * facing) + ahead * ahead * facing * facing), red ? side : .28f) * p.size;
-        const f32 height = p.at[1] + p.body->tall * p.size * (red ? .52f : .64f);
+        const f32 height = p.at[1] + p.lift + p.body->tall * p.size * (red ? .52f : .64f);
         if (!red && &from == &hero) impact = {{p.at[0] + x * n * out, height, p.at[2] + z * n * out}, 0, action};
         const u32 source = action > Skills ? ActionBar::owner(action - Skills) : work;
         const u32 index = action > Skills ? ActionBar::index(action - Skills) : action;
-        if (index < Skills && source == A::Conjurer) shine(index, p);
+        if (index < Skills && source >= A::Conjurer) {
+            // The target schedule supplies its own flash and sound. Skip the physical hit layers.
+            shine((source - A::Conjurer) * Skills + index, p);
+            cues.play((source == A::Thaumaturge ? Cues::Thunder : Cues::Spell) + index);
+            return;
+        }
+        // What hits him and his companion stays as it is.
+        const f32 round = red ? 0 : p.body->round * p.size, grown = red ? 1 : SpellFit::blow(SpellFit::grow(p.body->tall * p.size, p.body->wide * p.size));
         if (index < Skills && source == A::Lancer) {
             Light &l = light[index];
-            l.landed = true, l.frame = hero.into();
+            l.landed = true, l.frame = hero.into(), l.round = round, l.grown = grown;
             memcpy(l.at, impact.at, sizeof l.at);
         }
         if (strikes.size() == 12) strikes.erase(strikes.begin());
-        strikes.push_back({{p.at[0] + x * n * out, height, p.at[2] + z * n * out}, atan2f(x, z), -late(action), sets, dice ^ u32(strikes.size())});
+        strikes.push_back({{p.at[0] + x * n * out, height, p.at[2] + z * n * out}, atan2f(x, z), -late(action), sets, dice ^ u32(strikes.size()), round, grown});
     }
     void alert(Foe &f) {
         f.next = stamina.enabled ? .45f + .4f * chance() : 1.6f + chance();
@@ -682,12 +792,14 @@ struct Battle {
         // A cancelled cast spends no MP. Cure and Protect have no victim.
         const bool spell = with != Skills && skill(with).mp;
         if (spell) {
+            cues.chant(false);
             const Skill &cast = skill(with);
             if ((cast.rules & A::Heal) && curingAlly && !canCureAlly())
                 return tell(Plain, "Cure could not reach %s.", Ally::first());
-            self.mp -= cast.mp;
+            self.mp -= mpCost(cast);
+            if (!(cast.rules & A::Alone)) parsimony = false;
             const unsigned number = with > Skills ? ActionBar::index(with - Skills) : with;
-            cues.play(Cues::Spell + number);
+            if (cast.rules & A::Alone) cues.play(Cues::Spell + number);
             if (cast.rules & A::Heal) {
                 s32 &hp = curingAlly ? ally.hp : self.hp;
                 const s32 before = hp;
@@ -727,25 +839,31 @@ struct Battle {
             if (trait(A::Lancer, 1)) earned = (earned * 105 + 50) / 100;
             self.tp = std::min(self.mostTp, self.tp + (force == 2 ? earned * 115 / 100 : earned));
         }
+        if (spell && trait(A::Thaumaturge, 0)) much *= 1.08f;
         if (spell && cleric) much *= 1.25f;
         if (critical) much *= 1.5f, stamina.spur();
         // A free hit can build TP for the finisher, but cannot extend the combo window.
         if (!plain || !stamina.enabled) link = plain ? -1 : s32(with), linked = A::Chance;
         const s32 n = std::max(1, s32(much));
+        if (spell && necrogenesis) {
+            const s32 recovered = std::min(self.mostHp - self.hp, std::min(f.hp, n) / 2);
+            self.hp += recovered, necrogenesis = false;
+            tell(Good, "Necrogenesis restores %d HP.", recovered);
+        }
         f.hp = std::max(0, f.hp - n), f.flash = 0, f.hurtBy[0] += n;
         char text[24];
         snprintf(text, sizeof text, critical ? "%d!" : "%d", n);
         number(p, plain && !critical ? White : Strong, text, !plain || critical, Shown + late(with) / 30);
-        burst(p, hero, false, 1 << (critical ? Hits::Critical : Hits::Large) | 1 << (f.hp ? Hits::Normal : Hits::Kill) | (spell ? 0 : 1 << (work == A::Conjurer ? Hits::Blunt : A::work(work).blade ? Hits::Cut : Hits::Thrust)), with);
+        burst(p, hero, false, 1 << (critical ? Hits::Critical : Hits::Large) | 1 << (f.hp ? Hits::Normal : Hits::Kill) | (1 << (work >= A::Conjurer ? Hits::Blunt : A::work(work).blade ? Hits::Cut : Hits::Thrust)), with);
         tell(Mine, "%s%s hits the %s%s for %d points of damage.", critical ? "Critical! " : "", plain ? "Your attack" : s->name, k.plain, front ? "" : behind ? " from behind" : " from the side", n);
         vibration.hit(!plain || charge > 0, critical);
         // A skill brings its own.
         if (with > Skills) {
             if (ActionBar::owner(with - Skills) == A::Gladiator) cues.play(Cues::SwordHit + ActionBar::index(with - Skills));
         } else if (work == A::Gladiator) cues.play(plain ? int(Cues::SwordImpact) : Cues::SwordHit + with);
-        else if (plain) cues.play(work == A::Conjurer ? Cues::CaneImpact : Cues::Impact);
+        else if (plain) cues.play(work == A::Thaumaturge ? Cues::ScepterImpact : work == A::Conjurer ? Cues::CaneImpact : Cues::Impact);
         if (!f.hp) return kill(f);
-        if (f.bite < 0) cues.beast(k.body, Cues::Pain);
+        if (!spell && f.bite < 0) cues.beast(k.body, Cues::Pain);
         const bool daze = s && (s->rules & A::Daze) && chance() < .75f;
         if (daze) f.dazed = 4, tell(Good, "The %s is dazed.", k.plain);
         if (stamina.enabled && f.bite >= 0) {
@@ -792,15 +910,35 @@ struct Battle {
         }
         if (!grown && !fighting()) hero.perform(Body::Cheer);
     }
+    static BeastBlow blowOf(const Foe &f) { return BeastBlow::of(kind(f.kind).body, f.bite != Body::Hit1); }
     static f32 biteFrame(const Foe &f) {
-        return f.move.name ? f.move.contact : f.bite == Body::Hit1 ? 19 : 27;
+        // The dodo's headbutt and leap have no name and keep their own frame.
+        return f.move.name ? f.move.contact : f.bite == Body::Hit1 || f.bite == Body::Hit2 ? blowOf(f).contact : 27;
     }
     f32 incoming(const Foe &f, const Person &p) const {
         if (!stamina.enabled || fallen || f.state != Angry || f.bite < 0 || f.hit || !p.busy(f.bite)) return 0;
         if (f.other && f.move.kind != BeastMove::Tail) return 0;
         return fmaxf(0, (biteFrame(f) - p.into()) / 30);
     }
-    void hurt(Foe &f) { // Its bite arrives.
+    static bool facingBlow(const Person &p) { return aside(hero, p) < 1.2f; }
+    // The earliest hit wins. Only a full cue means a guard now will catch it.
+    float guardCue() const {
+        // In the middle of his own blow there is still the blue, so that he sees it coming.
+        if (!guards() || recipient != Automatic || stamina.up || !stamina.shield.holds()) return 0;
+        const float full = canGuard() ? 1 : .9f;
+        constexpr float lead = .30f;
+        const float window = boon > 0 && shieldOn ? A::BoonWindow : Stamina::GuardWindow;
+        float soonest = window + lead;
+        for (const Foe &f : foes) {
+            const Person &p = body(f);
+            const float left = incoming(f, p);
+            if (left <= 0 || left >= soonest || !facingBlow(p) || !f.move.lands(gap(f), aside(p, hero))) continue;
+            if (left <= window) return full;
+            soonest = left;
+        }
+        return fminf(full, (window + lead - soonest) / lead);
+    }
+    void hurt(Foe &f, float untilHit = 0) { // Its bite arrives.
         const Kind &k = kind(f.kind);
         const bool strong = f.bite == Body::Slash || f.bite == Body::Thrust;
         if (fallen) return;
@@ -813,36 +951,44 @@ struct Battle {
         }
         if (&target != &hero) return hurtHer(f, strong);
         since = 0, idle = 0;
-        const bool front = aside(hero, body(f)) < 1.2f;
-        const bool timed = stamina.catchBlow(front);
+        const bool front = facingBlow(body(f));
+        const bool timed = stamina.catchBlow(front, untilHit);
         if (!timed && !strong && chance() < .12f) return number(hero, Miss, "Evade"), burst(hero, body(f), true, 1 << Hits::Evade), tell(Plain, "You evade the %s's attack.", k.plain);
-        // From the front his shield may catch it, unless he is in the middle of something else.
+        const bool held = !timed && stamina.holdBlow(front, untilHit);
+        // Only the auto-attack mode lacks a guard button and needs a passive shield roll.
         const bool shield = shieldOn && A::work(work).shield && inHand & 2 && front && blow < 0 && !hero.busy(Body::Boon) && !hero.busy(Body::Able);
-        const bool block = shield && hero.body->acts[Body::Guard] && (timed || chance() < (boon > 0 ? A::OftenBoon : A::Often));
+        const bool block = shield && hero.body->acts[Body::Guard] && (timed || held || (!stamina.enabled && chance() < (boon > 0 ? A::OftenBoon : A::Often)));
         stamina.cancel();
-        if (timed) {
-            tell(Good, "You turn the blow aside.");
-            vibration.guard(), cues.play(Cues::Guard);
-        } else {
-            vibration.hurt(strong && !block);
-            if (!block) cues.character(2);
+        const bool caught = timed || held || block;
+        int advantage = 0;
+        if ((timed || held) && work < gear.sets.size()) {
+            const Equipment &set = gear.sets[work];
+            if (const auto *item = GearStats::find(block ? set.other : set.name))
+                advantage = item->level - int(f.level);
         }
-        const s32 n = std::max(1, s32(k.hits * (strong ? 1.9f : 1) * (.85f + .3f * chance()) * (1 + .05f * (s32(f.level) - s32(self.level))) * 157 / (100 + defense()) * (timed ? (block ? .15f : .4f) : block ? A::Through : 1) * protection(false)));
+        if (timed) tell(Good, "You turn the blow aside.");
+        else if (held) tell(Good, stamina.up ? "You hold against the blow." : "The blow breaks through your guard.");
+        if (caught) vibration.guard(), cues.play(Cues::Guard);
+        else vibration.hurt(strong), cues.character(2);
+        const s32 n = std::max(1, s32(k.hits * (strong ? 1.9f : 1) * (.85f + .3f * chance()) * (1 + .05f * (s32(f.level) - s32(self.level))) * 157 / (100 + defense()) * A::through(timed, held, block, advantage) * protection(false)));
         char text[24];
         snprintf(text, sizeof text, "%d", n);
         self.hp = std::max(0, self.hp - n), self.tp = std::min(self.mostTp, self.tp + 26);
         number(hero, Red, text, strong, Shown);
         const u32 damage = 1 << Hits::Large | 1 << (self.hp ? Hits::Normal : Hits::Kill) | 1 << Hits::Blunt;
-        burst(hero, body(f), true, timed && self.hp ? GuardFlash : damage);
+        burst(hero, body(f), true, caught && self.hp ? GuardFlash : damage);
         const char *attack = f.move.name ? f.move.name : strong ? f.bite == Body::Slash ? "headbutt" : "leap" : "attack";
         if (block) blocked = A::Chance, tell(Good, "Your shield catches the %s's %s. %d points of damage come through.", k.plain, attack, n);
         else tell(Theirs, "The %s's %s hits you for %d points of damage.", k.plain, attack, n);
-        if (block) hero.perform(Body::Guard);
-        else if (hero.act.which < 0) {
+        if (caught) {
+            if (!timed && !held) hero.perform(Body::Guard);
+            hero.recoil(); // With the blow, however far the guard has come up
+        }
+        else if (hero.act.which < 0 || hero.act.falls) {
             hero.perform(reaction(hero, body(f))), hero.act.most = strong ? .9f : .45f;
         }
         if (self.hp) return;
-        stamina.stop(), fallen = true, down = 0, blow = -1, engaged = -1, self.tp = 0;
+        cues.chant(false), stamina.stop(), fallen = true, down = 0, blow = -1, engaged = -1, self.tp = 0;
         hero.perform(Body::Fall, true);
         tell(Theirs, "You fall to the %s.", k.plain);
         for (Foe &o : foes) if (o.state == Angry) o.state = Back, o.bite = -1;
@@ -884,7 +1030,9 @@ struct Battle {
         const Person &him = prey(f);
         const f32 x = him.at[0] - p.at[0], z = him.at[2] - p.at[2], hx = f.home[0] - p.at[0], hz = f.home[2] - p.at[2], home = sqrtf(hx * hx + hz * hz);
         f.flash += seconds, f.dazed = fmaxf(0, f.dazed - seconds);
-        const f32 want = (f.state == Dead && f.dead > 6) || (marked(f) && leve.state != Leve::Running && f.state != Dead) ? 0 : 1;
+        const bool far = here == "lower-la-noscea" && !f.marked && f.kind != 3 && f.state == Calm && f.hp == f.most &&
+                         x*x + z*z > 78*78;
+        const f32 want = far || (f.state == Dead && f.dead > 6) || (marked(f) && leve.state != Leve::Running && f.state != Dead) ? 0 : 1;
         p.shown += fmaxf(-seconds / 1.4f, fminf(seconds / 1.4f, want - p.shown));
         p.become(f.state == Angry ? Body::Battle : Body::Peace);
         p.gazing = f.state == Angry || (f.state == Calm && !f.how && x * x + z * z < 36);
@@ -895,7 +1043,7 @@ struct Battle {
                 !(marked(f) ? leve.notices(x*x + z*z, him.at[1] - p.at[1], p.shown) :
                               notices(f, x*x + z*z, him.at[1] - p.at[1], p.shown))) return roam(f, seconds);
             if (ground.walls) {
-                const f32 eye[] = {p.at[0], p.at[1] + .7f * p.body->tall * p.size, p.at[2]};
+                const f32 eye[] = {p.at[0], p.at[1] + p.lift + .7f * p.body->tall * p.size, p.at[2]};
                 const f32 y = him.at[1] + .7f * him.body->tall * him.size - eye[1];
                 const f32 distance = sqrtf(x*x + y*y + z*z);
                 if (distance > .01f) {
@@ -928,8 +1076,10 @@ struct Battle {
             const float before = p.into();
             p.step(ground, 0, 0, 0, seconds);
             const bool first = f.bite == Body::Hit1;
-            const float call = f.move.name ? 4 : first ? 17 : 15;
-            const float strikeFrame = f.move.name ? f.move.contact - 5 : 18;
+            const bool plain = !f.move.name && (first || f.bite == Body::Hit2);
+            // A sound in frame 0 still has to be passed once.
+            const float call = f.move.name ? 4 : plain ? fmaxf(.01f, blowOf(f).call) : 15;
+            const float strikeFrame = f.move.name ? f.move.contact - 5 : plain ? blowOf(f).strike : 18;
             if (p.busy(f.bite)) {
                 if (before < call && p.into() >= call) cues.beast(k.body, first ? Cues::Cry : Cues::Call);
                 if (before < strikeFrame && p.into() >= strikeFrame) cues.beast(k.body, first ? Cues::Bite : Cues::Peck);
@@ -937,7 +1087,7 @@ struct Battle {
             const f32 frame = biteFrame(f);
             if (!f.hit && p.busy(f.bite) && p.into() >= frame) {
                 f.hit = true, f.interrupted = false;
-                hurt(f);
+                hurt(f, fmaxf(0, frame - before) / 30);
             }
             if (!p.busy(f.bite)) {
                 f.bite = -1;
@@ -972,8 +1122,11 @@ struct Battle {
         go(f, x, z, f.how, seconds);
     }
     void live(f32 seconds) {
-        stamina.advance(seconds);
-        rest = fmaxf(0, rest - seconds), touched += seconds;
+        // Six 30 Hz steps can leave a few nanoseconds and delay the next input by a frame.
+        rest = rest <= seconds + .000001f ? 0 : rest - seconds;
+        touched += seconds;
+        if (!guards()) asked = 0;
+        if (asked > 0 && (canGuard() ? !brace() : !stamina.holding)) asked -= seconds;
         impact.age += seconds;
         for (Light &l : spells) if (l.frame < 300) l.frame += 30 * seconds;
         for (Light &l : light) if (l.frame < 300) l.frame += 30 * seconds;
@@ -984,8 +1137,16 @@ struct Battle {
         numbers.erase(std::remove_if(numbers.begin(), numbers.end(), [](const Number &n) { return n.age > 1.3f; }), numbers.end());
         for (Hits::Strike &h : strikes) h.frame += 30 * seconds;
         strikes.erase(std::remove_if(strikes.begin(), strikes.end(), [](const Hits::Strike &h) { return h.frame > Hits::Last; }), strikes.end());
+        // Test contact within this step before ageing the guard window.
+        if (hero.body) for (Foe &f : foes) live(f, seconds);
+        const bool behind = stamina.up;
+        stamina.advance(seconds);
+        if (behind && !stamina.up && stamina.holding) tell(Plain, "Your arms give out and your guard drops."), vibration.pulse(.05f, 90, .1f);
+        if (stamina.up) hero.hold(guarding()), rest = fmaxf(rest, .04f), touched = idle = 0;
+        else if (hero.act.which >= 0 && (hero.act.waits || hero.act.more)) hero.lower();
+        if (blow != Skills && rest <= 0) attackTime = 0;
+        vibration.guardCue(hero.body && guardCue() >= .9f); // Also in the middle of a swing, as a guard asked for then follows it.
         if (!hero.body) return;
-        for (Foe &f : foes) live(f, seconds);
         run(seconds), help(seconds);
         inHand = hero.holding(drawn, inHand);
         if (fallen) return;
@@ -1007,7 +1168,7 @@ struct Battle {
             if (castLeft <= 0) strike();
         } else if (blow >= 0) {
             const int act = acting();
-            if (!hero.busy(act)) blow = -1;
+            if (!hero.busy(act)) cues.chant(false), blow = -1;
             else {
                 const float frame = hero.into();
                 const bool sword = work == A::Gladiator;
@@ -1018,7 +1179,7 @@ struct Battle {
                 }
                 if (blow == Skills && !voiced && frame >= timing(hero, act).voice) voiced = true, cues.character(act == Body::Hit1 ? 0 : 1);
                 if (blow == Skills && !swung && frame >= timing(hero, act).swing)
-                    swung = true, cues.play(work == A::Conjurer ? int(Cues::CaneSwing) : (sword ? Cues::SwordSwing : Cues::Swing) + (act != Body::Hit1));
+                    swung = true, cues.play(work == A::Thaumaturge ? int(Cues::ScepterSwing) : work == A::Conjurer ? int(Cues::CaneSwing) : (sword ? Cues::SwordSwing : Cues::Swing) + (act != Body::Hit1));
                 if (frame >= lands()) strike();
             }
         }

@@ -7,7 +7,7 @@
 // The words are ours, too.
 
 struct Armoury {
-    enum Work { Lancer, Gladiator, Conjurer, Works }; // In the order of SETS in tools/fight.py
+    enum Work { Lancer, Gladiator, Conjurer, Thaumaturge, Works }; // In the order of SETS in tools/fight.py
     enum { Skills = 5 };                    // Of every class, for the bar and the gauges
     // What is special about a skill, one bit each
     enum Rule {
@@ -21,7 +21,7 @@ struct Armoury {
         Blood = 128,     // Costs HP, and the next skill is stronger
         Rampart = 256,   // Less harm for a minute, for his companion as well if she is near
         Boon = 512,      // His shield catches more for half a minute
-        Heal = 1024, Protect = 2048, Cleric = 4096, Medicine = 8192
+        Heal = 1024, Protect = 2048, Cleric = 4096, Medicine = 8192, Parsimony = 16384, Necrogenesis = 32768
     };
     struct Skill {
         const char *name, *what;
@@ -44,7 +44,8 @@ struct Armoury {
     };
     static const Class &work(unsigned w) {
         static const Class all[Works] = {{"Lancer", "lancer", false, false, {0, 1, 2, 4, 3}}, {"Gladiator", "gladiator", true, true, {0, 1, 2, 3, 4}},
-                                          {"Conjurer", "conjurer", false, false, {0, 1, 2, 3, 4}}};
+                                          {"Conjurer", "conjurer", false, false, {0, 1, 2, 3, 4}},
+                                          {"Thaumaturge", "thaumaturge", false, false, {0, 1, 2, 3, 4}}};
         return all[w < Works ? w : 0];
     }
     // Acts by their number, as this file knows nothing of bodies. battle.h checks them.
@@ -60,12 +61,17 @@ struct Armoury {
              {"Savage Blade", "A savage cut, stronger right after Fast Blade.", 5, 1000, 30, 105, Slash, 0, 0, 20, 34, 0},
              {"Phalanx", "Never misses, but can only be used right after your shield has caught a blow.", 3, 250, 5, 92, Slash, Sure | AfterBlock, -1, 27, 30, 2},
              {"Rampart", "Reduce damage taken for one minute. Enhanced Rampart also guards nearby allies.", 2, 0, 120, 0, Able, Alone | Rampart, -1, 0, 0, 0},
-             {"Aegis Boon", "For half a minute your shield catches most of what comes from the front.", 4, 0, 60, 0, BoonAct, Alone | Boon, -1, 0, 0, 0}},
+             {"Aegis Boon", "For 30s, widen the L1 guard window. With Stamina off, block more often.", 4, 0, 60, 0, BoonAct, Alone | Boon, -1, 0, 0, 0}},
             {{"Stone", "Strike a foe within 20 yalms with earth. Takes two seconds.", 1, 0, 6, 95, Slash, Sure, -1, 0, 60, 0, 75},
              {"Cure", "Confirm, choose a party member with the arrows and confirm again. Range 20 yalms. Cast 2s.", 2, 0, 5, 0, Slash, Alone | Heal, -1, 0, 60, 0, 40},
              {"Aero", "Strike a foe within 20 yalms with wind. Takes three seconds.", 3, 0, 6, 80, Thrust, Sure, -1, 0, 90, 0, 75},
              {"Protect", "For five minutes you and a nearby companion take less harm. Takes three seconds.", 4, 0, 30, 0, Thrust, Alone | Protect, -1, 0, 90, 0, 80},
-             {"Cleric Stance", "Strengthen attack spells and weaken Cure. Use again to leave the stance.", 5, 0, 30, 0, Able, Alone | Cleric, -1, 0, 0, 0}}};
+             {"Cleric Stance", "Strengthen attack spells and weaken Cure. Use again to leave the stance.", 5, 0, 30, 0, Able, Alone | Cleric, -1, 0, 0, 0}},
+            {{"Thunder", "Strike one foe with lightning. Range 20 yalms. Cast 2s.", 1, 0, 6, 105, Slash, Sure, -1, 0, 60, 0, 75},
+             {"Parsimony", "Halve the MP cost of your next attack spell.", 2, 0, 90, 0, Able, Alone | Parsimony, -1, 0, 0, 0},
+             {"Blizzard", "Strike one foe with ice. Range 20 yalms. Cast 3s.", 3, 0, 10, 80, Thrust, Sure, -1, 0, 90, 0, 90},
+             {"Necrogenesis", "Recover half the damage of your next attack spell as HP.", 4, 0, 90, 0, Able, Alone | Necrogenesis, -1, 0, 0, 0},
+             {"Fire", "Strike one foe with fire. Range 20 yalms. Cast 3s.", 5, 0, 8, 95, Thrust, Sure, -1, 0, 90, 0, 105}}};
         return all[w < Works ? w : 0][i < Skills ? i : 0];
     }
     struct Trait { const char *name, *effect; unsigned level; };
@@ -73,7 +79,8 @@ struct Armoury {
         static const Trait all[Works][2] = {
             {{"Enhanced Physical Attack Power", "Attack +8", 8}, {"Store TP", "TP gain +5%", 12}},
             {{"Enhanced Physical Defense", "Defense +8", 8}, {"Enhanced Rampart", "Party effect", 12}},
-            {{"Greater Healing", "Healing +8", 8}, {"Greater Enhancing Magic", "Enhancing +8", 12}}};
+            {{"Greater Healing", "Healing +8", 8}, {"Greater Enhancing Magic", "Enhancing +8", 12}},
+            {{"Greater Magic Attack", "Spell damage +8%", 8}, {"Greater MP Efficiency", "Attack spells cost 5 MP less", 12}}};
         return all[work][row];
     }
     static bool learned(unsigned work, unsigned level, unsigned kind, unsigned row) {
@@ -89,6 +96,13 @@ struct Armoury {
         return after < most ? after : most;
     }
     static constexpr float SpellRange = 20;
-    static constexpr float Often = .2f, OftenBoon = .7f, Through = .4f, Spared = .75f, Near = 8;
+    static constexpr float BoonWindow = .6f, Often = .2f, OftenBoon = .7f, Spared = .75f, Near = 8;
+    // Five levels either way keep timing more important than gear.
+    static float through(bool timed, bool held, bool shield, int advantage) {
+        if (!timed && !held) return shield ? .4f : 1; // Passive block with Stamina off.
+        const int spared = timed ? (shield ? 40 : 25) : (shield ? 20 : 10);
+        const int adjustment = advantage < -5 ? -5 : advantage > 5 ? 5 : advantage;
+        return (100 - spared - adjustment) / 100.f;
+    }
     enum { RampartLasts = 60, BoonLasts = 30, Chance = 8 }; // Seconds. Chance: how long one can follow up on a miss, a block or a skill
 };

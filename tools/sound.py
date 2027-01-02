@@ -113,7 +113,12 @@ def main():
     for model, look in (('m028', 0), ('m035', 0), ('m013', 1), ('m510', 0)):
         table = (args.game/f'client/chara/mon/{model}/equ/e001/top_snd/{look:04d}').read_bytes()
         effects += [(struct.unpack_from('<I', table, slot * 4)[0], (0,)) for slot in (32, 99, 35, 31)]
-    if sum(len(slots) for _, slots in effects) != 98:
+    # Shared rhand_nmg, then Thunder, Parsimony, Blizzard, Necrogenesis and Fire.
+    effects += one(0x615e0000, 1) + one(0x286d0000, 0xf1) + one(0x33fc0000, 0x7c)
+    effects += one(0x286d0000, 0x5f) + one(0x33fc0000, 0xb6) + one(0x286d0000, 0x89)
+    table = (args.game/'client/chara/wep/w281/equ/e001/top_snd/0010').read_bytes()
+    effects += [(struct.unpack_from('<I', table, slot * 4)[0], (0,)) for slot in (4, 0)]
+    if sum(len(slots) for _, slots in effects) != 106:
         raise ValueError('Cues::Sound says otherwise')
     # Fred's two local menu sounds take the places of Move and Accept. Keep Back and the camera cues.
     menu = {number: menu_sound(path) for number, filename in ((0x035b0003, 'tab.wav'), (0x035b0004, 'ffxiv-alpha-confirm-chime-rebuilt.wav'))
@@ -125,6 +130,8 @@ def main():
             name = f'{number:08x}'
             for slot in slots:
                 channels, rate, pcm = menu[number] if number in menu else effect(path, slot)
+                if number == 0x615e0001:
+                    pcm = pcm[:3 * rate * channels]  # Longest cast
                 if sys.byteorder == 'big':
                     pcm.byteswap()
                 with wave.open(str(scratch/f'{name}-{slot}.wav'), 'wb') as out:

@@ -92,14 +92,37 @@ def pictures(game):
                 pixels[..., 3] = np.sqrt(pixels[..., 3].astype(float) * 255)
             yield name, pixels
     yield from shared(game)
-    for path, models in zip(particles.SPELLS, particles.SPELL_MODELS):
+    extra, animation = [], []
+    for i, (path, models) in enumerate(zip(particles.SPELLS, particles.SPELL_MODELS)):
         data = (Path(game) / 'client/vfx' / path).read_bytes()
         textures = particles.pictures(data)
-        for model in models:
-            yield model, projected(data, model, textures[model])
+        base = {}
+        for block in particles.sections(data, b'veff'):
+            for part in particles.scene(block, textures, flat=True):
+                model = part['model']
+                if model not in particles.SCROLL and model not in particles.SHEETS:
+                    continue
+                count = particles.frames(part)
+                for j in range(count):
+                    name = particles.picture(part, j)
+                    t = part['length'] * (j + .5) / count
+                    offset, scale = (particles.sample(part['curves'][50, lane], t) for lane in (0, 1))
+                    pixels = projected(data, model, textures[model], offset, scale, j)
+                    if name == model:
+                        base[model] = pixels
+                    else:
+                        animation.append((name, pixels))
+        for model in models + particles.EXTRA.get(i, ()):
+            pixels = base[model] if model in base else projected(data, model, textures[model])
+            if model in models:
+                yield model, pixels
+            else:
+                extra.append((model, pixels))
+    yield from extra
+    yield from animation
 
 
-def projected(data, model, texture):
+def projected(data, model, texture, offset=(0, 0), scale=(1, 1), frame=0):
     """Bake a front view of the effect mesh into the sheet. Keep its UV seams and vertex opacity."""
     at = next(m.start() for m in re.finditer(b'GTEX', data) if data[m.start()-34:m.start()-24].rstrip(b'\0') == texture.encode())
     t = xiv1.texture(data[:16] + bytes(at - 16) + data[at:])
@@ -110,6 +133,12 @@ def projected(data, model, texture):
                                 'BGRA' if t.format == 'argb' else 'BGRX').convert('RGBA')
     else:
         raise xiv1.FormatError(texture)
+    if model in particles.SHEETS:
+        # The 28-byte quads step across the texture in row order. Ice repeats the same 16 cells.
+        side = particles.SHEETS[model]
+        width, height = t.width // side, t.height // side
+        x, y = frame % side * width, frame // side * height
+        return np.asarray(image.crop((x, y, x + width, y + height)))
     if texture == 'smok_f02t':  # A single animated quad with a different vertex format.
         return np.asarray(image.resize((64, 64), Image.Resampling.LANCZOS))
     block = next(b for b in particles.sections(data, b'vmdl') if particles.string(b, particles.word(b, 24)) == model)
@@ -126,6 +155,7 @@ def projected(data, model, texture):
     faces = np.frombuffer(mesh[end-2*count:end], '<u2').reshape(-1, 3)
     xyz = np.ndarray((n, 3), '<i2', mesh, first, (step, 2)) / 32767
     uv = np.ndarray((n, 2), '<f2', mesh, first+16, (step, 2)).astype(float)
+    uv = uv * scale + offset
     tint = np.ndarray((n, 4), 'u1', mesh, first+12, (step, 1)) / 255
     # A slight view from above keeps horizontal rings visible.
     xy = xyz[:, :2].copy()
@@ -152,4 +182,5 @@ def projected(data, model, texture):
         colour = source[v, u] * (w @ tint[face])
         keep = colour[:, 3] >= out[y, x, 3]
         out[y[keep], x[keep]] = colour[keep].clip(0, 255)
-    return np.asarray(Image.fromarray(out).resize((64, 64), Image.Resampling.LANCZOS))
+    side = 40 if model in particles.SCROLL else 64
+    return np.asarray(Image.fromarray(out).resize((side, side), Image.Resampling.LANCZOS))

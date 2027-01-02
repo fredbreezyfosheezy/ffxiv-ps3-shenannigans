@@ -43,8 +43,33 @@ struct Vibration {
         if (!large) power = 0;
     }
     void hit(bool skill, bool critical) { pulse(.055f, critical ? 155 : skill ? 115 : 55, critical || skill ? .14f : .065f); }
-    void guard() { pulse(.07f, 135, .105f); }
+    bool gold = false;
+    void guardCue(bool now) {
+        if (now && !gold) pulse(.12f, 150, .2f);
+        gold = now;
+    }
+    // The warning has done its work. Without this the blow would be lost in what is left of it.
+    void brace() { small = large = 0, power = 0, pulse(.04f, 70, .06f); }
+    void guard() { pulse(.1f, 210, .15f); }
     void hurt(bool strong) { pulse(strong ? .1f : 0, strong ? 225 : 165, strong ? .26f : .16f); }
+};
+
+// Ordinary attacks, in frames. Each species has two schedules for an attack in btl/base/0001. The second leaves the motion early, and that
+// frame agrees with where the beast reaches furthest. Call and strike are the two sounds of the first. See docs/retail.md.
+struct BeastBlow {
+    float contact, call, strike;
+    static BeastBlow of(unsigned body, bool second) { // By the place in THINGS of tools/fight.py
+        switch (body) {
+        case 4:  return second ? BeastBlow{19, 9, 17} : BeastBlow{18, 6, 15};   // Sea puk
+        case 5:  return second ? BeastBlow{27, 14, 24} : BeastBlow{29, 19, 23}; // Yarzon
+        case 6:  return second ? BeastBlow{24, 0, 3} : BeastBlow{20, 0, 7};     // Buzzard
+        case 10: return second ? BeastBlow{15, 7, 7} : BeastBlow{21, 16, 16};   // Bomb
+        case 11: return second ? BeastBlow{29, 24, 24} : BeastBlow{30, 26, 26}; // Aldgoat
+        case 12: return second ? BeastBlow{29, 15, 27} : BeastBlow{30, 26, 27}; // Rock crab
+        case 13: return {30, 13, 24};                                           // Jellyfish, with one attack for both
+        default: return second ? BeastBlow{24, 15, 18} : BeastBlow{20, 17, 18}; // Dodo
+        }
+    }
 };
 
 struct BeastMove {

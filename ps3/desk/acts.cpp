@@ -48,6 +48,21 @@ int main() {
     assert(bite.tracking(15) == .5f);
     bite.time = 15;
     assert(bite.tracking(15) == 1);
+    for (int steps = 1; steps <= 4; steps *= 2) { // A guard stays up until the blow, and only then goes back with it.
+        Act guard{1};
+        guard.time = 3, guard.waits = true;
+        for (int i = 0; i < 40 * steps; ++i) guard.advance(1.f / (30 * steps), 10, 35);
+        assert(guard.which == 1 && !guard.more && guard.time == 9 && guard.much == 1);
+        guard.more = true, guard.waits = false, guard.time = 0;
+        for (int i = 1; i <= 35 * steps; ++i) guard.advance(1.f / (30 * steps), 10, 35);
+        assert(guard.which < 0);
+    }
+    Act down{1};
+    down.time = 9, down.much = 1, down.falls = true;
+    for (float last = 9; down.which >= 0; last = down.time) {
+        down.advance(1.f / 30, 10, 35);
+        assert(down.time < last && !down.more && (down.which < 0 || down.much > 0));
+    }
     Act fall{1};
     fall.stays = true;
     fall.advance(5, 60, 0);

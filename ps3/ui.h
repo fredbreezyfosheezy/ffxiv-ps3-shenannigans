@@ -20,10 +20,11 @@ struct Ui {
     // In the order of tools/ui.py.
     enum Sprite { Blue, Ornate, Weave, Row, Button, Pressed, Star, Line, Strip, Soft, Edge, Swoosh, Gauge, Point0, Point1, Point2, Point3, Hp, Mp, Tp, HpFlow, MpFlow, TpFlow, More, Checked, Unchecked,
                   Horn, Dart, Select, Weapon, Hostile, Ready, Distant, White, Dot, Me, Cross, Circle, Triangle, Square, Sun, Moon, Close, Flare, Lance, True, Vorpal, Feint, Blood, Heavy, Pierce, Spiral, VorpalHit, Fire, FeintHit, HeavyHit, BloodAura, TrueGlow, VorpalGlow, FeintGlow, FeintCore, HeavyGlow, HitGlow, HitCore, HitRing, CriticalRing,
-                  Rock, Dust, RockHit, RockGlow, CureGlow, CureVeil, Wind, WindCore, WindFlash, WindRing, Ward, WardRing, StanceGlow, StanceAura, StanceRing,
-                  Plate, Plaque, Area, Clock, Gil, Leve, Hat, Coat, Belt, Legs, Limbs, Shield, Sword, FastBlade, SavageBlade, Phalanx, Rampart, Aegis, Cane, Stone, Cure, Aero, Protect, Cleric, Mark, Ring, Harpoon, Gladius, Weathered, Hoplon, PotHelm, Survival,
-                  Sheathed, Drawn, Links, Bag, Speech, Menu, Objective, Amber, Azure,
-                  OvalPlate, SteelPlate, BronzePlate, OlivePlate, OvalFace, SteelFace, BronzeFace, OliveFace, LanceSign, SwordSign, CaneSign, TrueSign, VorpalSign, FeintSign, HeavySign, BloodSign, FastSign, SavageSign, PhalanxSign, RampartSign, AegisSign, StoneSign, CureSign, AeroSign, ProtectSign, ClericSign,
+                  Rock, Dust, RockHit, RockGlow, CureGlow, CureVeil, Wind, WindCore, WindFlash, WindRing, Ward, WardRing, StanceGlow, StanceAura, StanceRing, Bolt, BoltRing, ParsimonyAura, ParsimonyFlash, Frost, FrostGlow, DrainAura, DrainRing, Flame, FlameHit,
+                  WindDust, Afterglow, IceDust, IceSpark, FlameGlow, SpellFrames,
+                  Plate = SpellFrames + 51, Plaque, Area, Clock, Gil, Leve, Hat, Coat, Belt, Legs, Limbs, Shield, Sword, FastBlade, SavageBlade, Phalanx, Rampart, Aegis, Cane, Stone, Cure, Aero, Protect, Cleric, Scepter, Thunder, Parsimony, Blizzard, Necrogenesis, FireSpell, Mark, Ring, Harpoon, Gladius, Weathered, Hoplon, PotHelm, Survival,
+                  Sheathed, Drawn, Links, Bag, Speech, Menu, Objective, Amber, Azure, WeatheredRod,
+                  OvalPlate, SteelPlate, BronzePlate, OlivePlate, OvalFace, SteelFace, BronzeFace, OliveFace, LanceSign, SwordSign, CaneSign, ScepterSign, TrueSign, VorpalSign, FeintSign, HeavySign, BloodSign, FastSign, SavageSign, PhalanxSign, RampartSign, AegisSign, StoneSign, CureSign, AeroSign, ProtectSign, ClericSign, ThunderSign, ParsimonySign, BlizzardSign, NecroSign, FireSign,
                   Rail, Slim, Chevron, Needle, Orb, Tab, TabDim, WarmArc, CoolArc, Band, Sill, Potion, HiPotion, Ether, HiEther, Elixir, Tabard, Vambraces, PlateBelt, Thighboots, Sprites };
     enum Size { Large, Middle, Small, Sizes };
     enum { Room = 4096, Turns = 4, First = 32, Letters = 224 }; // Room: squares in one picture
@@ -68,7 +69,7 @@ struct Ui {
         std::vector<u8> part(bytes);
         if (fseek(f, head.pointsAt, SEEK_SET) || fread(part.data(), bytes, 1, f) != 1) return "ends too early";
         static_assert(sizeof(Schedule) == 36, "particles.py says otherwise");
-        if (fread(&schedule, sizeof schedule, 1, f) != 1 || memcmp(schedule.magic, "VFX2", 4) ||
+        if (fread(&schedule, sizeof schedule, 1, f) != 1 || memcmp(schedule.magic, "VFX3", 4) ||
             schedule.layers > 128 || schedule.samples > 16384 || schedule.sprays > 16) return "has no valid effect schedule";
         layers.resize(schedule.layers), samples.resize(schedule.samples), sprays.resize(schedule.sprays);
         if (fread(layers.data(), sizeof(Hits::Layer), layers.size(), f) != layers.size() ||
@@ -79,6 +80,9 @@ struct Ui {
         for (const Hits::Layer &l : layers)
             if (l.set >= Hits::Sets || l.sprite < Pierce || l.sprite >= Plate || l.count < 2 || l.count > samples.size() ||
                 l.first > samples.size() - l.count || !(l.start >= 0 && l.start <= 300)) return "has a damaged effect";
+        for (const Hits::Sample &s : samples)
+            if (s.sprite < Pierce || s.sprite >= Plate || !isfinite(s.angle) ||
+                !isfinite(s.shift[0]) || !isfinite(s.shift[1]) || !isfinite(s.shift[2])) return "has a damaged animation";
         for (int i = 0; i < 4; i++) if (!(schedule.hit[i] > 0 && schedule.hit[i] < 65)) return "has a damaged hit time";
         u8 *all = (u8 *)rsxMemalign(128, bytes + own * Turns + Room * 12);
         if (!all) return "does not fit into video memory";

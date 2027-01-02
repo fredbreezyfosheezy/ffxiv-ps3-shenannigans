@@ -2,6 +2,18 @@
 
 What lies over the picture: `tools/ui.py` makes its pictures, `ps3/ui.h` puts them together, `ps3/play.h` says what is shown and what the buttons do, and `drawOver` in `ps3/main.cpp` draws it.
 
+## Filling the bar
+
+Actions & Traits counts occupied slots across all three rows. Select a learned, compatible action or medicine. At its destination ✕ moves or swaps, L2 + ✕ copies. Press ✕ directly on a duplicate to clear it. Keep one of each learned class action. L2 + up or down changes rows in battle.
+
+## Using a medicine
+
+With the bar open, L2 + down goes to the next populated row. Select the bottle and press ✕. The green number over the player shows the actual gain, including a partial refill. Grey text explains full HP or MP, empty stock, busy hands or seconds left on recast. These messages also appear in the log.
+
+## Who appears
+
+Configuration → Townspeople and levemetes starts off, including on old saves without a `visitors` line. Turn it on to see and talk to Idrielle and the other townspeople. Hidden people cannot be targeted and do not block the path. The separate People and enemies switch keeps the old `people` setting. Turning that off hides everyone except the player. Party still controls K'rhesa.
+
 ## Opening and closing the action bar
 
 Both layouts use the same clock. The bar rises 128 points over 0.24 s, then travels back down in 0.17 s when closed. Opacity follows time and travel eases near the resting position. TP and EXP stay put. The gauges beside the target grow from 68% to 109%, settle at 100% and expand as they fade over 0.16 s. The two clocks are separate so a cast can keep the gauges visible after the bar closes. Timings are local estimates from Fred’s description.
@@ -24,11 +36,11 @@ With [Stamina](battle.md#optional-stamina) on, Attack stays left of all ten save
 
 A returning slice starts at 65% opacity and settles over 0.16 s. A single pass of the same arc adds light, strongest at 0.08 s and gone by 0.34 s. The strip flashes more faintly for 0.18 s. When a queued blow spends the new slice immediately, only the spent flash appears on that arc.
 
-A held attack or a cast shows its progress above the action so the orange refill remains visible. Guard lights briefly, then goes grey until ready. Tips on both HUDs name shared and shield slices. The alpha ring shows the cost beside the name in gold for the weapon and blue for the shield. It goes red if short. Only a fully charged heavy shows x1 on Attack. Attack has no recast strip. Skills and medicines show their own recast below. The count on a bottle is the stock left. With Stamina off, the cast replaces the orange recast and blue shows the automatic swing. In both cases spells use the pale top three rows of the TP strip tinted lavender over dark indigo. The moving MP texture belongs to MP alone.
+A held attack shows its progress above the action. On both HUDs a spell fills the main-hand gauge in pale lavender. With Stamina on, both hands keep refilling during the cast and the slices stay visible. During a manual swing the orange bar fills from release through weapon contact and recovery. If a slice is coming back, the upper half tracks the swing and the lower half keeps the slice refill visible. With Stamina on, both HUDs show the installed Aegis sign and brass ring behind Attack for every class. The three blue slices serve Guard and shield skills. Only L1 sits beside the shield. Both dim outside a fight, where L1 runs on, and while he strikes or blue slices are empty. Tips on both HUDs name shared and shield slices. The alpha ring shows the cost beside the name in gold for the weapon and blue for the shield. It goes red if short. Only a fully charged heavy shows x1 on Attack. Attack has no recast strip. Skills and medicines show their own recast below. The count on a bottle is the stock left. With Stamina off, the cast replaces the orange recast and blue shows the automatic swing. In both cases spells use the pale top three rows of the TP strip tinted lavender over dark indigo. The moving MP texture belongs to MP alone.
 
 On both HUDs, `watchActions` checks the recast, stamina, TP, MP and conditions such as a recent block. When the last of those clears with a valid target in reach, the icon glows for 0.32 s. It peaks at 0.08 s with the returning slice. An extra pass of the icon and the existing flare gives weapon skills a warm light and shield skills a blue one. The short recovery between blows, selecting a target and walking into reach do not trigger a flash.
 
-Both HUDs show the guard cue with Stamina enabled, even with names hidden. The installed Aegis sign sits inside the brass band above the attacker. The band shrinks from 52 to 32 points over the final 0.72 to 0.32 s before contact. A second pass of both sprites adds gold light at the opening of the guard window. A named special keeps its own label and bar below the cue. Contact, interruption and death clear it. See Play::guardCue and Battle::incoming.
+With Stamina on and the weapon drawn, both HUDs keep the gauge in view during combat even without a selection. The Aegis sign and band begin to glow blue 0.75 s before a hit. They brighten gently for 0.30 s and flash gold when a frontal blow would land within 0.45 s and the guard is available. The shield stays warm during the guard, and its strip empties with the slice that holding uses up. A ring and flare mark a successful block for 0.30 s. Named specials keep their labels and bars over the attacker. See Battle::guardCue and guardIndicator in alpha.h.
 
 The party member marked for Cure appears at the target with Confirm. The name fits the width of the rail. K'rhesa has the same HP and MP rails above the player's. The separate party box and thin bars under names are absent in this HUD. The warning over a beast preparing a special stays.
 
@@ -41,7 +53,7 @@ The party member marked for Cure appears at the target with Confirm. The name fi
 | Orange and blue strips, slices | The installed four-row fills 1C590346 and 1C5903D8, tinted and bent around the two rings. Their use here is ours |
 | Player arrow | mapMarker.win32.gtex, 20 by 20 at (200,20) |
 
-No screenshot pixels go into the pack. The sheet is 1024 by 896 points now, 512 KB more of video memory than before, with 895 rows used. The 37 new sprites follow Azure, so earlier sprite numbers and the effects are unchanged.
+No screenshot pixels go into the pack. The sheet uses 927 of 928 rows at 1024 pixels across. Spell animation adds 128 KiB of video memory over the 896-row version. The new frames sit before Plate. Rebuild the executable and sheet together.
 
 ## Scenery texture quality
 
@@ -74,7 +86,7 @@ Compare `as it is`, `scenery High` and `scenery Very High` under the same spot i
 
 Each file is a 256 by 256 DXT1 tile. Read across, then down. Tile 256 is `01/00.DAT`. The joins show the width of each sheet. Matching roads and walls to the walkable ground gives the scale and the place of world (0, 0) in the sheet. See `CHARTS` in `tools/ui.py`. The fields have one point per metre and the towns and mine have two. Both maps on the screen use the same 1024 square crop and the old bounds. A town shows one floor, even on the upper deck.
 
-To make one again, run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/lower-la-noscea.map work/lower-la-noscea.ground`. For the bar and markers run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/ui.ui`. The viewer and its 164 sprites go together. Thirty-one are effects of skills and hits. Their samples follow the sheet in ui.ui and stay in main memory. See battle.md.
+To make one again, run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/lower-la-noscea.map work/lower-la-noscea.ground`. For the bar and markers run `python3 tools/ui.py "$HOME/Games/FINAL FANTASY XIV" work/ui.ui`. The viewer and its 247 sprites go together. Ninety-seven are effects of skills and hits, including animation frames. Their samples follow the sheet in ui.ui and stay in main memory. See battle.md.
 
 ## The font
 
@@ -125,7 +137,7 @@ After the fight in Fred's recording (5:40 to 6:30), with letters a little larger
 
 The interactive viewer tries Limsa first. Start opens the menu. Teleport highlights the current map, so Lower La Noscea is one row down from Limsa in the five-map list. Go up one to come back.
 
-If the log says ui.ui is not for this viewer, rebuild that pack with this checkout's tools/ui.py and the local install. The XUI1 header alone is insufficient. This viewer expects 164 sprites, the effect samples, three font sizes and 224 character slots starting at 32. An incompatible pack also prevents the chart buffer from being allocated.
+If the log says ui.ui is not for this viewer, rebuild that pack with this checkout's tools/ui.py and the local install. The XUI1 header alone is insufficient. This viewer expects 247 sprites, the effect samples, three font sizes and 224 character slots starting at 32. An incompatible pack also prevents the chart buffer from being allocated.
 
 ## Battle feedback and interface audio
 

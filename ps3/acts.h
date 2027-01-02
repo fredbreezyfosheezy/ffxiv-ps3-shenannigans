@@ -22,13 +22,21 @@ struct Act {
     float time = 0, much = 0;
     bool more = false, stays = false;
     float most = 1;
+    bool waits = false; // Stays at the end of the first clip until something calls for the second
+    bool falls = false; // Goes back through the first clip, to where it began
 
     bool recovered() const { return which >= 0 && more && time >= 15; }
 
     void advance(float seconds, float first, float second) {
         if (which < 0) return;
-        time += 30 * seconds;
+        time += (falls ? -24 : 30) * seconds; // Down a little slower than up
         much = fminf(1, much + seconds / .09f);
+        if (falls) {
+            much = fminf(much, time / 4);
+            if (time <= 0) which = -1;
+            return;
+        }
+        if (waits && !more) { time = fminf(time, first - 1); return; }
         if (!more && second > 0) {
             if (time < first) return;
             time -= first;

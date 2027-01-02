@@ -17,7 +17,7 @@
 // Over all that lie names, gauges, a log, a round map and menus, which ui.h and play.h make.
 //
 //   walking       left stick walks, or runs when pushed all the way   right stick looks around him   L2 + stick zooms   R2 centres or holds battle lock
-//                 L1 looks where he looks
+//                 L1 runs on by himself. In a fight with the weapon out it guards
 //                 cross     aims at whoever he stands next to, and once more talks to him     circle   lets go of him
 //                 left/right cycle targets or actions, up/down choose party, R3 toggles lock
 //   flying        left stick flies    right stick looks    R2, L2 up, down    R1 faster    cross   next spot
@@ -986,10 +986,10 @@ static void pose() {
     u32 many[Body::Levels] = {};
     auto look = [&](Person &p, u32 turn, bool him) {
         if (p.shown < .01f) return poses.drop(p);
-        const float ball[4] = {p.at[0], p.at[1] + p.body->tall * .5f, p.at[2], .35f + p.body->tall * .6f}, d[3] = {ball[0] - camera.eye[0], ball[1] - camera.eye[1], ball[2] - camera.eye[2]}, away = sqrtf(dot(d, d));
+        const float ball[4] = {p.at[0], p.at[1] + p.lift + p.body->tall * .5f, p.at[2], .35f + p.body->tall * .6f}, d[3] = {ball[0] - camera.eye[0], ball[1] - camera.eye[1], ball[2] - camera.eye[2]}, away = sqrtf(dot(d, d));
         if (!camera.sees(ball, 400)) return poses.drop(p); // Its pose is an old one when it is seen again.
         const float room = p.room() + .35f; // Nobody is seen from inside of him, as when a wall pushes the eye up to him.
-        if (d[0] * d[0] + d[2] * d[2] < room * room && camera.eye[1] < p.at[1] + p.body->tall * p.size + .2f) return poses.drop(p);
+        if (d[0] * d[0] + d[2] * d[2] < room * room && camera.eye[1] < p.at[1] + p.lift + p.body->tall * p.size + .2f) return poses.drop(p);
         u32 level = !him && p.body->owns ? 1 : 0, every = 1; // The finest one wears what he has chosen.
         const std::vector<Body::Level> &levels = p.body->levels;
         if (!him) while (level + 1 < levels.size() && (levels[level + 1].off * points < .8f * away || many[level] >= Poses::most(level, Most) - 1)) level++;
@@ -1605,6 +1605,7 @@ static void gathered() {
     const u32 beasts = gear.bodies.empty() ? 0 : battle.most();
     crowd.fill(cast, ground, std::min(map.head.people, u32(Most - 2) - beasts), hero.at[0], hero.at[2]);
     battle.enter();
+    crowd.visitors(play.settings.visitors);
 }
 // What is left of the video memory, in one piece. How much there is at all goes by the system the program says it was made for:
 // PSL1GHT says 1.92 in SYS_PROCESS_PARAM, and that makes 234 MB. The 249 MB one reads about are for 2.20 and later.
@@ -1659,13 +1660,9 @@ static void __attribute__((unused)) wear(u32 who) { // Turns him into another on
     if (!hero.body) return;
     hero.body->disarm();
     poses.drop(hero), hero.body = cast.bodies[play.settings.me = who % cast.bodies.size()];
-    // Part zero covers the face and exposed skin in both outfits. Undo the lift when changing bodies.
-    const bool johnny = play.settings.me == Settings::Johnny;
-    hero.tint[0][0] = johnny ? 1.06f : 1.f;
-    hero.tint[0][1] = johnny ? 1.09f : 1.f;
-    hero.tint[0][2] = johnny ? 1.13f : 1.f;
     hero.act.which = -1, hero.manner = Body::Peace, hero.last.clear(), hero.held.clear(), hero.strands.clear(), hero.once = -1;
     for (int c = 0; c < Body::Clips; c++) hero.time[c] = fmodf(hero.time[c], fmaxf(1, hero.how().length(c)));
+    cues.chant(false);
     battle.drawn = false, battle.inHand = 0, battle.engaged = battle.blow = -1;
     if (gear.bodies.size() > 3 && !gear.teach(*hero.body, play.settings.me, battle.work)) printf("VIEW he cannot learn to fight\n");
     if (gear.bodies.size() > 3) battle.learn();
@@ -2083,14 +2080,14 @@ int main() {
                 for (; steps < 6000 && f.state != Battle::Dead && running; steps++) {
                     if (steps % 300 == 0) polled();
                     battle.self.hp = battle.self.mostHp;
-                    if (w == Armoury::Conjurer) battle.self.mp = Battle::MaxMp;
+                    if (w >= Armoury::Conjurer) battle.self.mp = Battle::MaxMp;
                     crowd.live(ground, &hero, 1 / 30.f), battle.live(1 / 30.f), hero.step(ground, 0, 0, 0, 1 / 30.f, &crowd.people);
                     if (hero.busy(Body::Guard) && !shielded) blocks++;
                     shielded = hero.busy(Body::Guard);
                     for (u32 k = Battle::Skills; k--;) if (battle.drawn && !battle.wrong(k)) used[k] += battle.use(k); // The dear ones first, or they never get their turn.
                 }
                 bool all = f.state == Battle::Dead && (blocks || !Armoury::work(w).shield);
-                if (w == Armoury::Conjurer) for (int count : used) if (!count) all = false;
+                if (w >= Armoury::Conjurer) for (int count : used) if (!count) all = false;
                 printf("VIEW   a fight as a %s: %s after %.0f seconds, %d blocks, skills %d %d %d %d %d\n", Armoury::work(w).plain, all ? "won" : "NOT WON", steps / 30., blocks, used[0], used[1], used[2], used[3], used[4]);
                 if (running && !all) failed = 5;
             }
@@ -2191,6 +2188,7 @@ int main() {
     CameraTrigger trigger;
     Center center;
     Autorun autorun;
+    Shoulder shoulder;
     u32 pictures = 0, beside = 0;
     s64 bending = 0, making = 0, slowest = 0, over = 0;
     u32 made = 0, inView = 0;
@@ -2208,8 +2206,10 @@ int main() {
         if (++beside, time - counted > 500000) play.rate = beside * 1e6f / (time - counted), beside = 0, counted = time;
         float lockAcross = 0, lockVertical = 0;
         if (now.len) {
+            shoulder.hear(walking && now.BTN_L1, battle.guards());
             const struct { u32 is, key; } keys[] = {{now.BTN_UP, Play::Up}, {now.BTN_DOWN, Play::Down}, {now.BTN_LEFT, Play::Left}, {now.BTN_RIGHT, Play::Right}, {now.BTN_CROSS, Play::Yes}, {now.BTN_CIRCLE, Play::No},
-                                                    {now.BTN_START, Play::Menu}, {now.BTN_SELECT, Play::Hide}, {now.BTN_TRIANGLE, Play::Chart}, {now.BTN_SQUARE, Play::Fly}, {walking ? now.BTN_L2 : 0u, Play::Rows}, {walking ? now.BTN_R1 : 0u, Play::Arm}, {walking ? now.BTN_R3 : 0u, Play::Lock}, {walking ? now.BTN_L3 : 0u, Play::Brace}};
+                                                    {now.BTN_START, Play::Menu}, {now.BTN_SELECT, Play::Hide}, {now.BTN_TRIANGLE, Play::Chart}, {now.BTN_SQUARE, Play::Fly}, {walking ? now.BTN_L2 : 0u, Play::Rows}, {walking ? now.BTN_R1 : 0u, Play::Arm}, {walking ? now.BTN_R3 : 0u, Play::Lock}, {shoulder.brace(), Play::Brace}};
+            battle.stamina.holding = shoulder.brace() && play.opened.empty() && !play.talking();
             u32 down = 0;
             for (const auto &k : keys) if (k.is) down |= k.key;
             play.press(down, seconds);
@@ -2240,12 +2240,12 @@ int main() {
                 }
             }
             camera.aim();
-            autorun.press(walking && now.BTN_L1);
-            if (!walking || play.talking() || battle.fallen || people.away) autorun.on = false;
+            autorun.press(shoulder.run());
+            if (shoulder.brace() || !walking || play.talking() || battle.fallen || people.away) autorun.on = false;
             if (walking) {
                 if (!play.still()) autorun.hear(x, z);
                 const float push = play.still() || battle.rooted() ? 0 : sqrtf(x * x + z * z), s = sinf(camera.yaw), c = cosf(camera.yaw);
-                meant.hear(s * z - c * x, c * z + s * x, battle.stamina.held > .15f ? fminf(push, .4f) : push, seconds);
+                meant.hear(s * z - c * x, c * z + s * x, battle.stamina.held > .15f || battle.stamina.up ? fminf(push, .4f) : push, seconds);
                 if (push > 0 && battle.stamina.enabled && (hero.busy(Body::Slash) || hero.busy(Body::Thrust))) hero.stop(); // It has landed, and he need not stand there until the motion ends.
                 const Person *opponent = play.targeting.tracking() && play.there(play.target) ? &crowd.people[play.target] : nullptr;
                 hero.step(ground, meant.x, meant.z, meant.how, seconds, people.away ? nullptr : &crowd.people, opponent);
@@ -2285,12 +2285,13 @@ int main() {
         if (!running) break;
         // He looks at the one he aims at, or talks to.
         hero.gazing = walking && play.there(play.target);
-        if (hero.gazing) { const Person &p = crowd.people[play.target]; hero.gaze[0] = p.at[0], hero.gaze[1] = p.at[1] + p.body->tall * p.size * .9f, hero.gaze[2] = p.at[2]; }
+        if (hero.gazing) { const Person &p = crowd.people[play.target]; hero.gaze[0] = p.at[0], hero.gaze[1] = p.at[1] + p.lift + p.body->tall * p.size * .9f, hero.gaze[2] = p.at[2]; }
         const s64 a = sysGetSystemTime();
         if (!people.away) crowd.live(ground, walking ? &hero : nullptr, seconds);
         if (!people.away) battle.live(seconds);
         motors(play.settings.vibration && walking && !people.away);
         if (!people.away && walking) crowd.along(ground, hero, [](float x, float y, float z) { const float ball[4] = {x, y + 1, z, 2}; return !camera.sees(ball, 400); });
+        if (!people.away && walking) battle.range(seconds, play.target);
         if (walking) {
             const float high = hero.body->tall * hero.size * .96f;
             using Point = LockedCamera::Point;
@@ -2302,7 +2303,7 @@ int main() {
             CameraArc::View goal{camera.yaw, camera.pitch, orbit.range(far)};
             if (tracking) {
                 const Person &p = crowd.people[next];
-                const Point other{p.at[0], p.at[1] + p.body->tall * p.size * .56f, p.at[2]};
+                const Point other{p.at[0], p.at[1] + p.lift + p.body->tall * p.size * .56f, p.at[2]};
                 lock.update(next, player, other, hero.at[1], far, lockAcross, lockVertical, seconds, camera.eye);
                 goal = CameraArc::View::along(player - lock.eye, camera.yaw);
             } else lock.who = -1;

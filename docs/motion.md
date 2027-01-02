@@ -49,7 +49,7 @@ During IgnoreLookAt the pose controls the head and chest. We ease target trackin
 
 Fred's wishes of December 31, not the 1.23b client's. The free camera and autorun are in `ps3/travel.h`. `ps3/desk/travel.cpp` checks them at 30, 60 and 120 Hz.
 
-- **L1** lets him run on to where the view looks (`Autorun`), so the right stick steers. The left stick steers as well. L1 again or the left stick pulled back ends it, as do talking, falling, flying and travelling. The large map only makes him wait.
+- **L1**, unless it guards in a fight (`Shoulder`), lets him run on to where the view looks (`Autorun`), so the right stick steers. The left stick steers as well. L1 again or the left stick pulled back ends it, as do talking, falling, flying and travelling. The large map only makes him wait.
 - **R2** remembers his heading at the press. With no character selected it centres on that heading once and ignores the button until release, even if he chooses someone in the meantime. The right stick takes over at once.
 - With a confirmed character selected a tap recentres on release. At 0.15 s R2 locks to that character, regardless of weapon or distance. The normal rules for keeping a target still apply. Losing the target or opening a menu cancels the hold until release. R3 toggles its own lock.
 - `CameraArc` in lock.h uses the same spring as `Center`. On lock or a change of target the old eye swings round him on the shorter arc. The aim follows it. On release he keeps the direction he was looking while the eye comes back behind him. Check near walls and with the enemy directly behind him. See ps3/desk/targeting.cpp.

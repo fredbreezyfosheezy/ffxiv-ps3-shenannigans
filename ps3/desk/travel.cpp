@@ -72,6 +72,20 @@ int main() {
         assert(!run.on && z == -1);
         run.press(true), run.press(false), run.press(true);
         assert(!run.on);
+        // A guard held as the fight ends, and a press to run held as one begins
+        Shoulder side;
+        Autorun legs;
+        auto hold = [&](bool down, bool fighting) { side.hear(down, fighting), legs.press(side.run()); };
+        hold(true, true);
+        assert(side.brace() && !legs.on);
+        hold(true, false);
+        assert(side.brace() && !legs.on);
+        hold(false, false), hold(true, false);
+        assert(!side.brace() && legs.on);
+        hold(true, true);
+        assert(!side.brace() && legs.on);
+        hold(false, true), hold(true, true);
+        assert(side.brace() && legs.on); // main.cpp ends the run with the guard.
         float distance = 5;
         for (int i = 0; i < hz; i++) distance = zoomed(distance, -1, 1.5f, 10, dt);
         closeEnough(distance, 1.5f);

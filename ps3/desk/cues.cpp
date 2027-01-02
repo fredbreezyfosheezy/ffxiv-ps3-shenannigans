@@ -58,7 +58,15 @@ int main(int argc, char **argv) {
         fclose(file);
         for (int i = 0; i < Cues::Total; i++) {
             for (Cues::Voice &v : cues.voices) v = {};
-            cues.play(i), cues.take();
+            if (i == Cues::Chant) {
+                cues.chant(true), cues.take();
+                auto &voice = cues.voices[(cues.next - 1) % Cues::Voices];
+                assert(voice.clip == &cues.clips[i]);
+                cues.chant(false), cues.take();
+                assert(!voice.clip);
+                cues.chant(true);
+            } else cues.play(i);
+            cues.take();
             float peak = 0;
             size_t n = 0;
             for (; cues.voices[(cues.next - 1) % Cues::Voices].clip; n++) l = r = 0, cues.add(l, r), peak = fmaxf(peak, fmaxf(fabsf(l), fabsf(r)));

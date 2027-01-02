@@ -232,8 +232,8 @@ struct Body {
     enum { Stand, Walk, Run, StrafeL, StrafeR, Retreat, Loops, WalkStart = Loops, RunStart, WalkStopL, WalkStopR, RunStopL, RunStopR, TurnL, TurnR, TurnBackL, TurnBackR, Clips, Levels = 4, Look = 12, Parts = 6 };
     // What a joint is for, as in ROLES of chara.py. Those up to Cloth swing by themselves.
     // What is done once, over whatever the legs do. The second half of an act, if it has one, stands behind all the first ones.
-    enum Act { Draw, Sheathe, Hit1, Hit2, Hit3, Slash, Thrust, Able, Hurt, HurtBack, HurtLeft, HurtRight, Fall, Cheer, Boon, Guard, ShortCast, LongCast, Acts }; // Boon and Guard: only with a shield
-    static const char *actName(int a) { static const char *const all[Acts] = {"draw", "sheathe", "hit1", "hit2", "hit3", "slash", "thrust", "able", "hurt", "back", "left", "right", "fall", "cheer", "boon", "guard", "shortcast", "longcast"}; return all[a]; }
+    enum Act { Draw, Sheathe, Hit1, Hit2, Hit3, Slash, Thrust, Able, Hurt, HurtBack, HurtLeft, HurtRight, Fall, Cheer, Boon, Guard, ShortCast, LongCast, Parry, Acts };
+    static const char *actName(int a) { static const char *const all[Acts] = {"draw", "sheathe", "hit1", "hit2", "hit3", "slash", "thrust", "able", "hurt", "back", "left", "right", "fall", "cheer", "boon", "guard", "shortcast", "longcast", "parry"}; return all[a]; }
     enum Role { Plain, Hair, Tail, Ornament, Ear, Pouch, Cloth, Root, Chest, Neck, Head, FootL, FootR, Roles };
     // How it swings, each sixtieth of a second: how much it is drawn back to where the motion has it, how much of its speed is left,
     // how much of its weight it feels, and how far it gets at most (the cosine). The game has springs of its own for all of this, one
@@ -290,6 +290,7 @@ struct Body {
     V4 (*back)[4] = nullptr;
     u32 lookAt[Levels] = {}, indexAt = 0, pixelsAt = 0;
     float tall = 1.76f, wide = .65f; // Metres
+    float round = .4f; // How far it reaches from its middle, any way. A goat is long, so wide does not say.
     u32 wardrobe = 0;                // What he can take off, one bit a slot. Most people in hero.chr are made in one piece.
     u32 owns = 0;                    // For which slots he has a second thing. Then the finest body is only what shows of him now:
     u32 worn = Dressed, second = 0;  // what he has on, and where it is the second. Everybody else with his body has to do with the simpler ones.
@@ -330,6 +331,12 @@ struct Body {
         if (owns && (whole.mesh || whole.corner || !head.spare[0] || head.spare[0] > whole.corners)) return "is damaged";
         std::vector<u8> clip(head.at[9] - head.at[8]);
         if (!read(f, 8, clip.data(), clip.size())) return "ends too early";
+        {
+            std::vector<f32> far(head.corners);
+            for (u32 i = 0; i < head.corners; i++) far[i] = hypotf(corners[i].at[0], corners[i].at[2]);
+            const auto most = far.begin() + 97 * (head.corners - 1) / 100; // Without the last tip of a horn
+            std::nth_element(far.begin(), most, far.end()), round = *most;
+        }
         made = (Made *)memalign(16, sizeof(Made) * head.corners);
         back = (V4 (*)[4])memalign(16, 64 * Joints);
         if (48 * (most + 4) > bench.room) free(bench.stage), bench.room = 48 * (most + 4), bench.stage = (V4 *)memalign(16, bench.room);
@@ -724,6 +731,7 @@ struct Person {
     float grip[Equipment::Mounts][4][3] = {}; // One transform for each visible mount.
     const Person *holder = nullptr;     // Whose weapon this is, and
     unsigned holds = Equipment::Back;  // which mount it follows
+    float lift = 0; // Height of a floating body above its feet. The shadow stays on the floor.
     float shown = 1;                    // Below 1 one sees through him.
     float girth = 0;                    // Half of how wide a beast is
     u32 worn = Dressed;                 // One bit for each Slot. Only the finest body can go without something.
@@ -761,6 +769,33 @@ struct Person {
         act = {which, 0, act.which >= 0 ? 1.f : 0.f, false, stays};
         return true;
     }
+    // The guard is two clips: it goes up, and a blow drives it back. He holds it up until one lands. The first frames hardly move, and a
+    // guard raised late has no time for them.
+    bool raise(int which) {
+        const float from = act.which == which && act.falls ? act.time : 0; // On its way down it turns round where it is.
+        if (!perform(which)) return false;
+        act.time = fminf(fmaxf(3, from), body->acts[which].clip.length - 1), act.waits = true;
+        return true;
+    }
+    void recoil() {
+        if ((act.which != Body::Guard && act.which != Body::Parry) || !body->acts[act.which + Body::Acts]) return;
+        soften(.06f), act.time = 0, act.much = 1, act.more = true, act.waits = false;
+    }
+    // Still behind it after the recoil, whose end is close to the raised pose
+    void hold(int which) {
+        if (act.which == which && (act.waits || !act.more || act.time < 26)) return;
+        const bool was = act.which >= 0;
+        if (!raise(which)) return;
+        if (was) soften(.2f), act.time = body->acts[which].clip.length - 1;
+    }
+    // Down again, the way it came up. A recoil first runs to where it is close to the raised pose.
+    void lower() {
+        if ((act.which != Body::Guard && act.which != Body::Parry) || act.falls || (act.more && act.time < 26)) return;
+        if (act.more) soften(.2f), act.time = body->acts[act.which].clip.length - 1, act.more = false;
+        act.waits = false, act.falls = true;
+    }
+    // Driven back by a blow. He does not walk through that, or only his arms would show it.
+    bool reeling() const { return (act.which == Body::Guard || act.which == Body::Parry) && act.more && act.time < 9; }
     bool busy(int which) const { return act.which == which; }
     const Body::Move *doing() const { return act.which < 0 ? nullptr : &body->acts[act.which + (act.more ? Body::Acts : 0)]; }
     // Which of his weapons are in his hands now, one bit each. They change hands in different frames.
@@ -1156,10 +1191,11 @@ inline void Body::shape(Person &who, u32 level, u8 *to) {
         const V4 (&h)[4] = now[hip];
         who.grip[Equipment::Hip][r][i] = slung[r][0] * h[0][i] + slung[r][1] * h[1][i] + slung[r][2] * h[2][i] + (r == 3 ? h[3][i] : 0);
     }
+    const V4 lift = {0, who.lift / who.size, 0, 0};
     for (u32 j : k.joints) for (int r = 0; r < 4; r++) {
         const V4 b = back[j][r];
         bench.bend[j][r] = all(b, 0) * now[j][0] + all(b, 1) * now[j][1] + all(b, 2) * now[j][2];
-        if (r == 3) bench.bend[j][r] += now[j][3];
+        if (r == 3) bench.bend[j][r] += now[j][3] + lift;
     }
     lap(1);
     if (l.bumps) bent<true>(l); else bent<false>(l);
@@ -1231,6 +1267,10 @@ struct Crowd {
     float centre[2] = {};
     s32 busy = -1; // Who is being talked to and stays where he is.
     float chance() { dice ^= dice << 13, dice ^= dice >> 17, dice ^= dice << 5; return (dice >> 8) / 16777216.f; }
+    void visitors(bool visible) {
+        for (u32 i = 0; i < people.size(); ++i) if (minds[i].foe < 0 && minds[i].part != Friend)
+            people[i].shown = visible ? 1 : 0, people[i].ghost = !visible;
+    }
     void middle(const Ground &g, u32 cell, float &x, float &z) const { x = g.head.x + (cell % g.head.wide + .5f) * g.head.cell, z = g.head.z + (cell / g.head.wide + .5f) * g.head.cell; }
 
     void reach(const Ground &g, float x, float z, float radius) {
@@ -1257,7 +1297,7 @@ struct Crowd {
         }
     }
     bool alone(float x, float z, float room, const Person *but = nullptr) const {
-        for (const Person &p : people) if (&p != but && (p.at[0] - x) * (p.at[0] - x) + (p.at[2] - z) * (p.at[2] - z) < room * room) return false;
+        for (const Person &p : people) if (!p.ghost && &p != but && (p.at[0] - x) * (p.at[0] - x) + (p.at[2] - z) * (p.at[2] - z) < room * room) return false;
         return true;
     }
     // How someone looks: a size, and shares of the colours that are in the pictures.
@@ -1322,7 +1362,7 @@ struct Crowd {
         const float x = him.at[0] - centre[0], z = him.at[2] - centre[1];
         if (x * x + z * z > 400) reach(g, him.at[0], him.at[2], 55);
         for (u32 i = 0; i < people.size(); i += minds[i].many) {
-            bool gone = minds[i].foe < 0 && minds[i].part == Folk;
+            bool gone = !people[i].ghost && minds[i].foe < 0 && minds[i].part == Folk;
             for (u32 k = i; k < i + minds[i].many; k++) {
                 const float dx = people[k].at[0] - him.at[0], dz = people[k].at[2] - him.at[2];
                 gone = gone && people[k].level < 0 && dx * dx + dz * dz > 62 * 62;
@@ -1353,7 +1393,7 @@ struct Crowd {
         for (u32 i = 0; i < people.size(); i++) {
             Person &p = people[i];
             Mind &m = minds[i];
-            if (m.foe >= 0 || m.part == Friend) continue;
+            if (p.ghost || m.foe >= 0 || m.part == Friend) continue;
             if (m.turns) m.turns = false, p.turnTo(m.face);
             notice(i, him, seconds);
             if (s32(i) == busy) { p.step(g, 0, 0, 0, seconds); continue; }

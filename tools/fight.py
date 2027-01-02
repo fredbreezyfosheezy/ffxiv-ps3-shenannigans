@@ -17,7 +17,7 @@ MONSTER, WEAPON = 'client/chara/mon/%s/', 'client/chara/wep/%s/'
 THINGS = (('mon', 'm032', 'e001', 0), ('mon', 'm032', 'e001', 1), ('mon', 'm032', 'e001', 2), ('wep', 'w161', 'e001', 0),
           ('mon', 'm002', 'e001', 0), ('mon', 'm511', 'e001', 0), ('mon', 'm020', 'e001', 0),
           ('wep', 'w076', 'e001', 10), ('wep', 'w031', 'e008', 0), ('wep', 'w331', 'e001', 2),  # Bronze Gladius with Bronze Hoplon, Weathered Cane
-          ('mon', 'm028', 'e001', 0), ('mon', 'm035', 'e001', 0), ('mon', 'm013', 'e001', 1), ('mon', 'm510', 'e001', 0))
+          ('mon', 'm028', 'e001', 0), ('mon', 'm035', 'e001', 0), ('mon', 'm013', 'e001', 1), ('mon', 'm510', 'e001', 0), ('wep', 'w281', 'e001', 10))
 # With the weapon in the hand he stands, starts, runs, stops and turns in another way. The names on the left are those of MOTIONS in chara.py,
 # in whose place these come. On the right the file of motions and the name in it.
 # Target-relative loops. Only the forward start and stop have standalone clips in this set.
@@ -33,9 +33,13 @@ ACTS = dict(draw=(('bid/base/0000', 'cbbm_activ'),), sheathe=(('bid/base/0000', 
 BEAST = dict(cbnm_id0=('bid/base/0000', 'cbbm_id0'), cbnm_01f_lp0=('bid/base/0000', 'cbbm_01f_lp0'), cbnm_02f_lp0=('bid/base/0000', 'cbbm_02f_lp0'))
 BITES = dict(draw=(('bid/base/0000', 'cbbm_activ'),), sheathe=(('bid/base/0000', 'cbbm_deact'),), hit1=(('btl/base/0001', 'cbbm_atk_a_1'), ('btl/base/0001', 'cbbm_atk_a_2')), hit2=(('btl/base/0001', 'cbbm_atk_b_1'), ('btl/base/0001', 'cbbm_atk_b_2')),
              slash=(('wss/base/0002', 'cbbm_sp_a01'),), thrust=(('wss/base/0005', 'cbbm_sp_a02'),), able=(('wss/base/0008', 'cbbm_sp_b01'),), hurt=(('bid/base/0000', 'cbbm_dmgm_f'),), back=(('bid/base/0000', 'cbbm_dmgm_b'),), left=(('bid/base/0000', 'cbbm_dmgm_l'),), right=(('bid/base/0000', 'cbbm_dmgm_r'),), fall=(('bid/base/0000', 'cbbm_ded'),))
-# With a sword and a shield. The game calls its motions as those of the spear, so only what differs stands here: Rampart, Aegis Boon and the block.
-SWORD_ACTS = dict({k: v for k, v in ACTS.items() if k != 'thrust'}, able=(('mgc/base/0002', 'cbbm_abl_3_pow'),), boon=(('mgc/base/0022', 'cbbm_abls_3'),),
-                  guard=(('bid/base/0001', 'cbbm_grd1_f_1'), ('bid/base/0001', 'cbbm_grd1_f_2')))
+# Each weapon has its own two-part guard. The scepter and the raised shield use the second set.
+def guard(which):
+    return tuple(('bid/base/0001', 'cbbm_grd%d_f_%d' % (which, part)) for part in (1, 2))
+
+
+ACTS['guard'] = guard(1)
+SWORD_ACTS = dict({k: v for k, v in ACTS.items() if k != 'thrust'}, guard=guard(2), parry=guard(1), able=(('mgc/base/0002', 'cbbm_abl_3_pow'),), boon=(('mgc/base/0022', 'cbbm_abls_3'),))
 # What one can fight with, one for every class, in the order of Battle::Work in battle.h: the folder of its motions, what is done once, and how it is
 # held, as equipment.py has it. Nothing for the first: that is the spear, for which equipment.h knows everything.
 # Voice and swing of the three blows are the commands in atk/base/0001, the hit is where the blade has gone furthest (contacts.py).
@@ -50,7 +54,9 @@ SETS = (('2sp_emp', dict(ACTS, **SPELLS), None, ''),
         ('swd_sld', dict(SWORD_ACTS, **SPELLS), dict(name='Bronze Gladius', draw=10, sheathe=21, attacks=[[6, 10, 12], [9, 11, 13], [6, 10, 12]],
                                      items=[dict(model=7, drawn='right', stowed='hip'), dict(model=8, drawn='left', stowed='back')]), 'Bronze Hoplon'),
         ('2st_emp', STAFF_ACTS, dict(name='Weathered Cane', draw=7, sheathe=25, attacks=[[10, 12, 14]] * 3,
-                                     items=[dict(model=9, drawn='right', stowed='back')]), ''))
+                                     items=[dict(model=9, drawn='right', stowed='back')]), ''),
+        ('stf_emp', dict(STAFF_ACTS, guard=guard(2), **SPELLS), dict(name='Weathered Scepter', draw=17, sheathe=24, attacks=[[6, 7, 10]] * 3,
+                                     items=[dict(model=14, drawn='right', stowed='hip')]), ''))
 # Feathers his harpoon has not got in the recording.
 WITHOUT = dict(w161=('atr_tv_a', 'atr_tv_b', 'atr_tv_c'))
 # A spear is as long as it is made for c001. For the others it goes by how far apart the hands are on it. On a Lalafell that is 0.55, and the recording says 0.51 to 0.59.
@@ -188,14 +194,21 @@ def mounts(folder, files, motions):
     draw, sheathe = when['cbbm_activ'], when['cbbm_deact']
     holds = []
     staff = motions == '2st_emp'
+    scepter = motions == 'stf_emp'
     joints = [('n_buki_r', 'j_buki_sebo_r')] if staff else [('n_buki_r', 'j_buki_kosi_l'), ('n_buki_tate_l', 'j_buki_sebo_l')]
+    if scepter:
+        # The hand still moves along the shaft after the stow command. It settles three frames later.
+        sheathe[0] += 3
+        joints = joints[:1]
     for item, (held, stowed) in enumerate(joints):
         pose = s.pose(files[base]['cbbm_activ'], draw[item])
         holds.append(pose[joint(held)] @ np.linalg.inv(pose[joint(stowed)]))
         pose = s.pose(files[base]['cbbm_deact'], sheathe[item])
         off = np.linalg.norm((pose[joint(held)] @ np.linalg.inv(pose[joint(stowed)]) - holds[-1])[3, :3])
-        if off > .08 or (not staff and abs(abs(holds[-1][0, 1]) - 1) > .05):
+        if off > .08 or (not staff and not scepter and abs(abs(holds[-1][0, 1]) - 1) > .05):
             raise xiv1.FormatError('weapons do not hang as expected in ' + folder)
+    if scepter:
+        return s, joint('n_buki_r'), joint('n_buki_l'), joint('j_buki_sebo_r'), np.eye(4), joint('j_buki_kosi_l'), holds[0], (draw[0], 0, sheathe[0], 0)
     if staff:
         return s, joint('n_buki_r'), joint('n_buki_l'), joint('j_buki_sebo_r'), holds[0], 0, np.eye(4), (draw[0], 0, sheathe[0], 0)
     return s, joint('n_buki_r'), joint('n_buki_tate_l'), joint('j_buki_sebo_l'), holds[1], joint('j_buki_kosi_l'), holds[0], (draw[0], draw[1], sheathe[0], sheathe[1])

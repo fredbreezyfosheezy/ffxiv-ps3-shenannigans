@@ -33,7 +33,7 @@ FIRST = dict(body='c005', face='f001', hair='h004', top='e013', dwn='e005', glv=
               without=dict(hir=('atr_kam',), fac=FEATURES, met=tuple('atr_mv_' + v for v in 'abc'), top=tuple('atr_tv_' + v for v in 'abcd') + ('atr_kos',), pch=('atr_pcb',), sho=('atr_sv_a', 'atr_sv_b', 'atr_lpd')),
               dyes=dict(met=((.78, .48, .27), (.44, .31, .25)), top=((.84, .69, .57), (.70, .63, .52)), mtc001e013tc_b=((.84, .69, .57), (1, .95, .82)), mtc005e001tc_a=((.62, .58, .50), (.50, .44, .36)), mtc005e001ds_a=((.52, .46, .38), (.44, .38, .30)), glv=((.36, .23, .18), (.36, .23, .18)),
                         sho=((.64, .56, .46), (.32, .30, .29)), dwn=((.36, .32, .28), (.36, .32, .28)), pch=((.42, .42, .44), (.42, .42, .44))),
-              hairs=(.68, .55, .46), eyes=(.20, .38, .36), skin=(1, .94, .86),
+              hairs=(.68, .55, .46), eyes=(.20, .38, .36), skin=(1.22, 1.23, 1.13), blush=True,
               bare='e001', inside=(('dwn', ('atr_sne', 'atr_hiz'), 'sho'), ('bare dwn', ('atr_sne', 'atr_hiz', 'atr_mom'), 'sho')))
 # The Storm Sergeant's Tabard with its plate, as Fred chose it on January 1, 2027, with the white sleeves of the Explorer's Tabard. With it go the Dated Brass
 # Vambraces (Red), Steel Plate Belt and Dated Tarred Leather Thighboots of his two pictures. The grey chausses are a guess, as hardly any of them shows.
@@ -301,6 +301,12 @@ class Character:
             # Retain the original warm shadows, without the character's complexion.
             original = rgb[whites] / self.wears.get('skin', SKINS[self.wears['body']])
             rgb[whites] = np.clip(.45 * original + .70 * original.mean(1, keepdims=True), 0, 1)
+            if self.wears.get('blush'):
+                # Follow the warmth already in the cheeks. Leave the eye whites and deep shadows alone.
+                pink = np.clip((rgb[..., 0] - rgb[..., 1] - .095) / .055, 0, 1)
+                pink *= np.clip((rgb[..., 0] - .55) / .20, 0, 1)
+                pink[whites] = 0
+                rgb *= 1 + pink[..., None] * np.array((.055, -.035, .015))
         if kind != 'fac' or family[1] != 'h':
             self.meshes.append(whole)
             return

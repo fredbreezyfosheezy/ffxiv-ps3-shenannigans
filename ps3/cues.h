@@ -15,14 +15,19 @@ struct Cues {
                  Swing = Run + 10, Reverse, Impact, Cry, Call, Bite, Peck, Pain, Fall,
                  Attack, AttackOther, Hurt, Attack2, AttackOther2, Hurt2, Puk, Yarzon = Puk + 4, Buzzard = Yarzon + 4, Refused = Buzzard + 4, Reward,
                  SwordCast, SwordHit = SwordCast + 5, SwordSwing = SwordHit + 3, SwordReverse, SwordImpact,
-                 Spell, CaneSwing = Spell + 5, CaneImpact, Guard, Bomb, Total = Bomb + 16 };
+                 Spell, CaneSwing = Spell + 5, CaneImpact, Guard, Bomb, Chant = Bomb + 16, Thunder, ScepterSwing = Thunder + 5, ScepterImpact, Total };
     // Two extra request bits let the mixer play existing clips quietly without changing the pack or the usual menu volume.
     enum { LockOn = Total, LockOff };
-    static_assert(Total == 98 && LockOff < 128, "sound.py says otherwise");
+    static_assert(Total == 106 && LockOff < 128, "sound.py says otherwise");
     enum { Voices = 12, Rate = 48000 };
     bool enabled = true, second = false;
     std::atomic<uint64_t> pending[2] = {}; // One bit each. Movement, a menu press and a hit can arrive in the same block.
     void play(int sound) { if (enabled) pending[sound >> 6].fetch_or(uint64_t(1) << (sound & 63)); }
+    std::atomic<bool> chanting{false};
+    void chant(bool on) {
+        chanting.store(on && enabled);
+        if (on) play(Chant);
+    }
     void beast(unsigned body, Sound sound) {
         if (body < 3) return play(sound);
         if ((body < 4 || body > 6) && (body < 10 || body > 13)) return;
@@ -33,7 +38,7 @@ struct Cues {
     void companion(int offset) { play((second ? Attack : Attack2) + offset); }
     void character(int offset) { play((second ? Attack2 : Attack) + offset); }
     static Sound closing(unsigned choice) { return choice == 2 ? Accept : choice == 3 ? Menu : Back; }
-    static float gain(int sound) { return sound >= Walk && sound < Swing ? .34f : sound >= Cast ? .5f : .65f; }
+    static float gain(int sound) { return sound == Guard ? .78f : sound >= Walk && sound < Swing ? .34f : sound >= Cast ? .5f : .65f; }
 
     struct Clip { std::vector<int16_t> samples; uint32_t rate = 0, channels = 0; } clips[Total];
     static bool word(FILE *f, uint32_t &to) {
@@ -65,7 +70,7 @@ struct Cues {
                 }
                 if (byte != EOF) ungetc(byte, f);
             }
-            if (good && (&c == &clips[Spell] || &c == &clips[Guard] || &c == &clips[Bomb])) {
+            if (good && (&c == &clips[Spell] || &c == &clips[Guard] || &c == &clips[Bomb] || &c == &clips[Chant])) {
                 const int byte = fgetc(f);
                 if (byte == EOF && feof(f)) return true;
                 if (byte != EOF) ungetc(byte, f);
@@ -94,6 +99,7 @@ struct Cues {
                 voices[next++ % Voices] = {&clips[i], 0, level / 32768};
             }
         }
+        if (!chanting.load()) for (Voice &v : voices) if (v.clip == &clips[Chant]) v.clip = nullptr;
     }
     void add(float &l, float &r) { // One moment at 48 kHz
         for (Voice &v : voices) if (v.clip) {

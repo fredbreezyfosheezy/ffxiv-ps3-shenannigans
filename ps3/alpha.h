@@ -102,25 +102,56 @@ void alphaSlices(f32 x, f32 y, f32 radius, int slices, U::Sprite s, const Beat &
     }
 }
 // The gauge of one hand. It runs full, flashes, becomes a slice and begins again. Red: asked for much too early
-void alphaStamina(f32 x, f32 y, f32 w, f32 h, const Stamina::Hand &hand, const Tint &t, const Beat &beat) {
-    alphaCased(x, y, w, h, hand.gauge, t, refused_ < .3f && refusedShield == (&hand == &battle.stamina.shield) && !hand.holds(refusedCost) ? 0xff6a50ffu : ~0u);
+void alphaStamina(f32 x, f32 y, f32 w, f32 h, const Stamina::Hand &hand, const Tint &t, const Beat &beat, f32 left = -1) {
+    alphaCased(x, y, w, h, left < 0 ? hand.gauge : left, t, refused_ < .3f && refusedShield == (&hand == &battle.stamina.shield) && !hand.holds(refusedCost) ? 0xff6a50ffu : ~0u);
     if (beat.came < .18f) ui.fill(x + 7, y + .3f * h, w - 14, .4f * h, faded(~0u, .45f * (1 - beat.came / .18f)));
+}
+// Draw before Attack so its plate covers the right edge of the smaller ring.
+void guardIndicator() {
+    const Stamina &s = battle.stamina;
+    const bool active = s.up;
+    const float glow = battle.guardCue();
+    const bool ready = battle.guards() && battle.canGuard(), cue = glow >= 1;
+    const Colour tint = active || cue ? 0xffe293ffu : ready ? ~0u : 0xa49f9cddu;
+    ui.disc(813.5f, 455, 19, 4, 0x0c0c0870u);
+    ui.put(U::Band, 791.5f, 433, 44, 44, tint);
+    ui.put(U::AegisSign, 801, 442, 25, 25, tint);
+    if (glow > 0) {
+        const float light = glow * glow * (3 - 2 * glow);
+        ui.turned(U::Band, 813.5f, 455, 0, 44.f / ui.places[U::Band].w, cue ? 0xffdc8affu : faded(0x83caffffu, .35f * light), 1, true);
+        if (!cue) ui.turned(U::AegisSign, 813.5f, 455, 0, 25.f / ui.places[U::AegisSign].w, faded(0x9bdfffffu, .55f * light), 1, true);
+    }
+    if (cue || active) ui.turned(U::AegisSign, 813.5f, 455, 0, 25.f / ui.places[U::AegisSign].w, faded(0xffedbaffu, cue ? 1 : fmaxf(.45f, fminf(1, s.guard / Stamina::GuardWindow))), 1, true);
+    // The camera can hide the point of contact behind his back.
+    for (const Hits::Strike &hit : battle.strikes) {
+        if (hit.sets != Battle::GuardFlash || hit.frame < 0 || hit.frame >= 9) continue;
+        const float t = hit.frame / 9;
+        ui.turned(U::HitRing, 813.5f, 455, 0, (36 + 36 * soft(t)) / ui.places[U::HitRing].w, faded(0xffe2a3ffu, 1 - t), 1, true);
+        ui.turned(U::Flare, 813.5f, 455, 0, 66.f / ui.places[U::Flare].w, faded(0xfff0c8ffu, .8f * (1 - t)), 1, true);
+        break;
+    }
+    alphaLabel(757, 459, "L1", cue || active ? Gold : ready ? White : Grey);
 }
 // Beside the target with the alpha's screen, and by themselves with the other one
 void staminaGauges() {
     static const Tint warm = {U::Amber, 0x3c180cf0u, 0x5c2c1af0u}, cool = {U::Azure, 0x0c1a3cf0u, 0x1a2e5cf0u}, pale = {U::Tp, 0x09082affu, 0x191542ffu};
     const Stamina &stamina = battle.stamina;
     const f32 cast = battle.casting();
-    if (!settings.stamina) alphaCased(844, 462, 135, 15, cast >= 0 ? cast : alphaReady(slot), cast >= 0 ? pale : warm);
+    if (cast >= 0) alphaCased(844, 462, 135, 15, cast, pale);
+    else if (!settings.stamina) alphaCased(844, 462, 135, 15, alphaReady(slot), warm);
     else {
-        alphaStamina(844, 462, 135, 15, stamina.main, warm, mainBeat);
-        if (cast >= 0) alphaCased(888, 411, 116, 12, cast, pale);
+        const float attack = battle.attackProgress();
+        if (attack < 1 && stamina.main.slices == Stamina::Slices) alphaCased(844, 462, 135, 15, attack, warm);
+        else {
+            alphaStamina(844, 462, 135, 15, stamina.main, warm, mainBeat);
+            // Keep the slower slice refill visible below the swing when both are running.
+            if (attack < 1) alphaStrip(U::Amber, 851, 468, 121, 3, attack);
+        }
     }
     if (battle.shieldOn && !settings.stamina) alphaCased(803, 474.5f, 109, 12.5f, battle.engaged >= 0 ? 1 - battle.swing / Battle::SwingInterval : 1, cool);
-    else if (battle.shieldOn) alphaStamina(803, 474.5f, 109, 12.5f, stamina.shield, cool, shieldBeat);
     if (!settings.stamina) return;
-    if (cast < 0 && stamina.guard > 0) ui.text(U::Small, 891, 422, "Guard", Gold, Slant);
-    else if (cast < 0 && stamina.again > 0 && stamina.held <= .15f) alphaLabel(891, 422, "Guard", Grey);
+    if (!settings.alphaHud) guardIndicator();
+    alphaStamina(803, 474.5f, 109, 12.5f, stamina.shield, cool, shieldBeat, stamina.up ? 1 - stamina.drain : -1); // Behind the guard it empties.
     if (stamina.held > .15f) {
         const int level = stamina.charge();
         ui.text(U::Small, 891, 405, level == 2 ? "Heavy strike" : level ? "Strong strike" : "Readying", Gold, Slant);
@@ -129,7 +160,7 @@ void staminaGauges() {
         ui.put(U::Needle, 943, 413, 9, 8);
     }
     alphaSlices(861, 444, 35.5f, stamina.main.slices, U::WarmArc, mainBeat);
-    if (battle.shieldOn) alphaSlices(813.5f, 455, 26, stamina.shield.slices, U::CoolArc, shieldBeat);
+    alphaSlices(813.5f, 455, 26, stamina.shield.slices, U::CoolArc, shieldBeat);
 }
 
 void alphaVitals() {
@@ -152,8 +183,9 @@ void alphaVitals() {
 f32 alphaReady(u32 pos) {
     if (!bar().cells[pos]) return 1;
     const u32 which = action(pos);
-    const f32 duration = battle.stamina.recast(battle.skill(which));
-    return duration > 0 ? fmaxf(0, 1 - battle.again[which] / duration) : 1;
+    const auto &s = battle.skill(which);
+    const f32 duration = battle.stamina.remaining > 0 && Stamina::weapon(s) ? battle.stamina.duration : battle.stamina.recast(s);
+    return duration > 0 ? fmaxf(0, 1 - battle.waitFor(which) / duration) : 1;
 }
 
 // An action lies free on a plate: a weapon or a shield on a round one, magic on steel, a stance on olive, any other skill on bronze.
@@ -258,12 +290,16 @@ void alphaBar() {
 
 // What he is about to do: the action in its ring, its name and the gauges
 void alphaNext() {
-    if (!basic && !bar().cells[slot]) return;
+    if (!basic && !bar().cells[slot]) {
+        if (settings.stamina) guardIndicator(), staminaGauges();
+        return;
+    }
     const f32 x = 861, y = 444;
-    if (battle.shieldOn) {
+    if (settings.stamina) guardIndicator();
+    else if (battle.shieldOn) {
         ui.disc(813.5f, 455, 19, 4, 0x0c0c0870u);
         ui.put(U::Band, 791.5f, 433, 44, 44);
-        ui.put(U::AegisSign, 801, 442, 25, 25, battle.stamina.guard > 0 ? ~0u : 0xe0e6eba0u);
+        ui.put(U::AegisSign, 801, 442, 25, 25, battle.stamina.up ? ~0u : 0xe0e6eba0u);
     }
     if (wanted.left > 0) ui.disc(x, y, 31, 9, 0xffe8b0c0u); // It is as good as done.
     if (battle.stamina.charge()) ui.disc(x, y, 31, 9, battle.stamina.charge() == 2 ? 0xffba58e0u : 0xffe8b080u);
@@ -298,7 +334,7 @@ void alphaActions() {
             const f32 left = 448, h = 42 + 18 * all.size(), top = 602 - BarLift - h;
             char cost[64];
             if (s.rules & Armoury::Medicine) snprintf(cost, sizeof cost, "Self    Shared recast %.0f s", s.again);
-            else if (s.mp) snprintf(cost, sizeof cost, "MP Cost %u   Cast Time %.0f s   Recast %.0f s", s.mp, s.lands / 30, s.again);
+            else if (s.mp) snprintf(cost, sizeof cost, "MP Cost %d   Cast Time %.0f s   Recast %.0f s", battle.mpCost(s), s.lands / 30, s.again);
             else if (s.tp) snprintf(cost, sizeof cost, "TP Cost %u   Recast %.0f s", battle.tpCost(action(slot)), battle.stamina.recast(s));
             else snprintf(cost, sizeof cost, "Recast %.0f s", s.again);
             barWay(0), ui.way.much *= much;

@@ -6,15 +6,15 @@
 #include <stdint.h>
 
 namespace Hits {
-    enum Set { Large = 5, Critical, Normal, Kill, Thrust, Blunt, Evade, Cut, Spell, Sets = Spell + 5 }; // Five lancer actions, shared hits, then five conjurer actions in particles.py
+    enum Set { Large = 5, Critical, Normal, Kill, Thrust, Blunt, Evade, Cut, Spell, Thaumaturge = Spell + 5, Sets = Thaumaturge + 5 }; // Five lancer actions, shared hits, then both magic classes in particles.py
     enum Where { Self, Facing, Standing }; // On him; on the one hit, turned to the eye; on the one hit, as it stands in the world
     struct Layer { uint32_t set, sprite, first, count; float start, where, turn[3]; };
-    struct Sample { float rgba[4], width, height; };
+    struct Sample { float rgba[4], width, height, shift[3], angle; uint32_t sprite; };
     // Lines that fly apart. Steps are what the game counts in, and there are Steps of them in a frame.
     struct Spray { uint32_t set, count, up; float start, life, speed, vary, fall, drag, trail, wide[2], from[4], to[3]; };
-    static_assert(sizeof(Layer) == 36 && sizeof(Sample) == 24 && sizeof(Spray) == 76, "particles.py says otherwise");
+    static_assert(sizeof(Layer) == 36 && sizeof(Sample) == 44 && sizeof(Spray) == 76, "particles.py says otherwise");
 
-    struct Strike { float at[3], yaw, frame; uint32_t sets, seed; }; // yaw: where the blow came from. frame: 30 a second, below 0 while it waits
+    struct Strike { float at[3], yaw, frame; uint32_t sets, seed; float round = 0, grown = 1; }; // yaw: where the blow came from. frame: 30 a second, below 0 while it waits. round, grown: of the body, for spellfit.h
     static const float Last = 30;
     static const float Steps = 2; // 60 a second, as the client counts
     // By eye, after 348.1 to 348.4 s of the recording: how many steps of their way the lines have done in one of their age, and how

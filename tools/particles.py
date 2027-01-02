@@ -8,10 +8,34 @@ import sys
 PACKS = ('wsc/1030', 'wsc/1032', 'wsc/0039', 'wsc/1031', 'abl/0689')
 # Conjurer schedules begin on the recipient at release. Their sets follow the shared hits.
 SPELLS = ('mgc/0513', 'mgc/0101', 'mgc/0510', 'mgc/1085', 'abl/0692')
+SPELLS += ('mgc/0503', 'abl/0568', 'mgc/0502', 'abl/0695', 'mgc/0501')
 # The draw models we can flatten, in Ui order. Protect wraps the same gradient round two different meshes.
 SPELL_MODELS = (('1WkA6aso1roc1t', '3yhlhHsmk_c02t', '32THVccr0htm02t', '4vtGuLpl0glw01t'), ('3OpOV2gl00', '2TVKo9pr02'),
                 ('0VUF7Psp0wid02t', '1mLExNpl0fla01t', '2lfOo0pl0glw01t', '3c9nopcr0snc12t'),
                 ('3hkdnlcr1non01t', '4vhFbHcr1non03t'), ('2njVynpl0glo01w', '3FA15Zpl0aur02w', '31d31crg0aur02w'))
+SPELL_MODELS += (('1gere3cr0ele01k', '2h0e41ds0ele01k'), ('1zfhPdrx0arc01w', '4EcLEPrx0line01'),
+                 ('2wZVs1pl0smk06t', '2wu9udcr0kir01t'), ('0Gpqtvds2aur04w', '0ydaKCcr2aur02w'),
+                 ('0b07QJuv_fire0', '4fRJ4ehit01'))
+# Extra models follow FlameHit. The two wind layers have different UV tracks.
+EXTRA = {2: ('0bqDdmpl0dst01t',), 5: ('3dgxhHele_c01k',), 7: ('011xOfdst_c01k', '3rp8ETpl0kir01t'), 9: ('0FQ0iLgl00',)}
+SHEETS = {'3dgxhHele_c01k': 2, '011xOfdst_c01k': 4}
+SCROLL = {'0VUF7Psp0wid02t': 8, '3c9nopcr0snc12t': 8, '0b07QJuv_fire0': 12}
+
+
+def frames(part):
+    model = part['model']
+    if model in SHEETS:
+        return SHEETS[model] ** 2
+    return SCROLL.get(model, 1)
+
+
+def picture(part, frame):
+    model = part['model']
+    if not frame and not (model == '0VUF7Psp0wid02t' and part['id'] == 3):
+        return model
+    return f"{model}.{part['id']}.{frame}"
+
+
 # The client plays one strength, one kind of attack and one result for every hit (0x7a19e1). The order is Hits::Set in ps3/hits.h.
 SHARED = 'data/15/D9/00/00.DAT'
 HITS = ('dkpv_l', 'dkpv_crit', 'dkdt_norm', 'dkdt_kill', 'dkpa_totu', 'dkpa_da', 'dmt_sway', 'dkpa_zan')
@@ -210,12 +234,25 @@ def pack(game, names):
         layers.append(struct.pack('>4I5f', which, names.index(texture), len(points), count, start + part['start'], where,
                                   *(v[0] for v in turn[0][1])) if where == 2 else
                       struct.pack('>4I5f', which, names.index(texture), len(points), count, start + part['start'], where, 0, 0, 0))
+        moving = which >= len(PACKS) + len(HITS) and (which - len(PACKS) - len(HITS)) in (0, 2, 5, 7, 9)
+        images = [names.index(picture(part, j)) for j in range(frames(part))] if moving else [names.index(texture)]
         for i in range(count):
             time = i * .5
             rgba, xy = sample(colour, time), sample(size, time)[:2]
             if not all(math.isfinite(x) for x in rgba+xy):
                 raise ValueError(texture)
-            points.append(struct.pack('>6f', *rgba, *xy))
+            shift, angle = [0., 0., 0.], 0.
+            if moving:
+                shift = sample(part['curves'][51, 0], time)
+                if turn and len(turn) > 1:
+                    angle = sample(turn, time)[2]
+            # The three additive glows share the centre on our flat sheet. Keep the flame visible below them.
+            if texture == '0FQ0iLgl00':
+                rgba = [*rgba[:3], rgba[3] * .32]
+            if not all(math.isfinite(x) for x in (*shift, angle)):
+                raise ValueError(texture)
+            image = images[min(len(images)-1, int(time * len(images) / part['length']))]
+            points.append(struct.pack('>10fI', *rgba, *xy, *shift, angle, image))
 
     for skill, path in enumerate(PACKS):
         for action, target, start, duration, parts in read(game, path):
@@ -227,10 +264,12 @@ def pack(game, names):
         data = (Path(game) / 'client/vfx' / path).read_bytes()
         calls, target = schedules(data)
         leaves = bound(data)
-        models = {model: model for model in SPELL_MODELS[i]}
+        models = {model: model for model in SPELL_MODELS[i] + EXTRA.get(i, ())}
         seen = set()
         for block in sections(data, b'veff'):
             action = leaves[string(block, word(block, 24)+4)]
+            if action is None and path == 'abl/0568':  # Skip the unbound scene.
+                continue
             start, duration = calls[action]
             for part in scene(block, models, flat=True):
                 if not part['texture']:
@@ -252,7 +291,7 @@ def pack(game, names):
     if not all(0 < t < 65 for t in hits[:4]):
         raise ValueError('missing skill contact')
     print('effects: %d layers, %d samples, %d sprays, target frames %s' % (len(layers), len(points), len(sprays), hits[:4]))
-    return struct.pack('>4s3I5f', b'VFX2', len(layers), len(points), len(sprays), *hits) + b''.join(layers + points + sprays)
+    return struct.pack('>4s3I5f', b'VFX3', len(layers), len(points), len(sprays), *hits) + b''.join(layers + points + sprays)
 
 
 if __name__ == '__main__':

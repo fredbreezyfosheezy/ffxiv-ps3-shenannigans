@@ -356,3 +356,39 @@ January 1, 2027, starting from 7447c89. Checked five item icons against the loca
 ## Timed guard impact
 
 January 1, 2027. Starting from 3271498, verified again with the 98-clip pack after 7f5aba2. The Bronze Hoplon table client/chara/wep/w031/equ/e008/top_snd/0000 points to 0x8a290002 at byte 4. Stream 0 decoded to 18,944 mono samples at 22,022 Hz. The packed samples matched exactly. This identifies the shield bank. The retail selection for a successful guard remains unconfirmed.
+
+### January 1, 2027 — Scepter and magic
+
+Local 1.23b files, project base 5aaa605. In c001 stf_emp the hand takes the weapon at frame 17. The stow command is at 21 but the hand is still sliding along the shaft. By 24 the left hip agrees with the draw pose. Using three extra frames passed the 8 cm check on all nine skeletons. Attack cues at 6 and 7, right hand furthest forward at 10 on c001. Shared rhand_nmg and lhand_nmg both request 615e0001 at frame 10. Starting it on acceptance is our choice. No recording comparison.
+
+### January 1, 2027 — Sword and shield guard
+
+Local 1.23b files, project base 5aaa605. In c001 swd_sld bid/base/0001, frame 0 to 10 of cbbm_grd1_f_1 raises n_buki_r from 0.850 to 1.123 and n_buki_l from 0.805 to 0.880. In cbbm_grd2_f_1 the right ends at 0.786 and the left at 1.152. At frame 8 the left has moved forward from 0.369 to 0.588. Both pairs are present for c001 through c009. We choose the second pair with a shield and the first without. Retail selection was not measured.
+
+### January 1, 2027 — Spell contact
+
+Local 1.23b, project base 5aaa605. The RaptureSoundClip IDs for mgc/0513, 0510, 0503, 0502 and 0501 are 286d00e6, 286d0026, 286d00f1, 286d005f and 286d0089. Stream zero matched packed PCM at 74, 76, 99, 101 and 103 byte for byte. This checks the clips, not the retail mix. Inspected projected layers at frames 5, 9 and 15. No retail capture comparison.
+
+### January 1, 2027 — Attack spell size
+
+Local 1.23b, project base 5aaa605. Counted distinct textured models returned by particles.scene with flat=True against SPELL_MODELS. We select 4 of 4 for Stone, 4 of 5 for Aero, 2 of 3 for Thunder, 2 of 4 for Blizzard and 2 of 3 for Fire. This does not measure how many are visible together. Mesh motion and UV animation are missing.
+
+In work/scratch/impactsize/preview.py at frame 9, approximate camera depth 12, the Fire pixels reaching at least 24 in any channel covered a box 38 by 110 before and 69 by 199 after. Black background and nearest sampling. This compares two desk projections, with no matched Windows or console frame.
+
+### January 1, 2027, spells inside big enemies
+
+Local 1.23b, project base 5aaa605. work/scratch/spellfit/preview.cpp draws the packed layers over the bodies of fight.chr with a depth buffer, at rest and seen from the front, one moment per spell. Share of the light over the body that shows, eye 7 m from its front, before: dodo 97 to 99%, Old Stumpfoot 0 to 19, aldgoat 0 to 2, rock crab 54 to 80, puk, yarzon, buzzard and bomb 100. After: 98 to 100 for all. The same at 2.5 and 15 m within three points. No walls, no player in the picture and no matched Windows recording. How the client places these effects on big bodies was not measured.
+
+Weapon hits in work/scratch/hitfit/preview.cpp, the same way with the player 2 m from the middle and the eye 5.9 m behind him. Three sets of shared hits and two lancer skills, without the sprays. Before: aldgoat 4 to 34%, Old Stumpfoot 93 to 98, rock crab 95 to 98, the others 98 to 100. After: aldgoat 95 to 100, all others 99 to 100. At 1.5 m the aldgoat goes from 4 to 34% to 40 to 65.
+
+### January 1, 2027 — Spell motion
+
+Local 1.23b, project base 5aaa605. The five attack scenes now select all 19 distinct textured models found by the flat reader, in 24 layers. This count excludes model alternatives on generators. Channel 51 lane 0 gives three offsets. Aero channel 65587 lane 0 turns from 1.011 to −11.074 radians on Z. We apply that roll in the camera plane. Channel 50 lanes 0 and 1 drive texture offset and scale in our projection. We sample twelve Fire frames and eight each for the two Aero wind layers and ring. Some late ring frames are identical.
+
+The Thunder afterglow and Blizzard dust have four-vertex blocks of stride 28. The UVs at byte 12 advance in halves and quarters respectively. Thunder uses four cells. Ice repeats sixteen cells over 64 blocks. We show one cycle across the layer life. The 32% glow strength, sampling and timing are viewer choices. Checked seven desk frames per spell without a matched Windows recording.
+
+### January 1, 2027, when ordinary attacks land
+
+Local 1.23b files, project base 5aaa605. In client/chara/mon/*/act/emp_emp/btl/base/0001 every ordinary attack has two schedules. They share their sounds and differ in when the second motion begins. The first waits for the whole first motion, the second leaves earlier. Those frames, first and second attack: m032 20 and 24, m002 18 and 19, m511 29 and 27, m020 20 and 24, m028 21 and 15, m035 30 and 29, m013 30 and 29, m510 30. Measured over the joints, the furthest reach forward falls within four frames for the dodo, sea puk, buzzard, rock crab, jellyfish and the first bomb attack. The yarzon's reach has several peaks, two of them at 29 and 27. The second bomb attack and both of the aldgoat show no clear peak. We take the earlier change as contact. Probably it is the attack thrown back by a guard, as the files also hold cbbm_atk_a_rac. That is a guess from the name and the times.
+
+The player's guards, cbbm_grd1_f and cbbm_grd2_f, are 10 and 35 frames. The first raises the weapon or shield, in the second the hips go back 12 to 36 cm within twenty frames and return to the raised pose. So the second is read as the recoil of a blow. Both mostly end close to the loop cbbm_grdNid_2lp, except the unshielded sword on c004, which is not used yet. Nor are cbbm_grdNid_3, which lowers it, and cbbm_dmg_brace.
